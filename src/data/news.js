@@ -3,6 +3,14 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.11.28-4',
+    lines: [
+      'On the map, busy towns keep their labels more often when a card is open.',
+      'When labels are packed close, a quiet outpost shrinks its label first.',
+      'A locked place no longer puts its name next to another place.',
+    ],
+  },
+  {
     v: '2026.11.28-3',
     lines: [
       'Thunder Mesa has an Airfield. Build it once and you get 2 planes.',

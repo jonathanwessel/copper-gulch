@@ -92,6 +92,8 @@ export function liftBadges(rs, bar = [], gap = 2, { W = Infinity, first = null }
   for (const r of rs) r.y = Math.max(r.y, topAt(r.x, r.w) + r.h); // never under the top bar's boxes
   const order = rs.slice().sort((a, b) => (b === first) - (a === first) || b.y - a.y);
   for (const r of order) {
+    // how far the lift moved it off its spot, beside the top bar's push (a quiet label moved far hides, clarity fix 8ad)
+    r.shift = 0;
     if (hit(r, r.x, r.y)) {
       const tries = [], x0 = r.x, y0 = r.y;
       const up = settle(r, x0, y0, true);
@@ -103,6 +105,7 @@ export function liftBadges(rs, bar = [], gap = 2, { W = Infinity, first = null }
       }
       if (!tries.length) tries.push({ x: x0, y: settle(r, x0, y0, false), cost: 0 });
       const best = tries.reduce((p, q) => (q.cost < p.cost ? q : p));
+      r.shift = Math.hypot(best.x - x0, best.y - y0);
       r.x = best.x; r.y = best.y;
     }
     done.push(r);
@@ -203,15 +206,59 @@ export function spotBadges(rs, boxes, { W = 400, H = 800, gap = BADGE_GAP, avoid
 
 /* Whether a label placed at full size in a trial (spotBadges) lands on trouble: another label (with the gap between),
    another place's middle or a fifth of another place, or a box to avoid (the top bar, the open card). r and the others
-   are { id, x, y, w, h }; boxes: { id: { l, t, r, b, x, y } }. */
-export function trialClash(r, all, boxes, avoid = [], gap = BADGE_GAP) {
+   are { id, x, y, w, h }; boxes: { id: { l, t, r, b, x, y } }. open: the place whose card is open, whose box no other
+   label may touch at all (the real labels hide there, so the trial judges by the same rule). */
+export function trialClash(r, all, boxes, avoid = [], gap = BADGE_GAP, open = null) {
   const me = badgeBox(r), pad = { l: me.l - gap, t: me.t - gap, r: me.r + gap, b: me.b + gap };
   for (const o of all) if (o !== r && area(pad, badgeBox(o)) > 0) return true;
   for (const [id, q] of Object.entries(boxes)) {
     if (!q || id === r.id) continue;
-    if ((q.x > me.l && q.x < me.r && q.y > me.t && q.y < me.b) || coverShare(me, q) > .2) return true;
+    if ((q.x > me.l && q.x < me.r && q.y > me.t && q.y < me.b) || coverShare(me, q) > .2 || (id === open && area(me, q) > 0)) return true;
   }
   return avoid.some(a => area(me, a) > 0);
+}
+/* How much a label has to say, so a louder one keeps its full size before a quieter one (clarity fix 8ad: Silver Falls
+   showed "Fighting" alone while Pine Hollow, a won outpost waiting for its next raid, kept its full label beside it).
+   3 needs you, 2 fighting or ready to build, 1 a countdown or a contract, 0 a won outpost between raids or a locked place.
+   s: the place's state (siteState), or null for the Capital and locked places. */
+export function labelRank({ s = null, needs = false, ready = false, locked = false } = {}) {
+  if (needs) return 3;
+  if (locked) return 0;
+  if (ready) return 2;
+  if (!s) return 1;
+  if (s.won) return s.state === 'fight' ? 1 : 0;
+  return s.state === 'fight' ? 2 : 1;
+}
+/* Which crowded labels show their name alone. One label at a time gives way: of the labels that land on trouble at
+   full size, the quietest (labelRank), and before it any quieter crowded label beside one of them, so a fighting town
+   never shrinks while a quiet outpost next to it keeps its full label. The rest are placed again after each, since a
+   smaller label can free the room the others needed.
+   cand: the crowded indexes; ranks[i]; ys[i]: each town's height on screen; near(i, j): two labels' towns are close;
+   shrink(i): makes label i small in the trial; clash(): places the trial and returns the indexes on trouble.
+   Returns a Set of the indexes that show their name alone. */
+export function pickSmall(cand, ranks, ys, near, shrink, clash, grow = null) {
+  const out = new Set(), rank = i => ranks[i] || 0;
+  for (let k = 0; k <= cand.length; k++) {
+    const hit = clash().filter(i => cand.includes(i) && !out.has(i));
+    if (!hit.length) break;
+    const low = Math.min(...hit.map(rank));
+    const quiet = cand.filter(i => !out.has(i) && rank(i) < low && hit.some(j => near(i, j)));
+    const pool = quiet.length ? quiet : hit.filter(i => rank(i) === low);
+    // the quietest first, then the farther town (higher on screen), as the lift lets the nearer one keep its place
+    const i = pool.reduce((a, b) => (rank(b) < rank(a) || (rank(b) === rank(a) && ys[b] < ys[a]) ? b : a));
+    out.add(i); shrink(i);
+  }
+  // a label that gave way and freed nothing gets its full size back: the loudest and nearest first, kept full when no
+  // full label lands on trouble with it (8ad: the Capital and Sandy Bend shrank for Silver Falls, which still had no room)
+  if (grow && out.size) {
+    const back = [...out].sort((a, b) => rank(b) - rank(a) || ys[b] - ys[a]);
+    for (const i of back) {
+      out.delete(i); grow(i);
+      if (clash().some(j => cand.includes(j) && !out.has(j))) { out.add(i); shrink(i); }
+    }
+    clash(); // the trial placed again at the final sizes
+  }
+  return out;
 }
 /* Whether a label (x center, y bottom, w, h) lies on its own place: over its middle or over a fifth of its box on screen. */
 export function onOwn(r, box, W = Infinity, H = Infinity) {
@@ -223,11 +270,12 @@ export function onOwn(r, box, W = Infinity, H = Infinity) {
    their name, so they cover less of the map. rs: [{ x, y, w, h, keep }] at full size (keep: the open card's place,
    never shrunk). Returns a Set of indexes. Decided from the towns' points, not from where the badges land, so a badge
    does not flip size as it moves. */
+export const closeBadges = (a, b) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.y - b.y) < Math.max(a.h, b.h) * 1.5;
 export function crowdedBadges(rs) {
   const out = new Set();
   for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) {
     const a = rs[i], b = rs[j];
-    if (Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.y - b.y) < Math.max(a.h, b.h) * 1.5) { if (!a.keep) out.add(i); if (!b.keep) out.add(j); }
+    if (closeBadges(a, b)) { if (!a.keep) out.add(i); if (!b.keep) out.add(j); }
   }
   return out;
 }
@@ -452,6 +500,7 @@ export function mountMap(root, game, view, shell) {
         // source, clarity fix 5). A low vault shows in its red count and a short workshop on the card, since Map shows
         // no dot for them (review of 2026.11.20-18: one dot meant three things)
         B.needs = !!needsYou(game, s.id) || stateNeeds(ss); // kept on a phone with a card open (clarity fix 8t)
+        B.rank = labelRank({ s: ss, needs: B.needs });
         B.b.classList.toggle('dot', !!needsYou(game, s.id) && !stateNeeds(ss));
         B.b.classList.remove('gold');
       } else if (s.id === 'capital' && capitalOpen(game)) {
@@ -466,6 +515,7 @@ export function mountMap(root, game, view, shell) {
         B.vault.hidden = true; B.st.hidden = true; B.bar.hidden = !sent || openId === 'capital'; // with its card open the card says it, as the line
         if (sent) { const w = (100 * sentShare(a)).toFixed(1) + '%'; if (B.barFill.style.width !== w) B.barFill.style.width = w; B.bar.dataset.state = 'contract'; } B.line.hidden = openId === 'capital'; setText(B.extra, ''); // the Influence is under the coins (review of 2026.11.20-10), and its open card says the contract (review of 2026.11.20-4: the figure three times on one screen)
         B.b.classList.toggle('dot', !a || treeCalls(game)); B.b.classList.add('gold'); // gold: something ready to take, not a problem
+        B.rank = labelRank({ ready: !a || treeCalls(game) });
       } else {
         const lr = lockedRules(game, s.id);
         setText(B.wave, lr.ready ? (s.id === 'capital' ? 'Ready to build' : 'Ready to start') : '');
@@ -473,6 +523,7 @@ export function mountMap(root, game, view, shell) {
         B.line.hidden = !lr.ready; // a locked place is just its name: what it needs is on its card (review of 2026.11.19-11: long locked labels covered the towns)
         B.vault.hidden = true; setText(B.extra, '');
         B.b.classList.toggle('dot', lr.ready); B.b.classList.add('gold');
+        B.rank = labelRank({ ready: lr.ready, locked: !lr.ready });
       }
     }
   }
@@ -485,11 +536,27 @@ export function mountMap(root, game, view, shell) {
     if (!full[r.id]) { const b = r.B.b, was = b.classList.contains('small'); if (was) b.classList.remove('small'); full[r.id] = [b.offsetWidth, b.offsetHeight]; if (was) b.classList.add('small'); }
     return full[r.id];
   };
+  // and its size with its name alone, for the trial (clarity fix 8ad: a label that gives way frees only that much room)
+  const smallSz = {};
+  // the labels that last gave way (pickSmall), what they were worked out for, and whether to work them out again
+  let smallIds = null, smallKey = '', retrial = true;
+  const smallOf = r => {
+    if (!smallSz[r.id]) { const b = r.B.b, was = b.classList.contains('small'); if (!was) b.classList.add('small'); smallSz[r.id] = [b.offsetWidth, b.offsetHeight]; if (!was) b.classList.remove('small'); }
+    return smallSz[r.id];
+  };
   // with a card open, a label that found no place off another place's middle hides until the card closes (the ring,
   // part 1c: Pine Hollow's label on Iron Ridge with the Ridge's card open in landscape)
   // It also hides when it touches the open place at all, or covers a fifth of any other place (fresh-eyes read of
   // 2026.11.24-6: Pine Hollow's name on the lower part of the tapped Iron Ridge read as the Ridge's name)
   const overMiddle = (r, bx) => { const m = badgeBox(r); return Object.entries(bx).some(([id, q]) => id !== r.id && q && ((q.x > m.l && q.x < m.r && q.y > m.t && q.y < m.b) || (id === openId ? area(m, q) > 0 : coverShare(m, q) > .2))); };
+  // a quiet label (labelRank 0: locked, or a won outpost between raids) that the lift pushed more than its own height
+  // off its spot, to where it lies nearer another place than its own, hides: it read as that place's name (clarity fix
+  // 8ad: the locked Thunder Mesa's name under the Capital's, south of the railroad, in landscape with the Capital's card)
+  const pushedOff = (r, W, H) => {
+    if ((r.B.rank || 0) > 0 || !(r.shift > r.h) || !boxes[r.id]) return false;
+    const me = badgeBox(r), own = gapTo(me, clip(boxes[r.id], W, H));
+    return Object.entries(boxes).some(([id, q]) => id !== r.id && q && q.r > 0 && q.l < W && q.b > 0 && q.t < H && gapTo(me, clip(q, W, H)) < own);
+  };
   function placeBadges() {
     const W = innerWidth, H = innerHeight, shown = [];
     boxes = {}; for (const s of view.sites) boxes[s.id] = view.siteBox ? view.siteBox(s.id) : null;
@@ -506,7 +573,8 @@ export function mountMap(root, game, view, shell) {
       // and read as across, so every other label hid with room all round it (clarity fix 8g)
       // A place that needs you keeps its label even then (clarity fix 8t: with a card open on a phone no town showed that
       // it was on hold or had lost, against the map rule in games/CLAUDE.md); it still hides where it would sit on another
-      if (cardBox && s.id !== openId && openId && badge[openId] && cardBox.r - cardBox.l > W * .7 && !B.needs) { B.b.hidden = true; continue; }
+      // So does one that is fighting (clarity fix 8ad: on a phone with a card open no fighting town had a label)
+      if (cardBox && s.id !== openId && openId && badge[openId] && cardBox.r - cardBox.l > W * .7 && (B.rank || 0) < 2) { B.b.hidden = true; continue; }
       // a town off the screen has no label: clamped to the edge, they piled up under the coins (review of 2026.11.20-3, the
       // Capital close-up)
       if (!p || p.x < 0 || p.x > W || p.y < 0 || p.y > H + 40) { B.b.hidden = true; continue; }
@@ -530,25 +598,51 @@ export function mountMap(root, game, view, shell) {
     // trial at full size, and only a label that lands on another label, another place's middle or a fifth of another
     // place, or under the top bar, shows its name alone (clarity fix 8c: in landscape Iron Ridge and Pine Hollow showed
     // no wave or coins with room to spare). The trial keeps its own sides, so it does not flip as the real labels move.
-    if (crowd.size) {
+    // Clarity fix 8ad: the louder label keeps its full size (pickSmall, labelRank), and each label is judged where the
+    // real lift would put it (a label the lift settles 8 px off another is not on it: Iron Ridge's full label was judged
+    // 7 px under the Capital's), and by the open card's own rule (touching the open place hides a label, so it shrinks).
+    // With a card open a label on trouble hides, so every label but the open place's is tried: it shows its name alone
+    // where the full one has no room, not nothing (8ad: Iron Ridge fighting, with no label at a desktop, the Gulch's card open)
+    const cand = cardBox ? shown.map((r, i) => i).filter(i => shown[i] !== first) : [...crowd];
+    if (cand.length) {
       const trial = shown.map(r => ({ id: r.id, x: r.x, y: r.y, w: fullOf(r)[0], h: fullOf(r)[1] }));
-      spotBadges(trial, boxes, { W, H, gap: BADGE_GAP, avoid, first: first ? trial[shown.indexOf(first)] : null, last: trialSides, hub });
-      crowd = new Set([...crowd].filter(i => trialClash(trial[i], trial, boxes, avoid)));
-      lastTrial = { trial, crowd: [...crowd].map(i => trial[i].id), boxes, avoid };
-    }
+      const pts = shown.map(r => ({ x: r.x, y: r.y, w: fullOf(r)[0], h: fullOf(r)[1] }));
+      let judged = trial;
+      const clash = () => {
+        spotBadges(trial, boxes, { W, H, gap: BADGE_GAP, avoid, first: first ? trial[shown.indexOf(first)] : null, last: trialSides, hub });
+        judged = trial.map(r => ({ ...r }));
+        liftBadges(judged, bar, BADGE_GAP, { W, first: first ? judged[shown.indexOf(first)] : null });
+        return judged.map((r, i) => i).filter(i => trialClash(judged[i], judged, boxes, avoid, BADGE_GAP, openId));
+      };
+      const shrink = i => { const sm = smallOf(shown[i]); trial[i].w = sm[0]; trial[i].h = sm[1]; };
+      // which labels give way is worked out four times a second (with the measure), or when the labels shown or the open
+      // card change; each frame between places the labels at those sizes once, so the search never runs every frame
+      const key = shown.map(r => r.id).join() + '|' + (openId || '') + '|' + !!cardBox;
+      if (retrial || key !== smallKey || !smallIds) {
+        const got = pickSmall(cand, shown.map(r => r.B.rank || 0), shown.map(r => r.y), (i, j) => closeBadges(pts[i], pts[j]), shrink, clash,
+          i => { const fu = fullOf(shown[i]); trial[i].w = fu[0]; trial[i].h = fu[1]; });
+        smallIds = new Set([...got].map(i => shown[i].id)); smallKey = key; retrial = false;
+      } else { shown.forEach((r, i) => { if (smallIds.has(r.id)) shrink(i); }); clash(); }
+      crowd = new Set(shown.map((r, i) => i).filter(i => smallIds.has(shown[i].id)));
+      lastTrial = { trial: judged, crowd: [...crowd].map(i => trial[i].id), ranks: Object.fromEntries(shown.map(r => [r.id, r.B.rank || 0])), boxes, avoid };
+      // the trial's last placing has every label at its final size, so the real labels take its spots: placed again on
+      // their own they could land elsewhere, on trouble the trial had cleared (8ad: Iron Ridge hid at a desktop). They take
+      // its sizes too: a hidden label is never measured again, so the size it had when it hid (full) kept it hidden
+      shown.forEach((r, i) => { r.x = trial[i].x; r.y = trial[i].y; r.w = trial[i].w; r.h = trial[i].h; r.side = sides[r.id] = trial[i].side; });
+    } else smallIds = null;
     // with a card open the full-size trial above decides too, as with none open: every other label showed only its name
     // (the ring, part 1c, when full labels piled onto each other and the Capital), and in landscape that hid the wave and
     // coins of labels with room round them (clarity fix 8g; the trial came later, in clarity fix 8c)
     shown.forEach((r, i) => { const c = crowd.has(i); if (r.B.b.classList.contains('small') !== c) r.B.b.classList.toggle('small', c); });
     // each label beside its town, off the towns' middles and the Capital's dome (reviews of 2026.11.21-5)
-    spotBadges(shown, boxes, { W, H, gap: BADGE_GAP, avoid, first, last: sides, hub });
+    if (!cand.length) spotBadges(shown, boxes, { W, H, gap: BADGE_GAP, avoid, first, last: sides, hub });
     placed = shown;
     for (const r of liftBadges(shown, bar, BADGE_GAP, { W, first })) {
       // a label the open card would cut in half hides under it (review of 2026.11.19-5: Dry Creek and Sandy Bend cut off)
       // and the open place's own label hides where its only room is on its own town: its card names it and its ring marks
       // it, as a building's tag hides while its card is open (clarity fix 8g: on a phone Iron Ridge's label lay over 60% of
       // the Ridge, its middle too, with its card open)
-      const c = cardBox, under = (c && r.x - r.w / 2 < c.r && r.x + r.w / 2 > c.l && r.y - r.h < c.b && r.y > c.t) || (c && r.B !== badge[openId] && overMiddle(r, boxes)) || (c && r.B === badge[openId] && Object.values(boxes).some(q => onOwn(r, q, W, H))); // or on another place (Pine Hollow's on 42% of Iron Ridge)
+      const c = cardBox, under = (c && r.x - r.w / 2 < c.r && r.x + r.w / 2 > c.l && r.y - r.h < c.b && r.y > c.t) || (c && r.B !== badge[openId] && overMiddle(r, boxes)) || (c && r.B === badge[openId] && Object.values(boxes).some(q => onOwn(r, q, W, H))) || pushedOff(r, W, H); // or on another place (Pine Hollow's on 42% of Iron Ridge)
       if (r.B.b.hidden !== !!under) r.B.b.hidden = !!under;
       if (under) continue;
       const tr = `translate(${r.x.toFixed(1)}px, ${r.y.toFixed(1)}px) translate(-50%, -100%)`;
@@ -561,6 +655,16 @@ export function mountMap(root, game, view, shell) {
     get current() { return openId; },
     /* For probes: the last full-size trial, the labels it shrank and the boxes it judged them by. */
     trial: () => lastTrial,
+    /* For the shots' check (clarity fix 8ad): each place's labelRank, whether its label is hidden or small, and whether
+       half of its place is on screen and clear of the open card (a label is owed there). */
+    labels() {
+      const W = innerWidth, H = innerHeight, out = {};
+      for (const s of view.sites) {
+        const B = badge[s.id], m = boxes[s.id], q = B.b.hidden ? null : B.b.getBoundingClientRect();
+        out[s.id] = { rank: B.rank || 0, hidden: !!B.b.hidden, small: B.b.classList.contains('small'), open: s.id === openId, owed: s.id !== openId && !!m && inView(m, W, H, cardBox) >= .5, town: !!game.towns[s.id], label: q && { l: q.left, t: q.top, r: q.right, b: q.bottom }, place: m && clip(m, W, H) };
+      }
+      return out;
+    },
     /* For the smoke test: the share of each place on screen that labels cover (its own and the others' added up), and the
        places whose middle a label covers (the Capital's dome for the Capital). */
     cover() {
@@ -587,10 +691,11 @@ export function mountMap(root, game, view, shell) {
     frame(dt) {
       placeBadges();
       if ((acc += dt) >= .25) {
-        acc = 0; paintBadges(); paintPause();
+        acc = 0; paintBadges(); paintPause(); retrial = true;
         for (const s of view.sites) if (!badge[s.id].b.hidden) {
           const b = badge[s.id].b; widths[s.id] = b.offsetWidth; heights[s.id] = b.offsetHeight;
           if (!b.classList.contains('small')) full[s.id] = [b.offsetWidth, b.offsetHeight]; // its full size, for crowdedBadges
+          else smallSz[s.id] = [b.offsetWidth, b.offsetHeight];
         }
         const c = card.hidden ? null : card.getBoundingClientRect();
         cardBox = c && c.height ? { l: c.left, t: c.top, r: c.right, b: c.bottom } : null;

@@ -492,6 +492,35 @@ async function shot(pg, f, size) {
     return under ? id + ' under ' + (under.id || under.className) : '';
   });
   if (hid) errs.push(size + ': ' + path.basename(f) + ' the goal names ' + hid);
+  // on the map, a label that is fighting or needs you never shows its name alone or hides (where its place is on screen
+  // and clear of the card) while a quiet outpost's label shows in full (clarity fix 8ad: Iron Ridge's "Fighting" alone
+  // beside Dry Creek's full label between raids; seen red on the build before the fix in map-states, map-raids and map-capital)
+  const loud = await pg.evaluate(() => {
+    if (!CG.mapui || !CG.mapui.labels || !document.querySelector('.mapui')) return '';
+    // where it shows: the quiet full label lies in the room the louder one's full label would take, grown in place as
+    // smoke's landscape room check does (8 px between), or, for a hidden one, within a full label's height of its place
+    const L = Object.entries(CG.mapui.labels()), gap = (a, b) => Math.hypot(Math.max(0, a.l - b.r, b.l - a.r), Math.max(0, a.t - b.b, b.t - a.b));
+    const quiet = L.filter(([, x]) => x.town && x.rank === 0 && !x.open && x.label && !x.small);
+    const out = [];
+    for (const [id, x] of L) {
+      if (!(x.rank >= 2 && x.owed && x.place && (x.hidden || x.small))) continue;
+      // a place that is fighting or needs you, on screen and clear of the card, always keeps a label (8ad: Iron Ridge
+      // fighting had none on a phone with the Gulch's card open, and none at a desktop)
+      if (x.hidden) { out.push(id + ' has no label'); continue; }
+      let room = null;
+      if (x.small) { const b = document.querySelector('.mapbadge[data-site="' + id + '"]'); b.classList.remove('small'); const q = b.getBoundingClientRect(); b.classList.add('small'); room = { l: q.left, t: q.top, r: q.right, b: q.bottom }; }
+      for (const [o, y] of quiet) if (room ? gap(y.label, room) < 8 : gap(y.label, x.place) < 60) out.push(id + (x.hidden ? ' hidden' : ' small') + ' where ' + o + ' shows in full');
+    }
+    return out.join(', ');
+  });
+  // Places with no room for any label on the crowded Mesa-era map with a card open (every spot lands on another place or
+  // the card; clarity fix 8ah frames the map round the open card to clear them). A new miss fails; one cleared says so.
+  const LEFT = { 'mesa-map-phone.png': ['tarseep has no label'], 'tarseep-map-phone.png': ['falls has no label'], 'mesa-map-land.png': ['ridge has no label', 'falls has no label'], 'tarseep-map-land.png': ['falls has no label'] };
+  if (loud) {
+    const known = LEFT[path.basename(f)] || [], left = loud.split(', ').filter(x => !known.includes(x));
+    if (left.length) errs.push(size + ': ' + path.basename(f) + ' map labels: ' + left.join(', '));
+  }
+  for (const k of LEFT[path.basename(f)] || []) if (!loud.split(', ').includes(k)) console.log('note: ' + path.basename(f) + ' ' + k + ' no longer, take it off LEFT');
   // a tower card's Sell price is real: a shot that sets a tower's level by hand counts its spend too (seen three
   // times: a level-4 Mortar sold for 240 like a new one, 2026.11.19-5; a level-6 Storm Coil for 54 like a level 4,
   // clarity fix 8x). Half the list price is the floor, since research and perks make towers cheaper
