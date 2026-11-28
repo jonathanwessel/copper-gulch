@@ -127,6 +127,12 @@ export class Battle {
   unpick(obj) { const s = new Set(); obj.traverse(o => s.add(o)); this.board.pickables = this.board.pickables.filter(o => !s.has(o)); }
 
   shot(e) {
+    if (e.kind === 'plane') { // the Airfield's patrol: a quick tracer down from where the plane is drawn (src/render/air.js)
+      if (this.fx.length > 120 || !this.planes) return;
+      const u = this.foes.get(e.foe), to = u ? new THREE.Vector3(u.obj.position.x, u.obj.position.y + .3, u.obj.position.z) : new THREE.Vector3(e.to[0], .35, e.to[1]);
+      this.add('bolt', { from: this.planes.pos(e.plane || 0, new THREE.Vector3()), to, life: .14, arc: 0, aim: true });
+      return;
+    }
     if (e.kind === 'militia') { // a worker's rifle: a quick tracer from beside the road
       if (this.fx.length > 120) return;
       const u = this.foes.get(e.foe), to = u ? new THREE.Vector3(u.obj.position.x, .35, u.obj.position.z) : new THREE.Vector3(e.to[0], .35, e.to[1]);

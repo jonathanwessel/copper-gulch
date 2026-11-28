@@ -46,6 +46,15 @@ export class Selection {
     const pulse = .5 + .5 * Math.sin(t * 6), B = this.town.def.board;
     if (tg.foe !== undefined) return this.followFoe(tg.foe, pulse);
     if (tg.worker !== undefined) return this.onWorkers(tg.worker, pulse);
+    if (tg.air) { // the Airfield (Thunder Mesa): a long square round its runway and hangar, with a glow; no reach
+      const A = B.airfield.at, s = 1 + pulse * .08;
+      this.group.position.set(A[0] - .2, .035, A[1]);
+      this.square.visible = true; this.ring.visible = false;
+      this.square.scale.set(s, 1, s * 1.7); this.square.material.opacity = .65 + .35 * pulse;
+      this.glow.scale.set(1.25, 1.1, 1.9); this.glowMat.uniforms.uOp.value = .32 + .28 * pulse;
+      this.range.visible = this.fill.visible = this.dead.visible = this.inner.visible = false; this.reach = 0;
+      return;
+    }
     const [x, z] = tg.plot ? B.plots[tg.plot] : B.spots[tg.spot];
     this.group.position.set(x, .035, z);
     this.square.visible = !!tg.plot; this.ring.visible = !tg.plot;

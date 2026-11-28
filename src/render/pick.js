@@ -43,6 +43,7 @@ export function pickTarget(cam, el, board, clientX, clientY) {
   }
   if (m && m.object.userData.spot !== undefined) return { spot: m.object.userData.spot };
   if (m && m.object.userData.plot) return { plot: m.object.userData.plot };
+  if (m && m.object.userData.air) return { air: true }; // the Airfield (Thunder Mesa): its tap box covers the runway and hangar
   const g = r.intersectObject(board.ground, false)[0];
   const p = g ? g.point : r.ray.intersectPlane(plane, hit);
   if (p) {
@@ -92,7 +93,7 @@ export function pickWorker(cam, el, board, clientX, clientY) {
 /* How far a pad's or plot's middle is from a screen point on screen, in px (Infinity when behind the camera). */
 export function hitPx(cam, el, board, hit, clientX, clientY) {
   const rc = el.getBoundingClientRect(), def = board.def;
-  const [wx, wz] = hit.plot ? def.plots[hit.plot] : def.spots[hit.spot], wy = hit.plot ? .5 : board.town.towers.some(t => t.spot === hit.spot) ? .6 : .1;
+  const [wx, wz] = hit.air ? def.airfield.at : hit.plot ? def.plots[hit.plot] : def.spots[hit.spot], wy = hit.plot || hit.air ? .5 : board.town.towers.some(t => t.spot === hit.spot) ? .6 : .1;
   const s = project(cam, el, _f.set(wx, wy, wz));
   return s ? Math.hypot(s.x - (clientX - rc.left), s.y - (clientY - rc.top)) : Infinity;
 }
@@ -104,6 +105,7 @@ export function nearest(cam, el, board, clientX, clientY, near = NEAR, skip = nu
   const test = (wx, wy, wz, out) => { const s = project(cam, el, _c.set(wx, wy, wz)); if (!s) return; const d = Math.hypot(s.x - x, s.y - y); if (d < bd) { bd = d; best = out; } };
   (def.spots || []).forEach(([sx, sz], i) => { if (i !== skip) test(sx, .6, sz, { spot: i }); });
   for (const [id, [px, pz]] of Object.entries(def.plots)) test(px, .8, pz, { plot: id });
+  if (def.airfield) test(def.airfield.at[0], .3, def.airfield.at[1], { air: true });
   return best;
 }
 

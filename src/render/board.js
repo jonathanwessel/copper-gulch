@@ -14,6 +14,7 @@ import { groundDetail, tufts, edgeStones, rim, Blobs } from './dress.js';
 import { Life } from './life.js';
 import { waterCut, crossings, bridgePlan, RAMP } from './bridge-plan.js';
 import { Militia } from './militia.js';
+import { makeAirfield, AIRFIELD } from './air.js';
 import '../assets/models/ridge.js'; // adds the Iron Ridge and Pine Hollow recipes to makeBuilding
 import '../assets/models/falls.js'; // and the Silver Falls and Sandy Bend ones
 import '../assets/models/mesa.js'; // and Thunder Mesa's
@@ -23,6 +24,9 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _sc = new THREE.Vec
 export const tierOf = level => level >= 100 ? 4 : level >= 50 ? 3 : level >= 25 ? 2 : level >= 10 ? 1 : 0;
 const MAXPUFF = 80;
 const FIT = .96; // how far a building may reach from its plot's middle (a plot is 2 across, pads stand 1.5 away)
+/* Whether a ground point lies on a board's Airfield site (B.airfield, Thunder Mesa), with a margin m: the runway and the
+   hangar on its west side. */
+export const onAirfield = (B, x, z, m = 0) => !!B.airfield && Math.abs(x - (B.airfield.at[0] - .2)) <= .95 + m && Math.abs(z - B.airfield.at[1]) <= AIRFIELD.len / 2 + m;
 
 export class Board {
   constructor(town, { lod = 'full' } = {}) {
@@ -43,7 +47,7 @@ export class Board {
       if (r.d < .8) h = lerp(-.05, h, sstep(.5, .8, r.d));
       const rd = riverD(x, z);
       if (rd < 1.2) h = lerp(-.14, h, sstep(.55, 1.2, rd)); // the riverbed, a little under the water
-      if (onPlot(x, z, 1.15)) h = Math.min(h, 0); // plots are level
+      if (onPlot(x, z, 1.15) || onAirfield(B, x, z, .3)) h = Math.min(h, 0); // plots are level, and the Airfield's ground
       // so are the pads, and a wider floor round each mortar pit (its dead zone lies on it)
       (B.spots || []).forEach(([sx, sz], i) => { const pit = isPitSpot(B, i), d = Math.hypot(x - sx, z - sz), a = pit ? 1.7 : .8, b = pit ? 2.8 : 1.4; if (d < b) h = lerp(Math.min(h, 0), h, sstep(a, b, d)); });
       return h;
@@ -79,7 +83,7 @@ export class Board {
     for (let i = 0, placed = 0; i < n * 4 && placed < n; i++) {
       const x = -4 + R() * (B.cols + 8), z = -3 + R() * (B.rows + 6);
       const inGate = gates.some(e => Math.abs(x - e.mouth[0]) < e.width / 2 + 3.2 && z < e.mouth[1] + 1.4); // the canyon and its walls
-      if (inGate || polyDist(x, z, B.road).d < 1.1 || riverD(x, z) < 1.3 || onPlot(x, z, 1.4) || Math.hypot(x - B.vault[0], z - B.vault[1]) < 1.4 || (B.spots || []).some(([sx, sz]) => Math.hypot(x - sx, z - sz) < 1.35)) continue; // a big boulder never touches a pad (review of 2026.11.21-2)
+      if (inGate || polyDist(x, z, B.road).d < 1.1 || riverD(x, z) < 1.3 || onPlot(x, z, 1.4) || Math.hypot(x - B.vault[0], z - B.vault[1]) < 1.4 || onAirfield(B, x, z, .8) || (B.spots || []).some(([sx, sz]) => Math.hypot(x - sx, z - sz) < 1.35)) continue; // a big boulder never touches a pad (review of 2026.11.21-2)
       const kind = R() < .4 ? 'cactus' : R() < .55 ? 'rock' : R() < .7 ? 'shrub' : 'boulder', o = PROPS[kind](1, i * 13);
       o.position.set(x, Math.max(0, height(x, z)), z); o.rotation.y = R() * 6; o.scale.setScalar(.7 + R() * .6);
       scenery.push(o); placed++;
@@ -102,6 +106,14 @@ export class Board {
     // Call to arms: the workers by the road while they fight (src/render/militia.js), on every tier
     this.militia = new Militia(this, height); this.group.add(this.militia.group);
     this.vault = town.def.store === 'stockpile' ? makeStockpile() : makeVault(1); this.vault.position.set(B.vault[0], 0, B.vault[1]); this.vault.rotation.y = 0; this.group.add(this.vault);
+    // the Airfield's site (Thunder Mesa): surveyed until it is built (setAir), with an invisible tap box over it
+    this.air = null; this.airBuilt = null;
+    if (B.airfield) {
+      const hit = new THREE.Mesh(new THREE.BoxGeometry(1.9, .8, AIRFIELD.len), new THREE.MeshBasicMaterial({ visible: false }));
+      hit.position.set(B.airfield.at[0] - .2, .4, B.airfield.at[1]); hit.userData.air = true; hit.updateMatrixWorld(true);
+      this.group.add(hit); this.pickables.push(hit); this.airHit = hit;
+      this.setAir(false);
+    }
     // where the raiders come from (every lane has one; see src/assets/models/entrances.js)
     this.entrances = gates.map(e => new Entrance(this, e));
     // the sky lane's cloud bank (part 2b)
@@ -158,6 +170,14 @@ export class Board {
     // from the top of the yard down past the road and its far-side tower spots
     const z0 = Math.min(...zs) - 1, z1 = Math.max(...this.def.spots.map(s => s[1])) + .6;
     return { x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0 + .6, d: z1 - z0 };
+  }
+  /* Show the Airfield built or as surveyed land (the board reads the town, the Airfield is the empire's: the view sets it). */
+  setAir(built) {
+    if (!this.def.airfield || this.airBuilt === !!built) return;
+    if (this.air) { this.group.remove(this.air); disposeTree(this.air); }
+    this.airBuilt = !!built; this.air = makeAirfield(this.airBuilt);
+    this.air.position.set(this.def.airfield.at[0], 0, this.def.airfield.at[1]); this.air.rotation.y = this.def.airfield.ry || 0;
+    this.group.add(this.air);
   }
   /* The plot under a ground point, or null. */
   plotAt(x, z) {

@@ -490,6 +490,13 @@ export const EXPLAINERS = [
     when: h => !!h.flags['open:tesla'], at: h => ({ spot: h.freePad ?? Object.values(h.kinds)[0] ?? 0 }),
   },
   {
+    // the Airfield (the airfield part 1): once the Motor Works stands, since motors are part of its price
+    id: 'airfield', town: 'mesa', now: true, covers: ['system:air'],
+    title: 'The Airfield',
+    text: 'Tap the Airfield to build it. Its 2 planes fly over one of your towns and shoot raiders on the road and in the sky.',
+    when: h => h.level('motorworks') > 0, at: () => ({ air: true }),
+  },
+  {
     id: 'mesa-boss', town: 'mesa', now: true, covers: ['boss:skypirate'],
     title: 'The pirate airship',
     text: 'Wave 20 brings a pirate airship. Only a Tesla Coil can hit it up high. At half health its crew slides down to the road. Then it flies low, and every tower can hit it.',

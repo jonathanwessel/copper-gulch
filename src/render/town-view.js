@@ -12,6 +12,8 @@ import { pointAt } from '../core/path.js';
 import { Battle } from './battle.js';
 import { Selection } from './select.js';
 import { pickTarget, pickFoe, pickWorker, hitPx, project } from './pick.js';
+import { Planes } from './air.js';
+import { airBuilt, planesOver } from '../core/air.js';
 
 const _a = new THREE.Vector3();
 /* onZoomOut: the player zoomed out past the farthest view (opens the empire map); flyIn: dive in from above. */
@@ -22,6 +24,10 @@ export function startTownView(canvas, game, { onTap = () => {}, onFrame = () => 
   const town = game.town, board = new Board(town);
   v.scene.add(board.group);
   const battle = new Battle(board, game), selection = new Selection(board, battle);
+  // the Airfield's planes, drawn while they patrol this place (src/render/air.js); its model shows built or surveyed
+  // drawn half again as big as the model, so a plane reads at a phone's home view (fresh-eyes read of 2026.11.28-3)
+  const planes = new Planes(board, { scale: 1.5 }); v.scene.add(planes.group); battle.planes = planes;
+  board.setAir(airBuilt(game));
   v.sun.position.set(board.center.x - 8, 12, board.center.z + 7); v.sun.target.position.copy(board.center);
   const sc = v.sun.shadow.camera; sc.left = -12; sc.right = 12; sc.top = 12; sc.bottom = -12; sc.updateProjectionMatrix();
   // each lane's road from where its raiders come into view, for the home view to keep on screen (the phone home view box)
@@ -57,6 +63,7 @@ export function startTownView(canvas, game, { onTap = () => {}, onFrame = () => 
       // a building's workers by the road: kept clear of the card like a raider (smoke, 2026.11.22-11: a worker target
       // fell through to the pads and threw every frame)
       if (tg.worker !== undefined) { const p = board.militia.points().find(q => q.id === tg.worker); if (p) rig.keep({ x: p.x, y: .3, z: p.z }, 'w' + tg.worker, 0); return; }
+      if (tg.air) { rig.keep({ x: B.airfield.at[0], y: .4, z: B.airfield.at[1] }, 'air', 0); return; }
       const [x, z] = tg.plot ? B.plots[tg.plot] : B.spots[tg.spot];
       rig.keep({ x, y: tg.plot ? .6 : .3, z }, tg.plot ? 'p' + tg.plot : 's' + tg.spot, selection.reach || 0); // a tower's circle stays in view too
     },
@@ -64,7 +71,7 @@ export function startTownView(canvas, game, { onTap = () => {}, onFrame = () => 
     bring(tg, x, y) {
       // a raider (an airship coming out of the clouds under the side buttons, part 2b): where it is drawn now
       if (tg.foe !== undefined) { const u = battle.foes.get(tg.foe); return !!u && rig.slideTo({ x: u.obj.position.x, y: u.obj.position.y + .4, z: u.obj.position.z }, x, y); }
-      const B = town.def.board, at = tg.vault ? B.vault : tg.plot ? B.plots[tg.plot] : B.spots[tg.spot !== undefined ? tg.spot : tg.tower];
+      const B = town.def.board, at = tg.air ? B.airfield && B.airfield.at : tg.vault ? B.vault : tg.plot ? B.plots[tg.plot] : B.spots[tg.spot !== undefined ? tg.spot : tg.tower];
       return !!at && rig.slideTo({ x: at[0], y: tg.plot || tg.vault ? .6 : .3, z: at[1] }, x, y);
     },
     get paused() { return api.holds.size > 0; },
@@ -94,9 +101,13 @@ export function startTownView(canvas, game, { onTap = () => {}, onFrame = () => 
     entrances: () => board.entrances.map(e => ({ sky: !!e.sky, puffs: e.puffs.length })),
     /* Where a building's workers stand on screen while they are called to arms, or null. */
     projectWorker: id => { const p = board.militia.points().find(q => q.id === id); return p ? project(v.cam, canvas, _a.set(p.x, .3, p.z), size) : null; },
+    /* Where the Airfield (Thunder Mesa) is on screen, or null on a board without one. */
+    projectAir: () => { const A = town.def.board.airfield; return A ? project(v.cam, canvas, _a.set(A.at[0], .4, A.at[1]), size) : null; },
+    /* The planes over this place: whether they are drawn and where each one is on screen (smoke). */
+    planesDrawn: () => ({ visible: planes.group.visible, at: planes.list.map(p => project(v.cam, canvas, _a.copy(p.position), size)) }),
     projectSpot: i => { const [x, z] = town.def.board.spots[i], tw = town.towers.find(t => t.spot === i); return project(v.cam, canvas, new THREE.Vector3(x, tw ? 1.25 : .3, z), size); },
     /* Stop drawing and free the GPU memory; lose: also let go of the GPU context (the canvas is being replaced). */
-    stop(lose = false) { cancelAnimationFrame(raf); selection.dispose(); battle.dispose(); board.dispose(); v.dispose(); if (lose) v.renderer.forceContextLoss(); },
+    stop(lose = false) { cancelAnimationFrame(raf); planes.dispose(); selection.dispose(); battle.dispose(); board.dispose(); v.dispose(); if (lose) v.renderer.forceContextLoss(); },
   };
   function frame(now) {
     raf = requestAnimationFrame(frame);
@@ -118,6 +129,8 @@ export function startTownView(canvas, game, { onTap = () => {}, onFrame = () => 
     board.update(dt, t, id => !town.starved[id], rig.c, town.waves.foes.length > 0);
     const towers = stepped || !lastTowers ? town.towers.map(x => x.spot + x.kind + x.level + x.path + (x.fork || '')).join() : lastTowers;
     if (towers !== lastTowers) { battle.sync(); lastTowers = towers; }
+    if (stepped) board.setAir(airBuilt(game));
+    planes.update(dt, planesOver(game, town) > 0);
     rig.update(dt);
     battle.update(dt, t, v.cam, game.clock.alpha, game.stats.steps);
     selection.update(t);

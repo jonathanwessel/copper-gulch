@@ -1,4 +1,4 @@
-// node tools/perf.js [--dpr 2] [--throttle 4] [--seconds 6] [--tier low|med|high] [--town gulch|drycreek|ridge|falls|empire|falls-empire|mesa-empire|map] [--limit 33] [--eval "js run in the page first"] [--report "js read after"] [--profile] [--script ms] [--calls n]
+// node tools/perf.js [--dpr 2] [--throttle 4] [--seconds 6] [--tier low|med|high] [--town gulch|drycreek|ridge|falls|empire|falls-empire|mesa-empire|map] [--limit 33] [--pre "js run before the case"] [--eval "js run in the page first"] [--report "js read after"] [--profile] [--script ms] [--calls n]
 //   [--ab "on => js" [--each "js"] [--rounds 4]]: an A/B of one change inside one page (see AB below)
 // --town map: the empire map with every town open, built up, wagons on the roads and the Capital's city with all five
 //   institutions (no raider to follow there).
@@ -35,6 +35,11 @@ try {
   const TIER = arg('tier', '');
   await p.evaluate(([t, NOAUDIO]) => { localStorage.clear(); if (t) localStorage.setItem('cg-gfx', JSON.stringify({ tier: t, auto: false })); document.getElementById('play').click(); if (!NOAUDIO) CG.audio.start(); }, [TIER, process.argv.includes('--no-audio')]);
   for (let i = 0; i < 100 && !(await p.evaluate(() => !!(CG.town && CG.town.frames > 3))); i++) await sleep(100);
+  // --pre "js": run before the case is set up, for a switch the case reads (window.NO_SKY, window.NO_AIR). --eval runs
+  // after it, so those switches set with --eval never took effect (found 2026.11.28-3: an A/B of the planes had them in
+  // both runs)
+  const PRE = arg('pre', '');
+  if (PRE) await p.evaluate(PRE);
   // a busy town: buildings up, four towers, a wave on the road (Dry Creek: both camps up and a Crossbow on every pad)
   if (TOWN === 'drycreek') await p.evaluate(() => {
     const t = CG.game.town; t.coins = 1e9; t.goods.stone = 5000; t.sell = { stone: false };
@@ -109,10 +114,13 @@ try {
     for (const k of m.def.goods) { m.goods[k] = 500; m.sell[k] = false; }
     for (const [id, n] of Object.entries({ derrick: 12, bauxitepit: 10, rubberfarm: 8, refinery: 8, aluminum: 6, tireworks: 6, motorworks: 4, autoplant: 3, airshipworks: 2 })) m.buildings[id] = n;
     for (const [s, k] of [[0, 'crossbow'], [1, 'cannon'], [2, 'crossbow'], [3, 'frost'], [4, 'still']]) { CG.play.openSpot(s); const b = document.querySelector('#card .build[data-kind="' + k + '"]'); if (b) b.click(); else tower(m, s, k, 1); }
-    // the sky lane (part 2b): a wave with airships and two Tesla Coils under their lane; --eval "window.NO_SKY = 1" turns
+    // the sky lane (part 2b): a wave with airships and two Tesla Coils under their lane; --pre "window.NO_SKY = 1" turns
     // the airships off for an A/B of what the sky lane costs
     const D = await import('./src/core/defense.js'); m.flags['open:tesla'] = true; tower(m, 5, 'tesla', 8); tower(m, 6, 'tesla', 8);
     m.wave = D.wavesOf(m).airFrom + 2; if (window.NO_SKY) D.wavesOf(m).airFrom = 999;
+    // the Airfield's planes over the Mesa (the airfield part 1); --pre "window.NO_AIR = 1" leaves it unbuilt for an A/B
+    // of what the planes and their shots cost
+    if (!window.NO_AIR) { const A = await import('./src/core/air.js'); for (const k of ['aluminum', 'fuel', 'motors']) m.goods[k] = 5000; A.buildAirfield(g); }
     // every town's random numbers from a fixed seed, so each run fights the same waves (perf headroom box, 2026.11.27-6:
     // the game's seed is the clock's, and wave 13 came as raiders, brutes or runners, which moved the frame 2-3 ms; and
     // the case started in Dry Creek, not the Gulch, so the Gulch worked behind it in only some runs)

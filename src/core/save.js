@@ -5,7 +5,7 @@
 
 import { GOALS } from '../data/goals.js';
 
-export const SAVE_VERSION = 30;
+export const SAVE_VERSION = 31;
 
 /* MIGRATIONS[n] turns a version-n save into version n+1. Version 0 is the bare game object with no wrapper. */
 export const MIGRATIONS = {
@@ -230,6 +230,13 @@ export const MIGRATIONS = {
     const g = s.game || {};
     for (const t of Object.values(g.towns || {})) if (t && t.lost && t.lost.n === undefined) { t.lost.n = 1; t.lost.best = t.bestWave || 0; }
     return { ...s, v: 30, game: g };
+  },
+  // v31: the Airfield (src/core/air.js), one per empire. No save before this version has one, so it is not built yet.
+  30: s => {
+    const g = s.game || {};
+    g.shared = g.shared || {};
+    g.shared.air = g.shared.air || { built: false, patrol: null, clock: 0 };
+    return { ...s, v: 31, game: g };
   },
 };
 

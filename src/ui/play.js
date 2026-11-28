@@ -16,6 +16,7 @@ import { nextTowns } from '../core/empire.js';
 import { mapOpen, needsYou, mapDot } from '../core/map.js';
 import { isOutpost } from '../core/economy.js';
 import { orderDone, orderMissed } from './sheets.js';
+import { airSheet, AIR_TITLE } from './air.js';
 import { createSheets, goodsSheet, menuSheet, researchSheet, perksSheet, foundSheet, placesSheet, autoSheet, armsSheet, clock, leftWord, armsClock, STOCK_LABEL, ARMS_NAME } from './sheets.js';
 import { charterOffered, perksToPick, deedsFor } from '../core/charter.js';
 import { researchOpen, labsRunning } from '../core/research.js';
@@ -270,6 +271,8 @@ export function mountPlay(root, game, viewApi, shell = {}) {
   const openFound = id => sheets.open('found', TOWNS[id].name, foundSheet(game, id, to => { sheets.close(); toast(TOWNS[to].name + ' is open.', 3000); if (shell.go) shell.go(to); }));
   const openCapital = () => sheets.open('capital', 'The Capital', capitalSheet(game, toast));
   const openPlaces = () => sheets.open('places', 'Map', placesSheet(game, { go: id => { sheets.close(); if (shell.go) shell.go(id); }, found: id => openFound(id), capital: openCapital }));
+  // the Airfield (Thunder Mesa): its sheet, with the highlight on it while the sheet is open (cleared in frame)
+  const openAirfield = () => { sheets.open('airfield', AIR_TITLE, airSheet(game)); viewApi.select({ air: true }); };
   const openVault = () => sheets.open('vault', titled(store === 'vault' ? 'Vault' : 'Stockpile'), vaultSheet(town)); // names its place (review of 2026.11.23-11)
   coins.addEventListener('click', openIncome); coins.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') openIncome(); });
   vaultBtn.addEventListener('click', openVault);
@@ -330,7 +333,7 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     return true;
   }
   function close() { openId = null; foeUi = null; card.hidden = true; card.classList.remove('foecard', 'gonefoe', 'workercard'); viewApi.select(null); }
-  viewApi.onTap = hit => { if (hit && hit.worker !== undefined) { if (!openWorker(hit.worker)) close(); } else if (hit && hit.foe !== undefined) { if (!openFoe(hit.foe)) close(); } else if (hit && hit.plot) open(hit.plot); else if (hit && hit.spot !== undefined) openSpot(hit.spot); else close(); };
+  viewApi.onTap = hit => { if (hit && hit.worker !== undefined) { if (!openWorker(hit.worker)) close(); } else if (hit && hit.foe !== undefined) { if (!openFoe(hit.foe)) close(); } else if (hit && hit.air) openAirfield(); else if (hit && hit.plot) open(hit.plot); else if (hit && hit.spot !== undefined) openSpot(hit.spot); else close(); };
 
   // the card is rebuilt only when something on it changes, so a button is never swapped under a finger
   let sig = '', madeEl = null, usedEl = null;
@@ -799,7 +802,9 @@ export function mountPlay(root, game, viewApi, shell = {}) {
       // the side column (clarity fix 8v, index.html)
       const lb = left.getBoundingClientRect(), hl = lb.height ? Math.round(lb.bottom + 6) : 0;
       if (hl !== hudTopL) { hudTopL = hl; ui.style.setProperty('--hudtopl', hl + 'px'); }
-      const cb = openId && !card.hidden ? card.getBoundingClientRect() : null;
+      // the Airfield's sheet covers the board like a card: the Airfield is kept above it (src/ui/air.js)
+      const airOpen = !openId && sheets.current === 'airfield', sh = airOpen ? ui.querySelector('#sheet') : null;
+      const cb = openId && !card.hidden ? card.getBoundingClientRect() : sh && !sh.hidden ? sh.getBoundingClientRect() : null;
       // the goods strip too: a selection never slides under it (review of 2026.11.20-8: in landscape the strip covered
       // the selected Lumber Camp)
       const sb = strip.hidden ? null : strip.getBoundingClientRect();
@@ -907,6 +912,7 @@ export function mountPlay(root, game, viewApi, shell = {}) {
   }) : null;
   if (ro) { ro.observe(document.documentElement); ro.observe(card); ro.observe(strip); const sh = ui.querySelector('#sheet'); if (sh) ro.observe(sh); }
   let foeAcc = 0, bossAcc = 0;
+  let airLit = false; // the Airfield's highlight is on (its sheet is open)
   function frame(dt) {
     acc += dt; cardAcc += dt;
     // a raider's card keeps up with it ten times a second (the simulation steps four times a second)
@@ -917,6 +923,8 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     if (!ro) viewW = innerWidth;
     if (reMeasure) { reMeasure = false; measure(); }
     sheets.frame(dt);
+    if (airLit && sheets.current !== 'airfield') { airLit = false; if (!openId) viewApi.select(null); }
+    if (sheets.current === 'airfield') airLit = true;
     paintGoal(dt); markAt = null;
     // in a fight a quiet level pill steps aside while a raider is under it, and stays solid otherwise (review of
     // 2026.11.20-5: pills faded to half all through a wave read as a glitch)
@@ -1032,7 +1040,7 @@ export function mountPlay(root, game, viewApi, shell = {}) {
   // a toast about this town's own things goes with it, so it never shows in the next place (review of 2026.11.23-6: Iron
   // Ridge's "New research" toast in Pine Hollow, over its Research sheet)
   const destroy = () => { dropToasts('here'); if (ro) ro.disconnect(); for (const off of offs) off(); ui.remove(); const lc = document.getElementById('lostCard'); if (lc) lc.remove(); };
-  return { frame, open, openSpot, openFoe, openWorker, close, current: () => openId, el: ui, sheets, openGoods, strip, openMenu, openResearch, openPerks, openAuto, openArms, openIncome, openVault, openWave, openPlaces, openCapital, destroy };
+  return { frame, open, openSpot, openFoe, openWorker, close, current: () => openId, el: ui, sheets, openGoods, strip, openMenu, openResearch, openPerks, openAuto, openArms, openIncome, openVault, openWave, openPlaces, openCapital, openAirfield, destroy };
 }
 
 /* Toasts wait their turn: one at a time, at most three waiting (the oldest goes), and a line already showing or

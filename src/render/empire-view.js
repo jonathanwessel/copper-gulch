@@ -22,6 +22,8 @@ import { mapSites, mapRoutes } from '../core/map.js';
 import { GOODS } from '../data/goods.js';
 import { pathOf, trackOf, shedOf, fleet as timetable, startFleet, stepFleet, placeFleet, wantFor, busy, SHAPE, LANE } from './empire-trains.js';
 import { capitalOpen } from '../core/capital.js';
+import { Planes } from './air.js';
+import { patrolOf } from '../core/air.js';
 import { makeCity, makeInstitution, cityState } from '../assets/models/capital.js';
 import { CITY } from '../data/capital.js';
 import { rectDist, gateDist, polyDist, blockers, mesaPlan, flavor, camp, routeKind, duneHeight, turnOf, toMap, footprint, spokeLine, plazaArc, STATION_R, ROUTE_CLEAR } from './empire-plan.js';
@@ -98,6 +100,8 @@ export function startEmpireView(canvas, game, { onTap = () => {}, onFrame = () =
   };
   const [x0, x1, z0, z1] = span(sites); // north and south as far as the land goes, so a phone gets no empty band, with room past the far and near places for their labels
   const center = new THREE.Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2);
+  // the Airfield's planes circle over the place they patrol (src/render/air.js), at the map's scale
+  const planes = new Planes(null, { height: 3.2, radius: 3, scale: 3 }); v.scene.add(planes.group);
   const root = new THREE.Group(); root.name = 'empire'; v.scene.add(root);
   const mats = mapMaterials(), add = o => { root.add(mats.apply(o)); return o; };
   // every road and rail bed on the map shares one material (one draw for all of them)
@@ -319,6 +323,8 @@ export function startEmpireView(canvas, game, { onTap = () => {}, onFrame = () =
     get paused() { return api.holds.size > 0; },
     pause(reason, on) { if (on) api.holds.add(reason); else api.holds.delete(reason); },
     get frames() { return frames; },
+    /* The Airfield's planes on the map (smoke): whether they show and which place they circle. */
+    planesShown: () => ({ visible: planes.group.visible, over: patrolOf(game) }),
     get dioramas() { return Object.keys(dio); },
     get routes() { return Object.keys(routes); },
     // where each laid route crosses the river, for the bridge shots (tools/look-shots.js map)
@@ -416,7 +422,7 @@ export function startEmpireView(canvas, game, { onTap = () => {}, onFrame = () =
       Object.assign(rig.t, { x: s[0], z: s[1], dist: 6, pitch: Math.min(1.2, rig.c.pitch + .15), yaw: rig.c.yaw }); rig.flick = null;
       setTimeout(done, 380);
     },
-    stop(lose = false) { cancelAnimationFrame(raf); disposeTree(root); mats.dispose(); ribbonMat.dispose(); v.dispose(); if (lose) v.renderer.forceContextLoss(); },
+    stop(lose = false) { cancelAnimationFrame(raf); planes.dispose(); disposeTree(root); mats.dispose(); ribbonMat.dispose(); v.dispose(); if (lose) v.renderer.forceContextLoss(); },
   };
   function frame(now) {
     raf = requestAnimationFrame(frame);
@@ -436,6 +442,7 @@ export function startEmpireView(canvas, game, { onTap = () => {}, onFrame = () =
     }
     if ((sync -= dt) <= 0) { sync = 1; placeSites(); placeRoutes(); }
     rollWagons(api.paused ? 0 : dt, t);
+    { const p = patrolOf(game); if (p && at[p]) planes.at(at[p][0], at[p][1]); planes.update(api.paused ? 0 : dt, !!(p && at[p])); }
     if (dio.capital) placeCity(capSite); // a founding shows at once, not on the next sync
     riseCity(dt);
     ring.visible = !!selected;

@@ -25,6 +25,8 @@ const k = n => n >= 1e9 ? (n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? (n / 1e6).toFi
 export const MESA_AT = [9, 14], MESA_W10 = [7, 9], SEEDS = 6;
 /* The Tesla Coil (part 2a): the active player builds one in the Mesa's first hour on at least TESLA_SEEDS of the seeds. */
 export const TESLA_SEEDS = 4;
+/* The Airfield (the airfield part 1): the active player builds it in the Mesa's first hour on at least AIR_SEEDS seeds. */
+export const AIR_SEEDS = 4;
 // the Mesa's steps and its outpost's (Tar Seep, part 3), which the active player wins first, as it wins Sandy Bend
 const MESA_GOALS = GOALS.filter(x => (x.town === 'mesa' || x.town === 'tarseep') && x.within);
 
@@ -69,6 +71,9 @@ if (arg('seed') == null) {
   const tot = Object.values(dealt).reduce((a, b) => a + b, 0) || 1;
   console.log('Mesa first hour, damage by kind over every seed: ' + Object.entries(dealt).sort((a, b) => b[1] - a[1]).map(([kk, n]) => kk + ' ' + Math.round(100 * n / tot) + '%').join(', ') + ' | seeds that built each kind: ' + Object.entries(built).map(([kk, n]) => kk + ' ' + n).join(', '));
   for (const [kk, n] of Object.entries(dealt)) { if (n / tot > SHARE_MAX) misses.push(`the Mesa: ${kk} does ${Math.round(100 * n / tot)}% of the damage (want at most ${Math.round(100 * SHARE_MAX)}%)`); else if (n / tot > SHARE_MAX * .9) close.push(`the Mesa: ${kk} does ${(100 * n / tot).toFixed(1)}% of the damage`); }
+  const airSeeds = runs.filter(({ r }) => r && r.air && r.air.built != null).length;
+  console.log(`Airfield built in the Mesa's first hour on ${airSeeds} of ${runs.length} seeds`);
+  if (airSeeds < AIR_SEEDS) misses.push(`the Airfield built on ${airSeeds} of ${runs.length} seeds (want at least ${AIR_SEEDS})`);
   if ((built.tesla || 0) < TESLA_SEEDS) misses.push(`the Tesla Coil built in the Mesa on ${built.tesla || 0} of ${runs.length} seeds (want at least ${TESLA_SEEDS})`);
   for (const c of close) console.log('close ' + c);
   console.log((misses.length ? 'FAIL ' + misses.join('; ') : 'ok Thunder Mesa founded at ' + MESA_AT.join('-') + ' h on every seed, after the Telegraph Works and the Falls charter, wave 10 at 7-9 min') + ` (${((Date.now() - t0) / 60000).toFixed(1)} min)`);
@@ -101,6 +106,8 @@ if (arg('seed') == null) {
     const m = g.towns.mesa;
     console.log(`  Mesa breaches ${out.mesa.breaches.join(',') || 'none'}, best wave ${m.bestWave}, towers ${m.towers.map(t => t.kind[0] + t.level).join(' ')}`);
     console.log(`  buildings ${TOWNS.mesa.buildings.filter(b => m.level(b)).map(b => b + ' ' + m.level(b)).join(', ')}`);
+    const A = out.mesa.air;
+    console.log(`  Airfield ${A && A.built != null ? 'built ' + Math.round((A.built - out.mesaFound) / 60) + ' min after the Mesa, patrol moved ' + A.moves + ' times, minutes over ' + Object.entries(A.where).map(([id, n]) => id + ' ' + n).join(', ') : 'not built'}`);
   }
-  console.log('result ' + JSON.stringify({ seed: SEED, falls: fallsAt, found: out.mesaFound, held: out.mHeld || 0, signed: out.mSigned, w10: out.mesa ? out.mesa.w10 : null, early: out.mesa ? out.mesa.breaches.filter(w => w <= 3) : [], ts: out.ts ? out.ts.won : null, tsBreaches: out.ts ? out.ts.breaches : [], log: out.mLog, goals, dealt: out.mesa ? out.mesa.dealt : {}, bought: out.mesa ? out.mesa.bought : {} }));
+  console.log('result ' + JSON.stringify({ seed: SEED, falls: fallsAt, found: out.mesaFound, held: out.mHeld || 0, signed: out.mSigned, w10: out.mesa ? out.mesa.w10 : null, early: out.mesa ? out.mesa.breaches.filter(w => w <= 3) : [], ts: out.ts ? out.ts.won : null, tsBreaches: out.ts ? out.ts.breaches : [], log: out.mLog, goals, dealt: out.mesa ? { ...out.mesa.dealt, ...(out.mesa.airDealt.planes ? { planes: out.mesa.airDealt.planes } : {}) } : {}, bought: out.mesa ? out.mesa.bought : {}, air: out.mesa ? out.mesa.air : null }));
 }

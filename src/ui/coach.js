@@ -171,9 +171,11 @@ export function startCoach({ game, town, root, locate = () => null, pause = () =
       // workers by the road get a smaller box, so it lies on them and not on the building behind them (clarity fix 8b)
       // and nudged a little away from that building's point on screen (seen red: a 96 px box held the building's roof)
       const half = target.worker !== undefined ? 22 : 48;
+      // the Airfield is long: its box is its runway and hangar as the camera sees them (fresh-eyes read of 2026.11.28-3)
+      const air = target.air && locate.airBox ? locate.airBox() : null;
       let cx = p ? p.x : 0, cy = p ? p.y : 0;
       if (p && target.worker !== undefined) { const hp = locate({ plot: target.worker }); if (hp) { const dx = p.x - hp.x, dy = p.y - hp.y, d = Math.hypot(dx, dy) || 1; cx += dx / d * 6; cy += dy / d * 6; } }
-      if (p) r = { x: cx - half, y: cy - half, w: 2 * half, h: 2 * half };
+      if (p) r = air ? { x: air.x - 6, y: air.y - 6, w: air.w + 12, h: air.h + 12 } : { x: cx - half, y: cy - half, w: 2 * half, h: 2 * half };
       // the box keeps to the room between the top bar and the goods strip: on a short landscape screen that room is
       // smaller than the box, and the map cannot slide past the board's edge, so the box dipped over the counts
       // (clarity fix 8u: the airship card at 860 by 400 in a real Mesa game)

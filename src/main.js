@@ -78,9 +78,16 @@ async function startGame() {
     const b = game.town.def.board;
     // a screen point for a 3D target (a plot, a stone pad, a tower or the vault), for the spotlights
     const locate = tg => !CG.town ? null : tg.plot ? CG.town.project(tg.plot) : tg.spot !== undefined ? CG.town.projectSpot(tg.spot)
-      : tg.tower !== undefined ? CG.town.projectSpot(tg.tower) : tg.foe !== undefined ? CG.town.projectFoe(tg.foe) : tg.worker !== undefined ? CG.town.projectWorker(tg.worker) : tg.vault ? CG.town.projectPoint(b.vault[0], .6, b.vault[1]) : null;
+      : tg.tower !== undefined ? CG.town.projectSpot(tg.tower) : tg.foe !== undefined ? CG.town.projectFoe(tg.foe) : tg.worker !== undefined ? CG.town.projectWorker(tg.worker) : tg.vault ? CG.town.projectPoint(b.vault[0], .6, b.vault[1]) : tg.air ? CG.town.projectAir() : null;
     // slide the map so a tip card's target lands on a screen point (src/ui/coach.js, clarity fix 10)
     locate.bring = (tg, x, y) => !!CG.town && CG.town.bring(tg, x, y);
+    // the Airfield's box on screen ({ x, y, w, h } round its corners), so its spotlight lies on the whole strip
+    locate.airBox = () => {
+      const A = CG.town && CG.game.town.def.board.airfield; if (!A) return null;
+      let l = Infinity, r = -Infinity, t = Infinity, d = -Infinity;
+      for (const [dx, dz] of [[-1.15, -1.7], [.75, -1.7], [-1.15, 1.7], [.75, 1.7]]) { const p = CG.town.projectPoint(A.at[0] + dx, .2, A.at[1] + dz); if (!p) return null; l = Math.min(l, p.x); r = Math.max(r, p.x); t = Math.min(t, p.y); d = Math.max(d, p.y); }
+      return { x: l, y: t, w: r - l, h: d - t };
+    };
     // a stone pad's outline on the screen ({ x, y, w, h } round 8 points of its rim), so the goal's frame lies on the pad
     // as the camera sees it (review of 2026.11.20-7: a fixed square sat flat on the screen beside a near pad)
     locate.foot = i => {

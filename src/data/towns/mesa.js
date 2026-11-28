@@ -47,6 +47,9 @@ export const MESA = {
       [2, 12.4],                                   // west to the vault
     ],
     vault: [1, 12.4],
+    // the Airfield (src/core/air.js): its runway west of the road's first stretch, out of the rock cut's way, its hangar
+    // on the far side (src/render/air.js)
+    airfield: { at: [-1.9, 2.4] },
     // the sky lane (part 2b): airships come out of a storm cloud bank off the north-east corner and swing across the
     // town in a wide S, over the workshops, to the vault. They fly at sky.height; their shadows cross the ground.
     sky: {

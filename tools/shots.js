@@ -405,8 +405,18 @@ const MESA = [
     CG.play.close();
   }],
   ['mesa-motors', () => { CG.play.open('motorworks'); }],
+  // the Airfield (the airfield part 1): its card the first time (the Motor Works stands), its sheet before it is built
+  // with the price over what you have, then built with the places its planes can fly over (the planes then fly over
+  // the Mesa's fight and show on its map)
+  ['airfield-intro', async () => {
+    CG.play.close(); const { EXPLAINERS } = await import(new URL('src/data/explainers.js', location.href).href), seen = CG.game.shared.seen;
+    for (const e of EXPLAINERS) seen[e.id] = e.id !== 'airfield'; delete seen.airfield; CG.game.cardAt = null; CG.coach.wake();
+    for (let i = 0; i < 60 && CG.coach.current !== 'airfield'; i++) await new Promise(r => setTimeout(r, 100));
+  }],
+  ['airfield-sheet', () => { CG.coach.dismiss(); CG.coach.wake(false); const t = CG.game.town; t.sell = { ...(t.sell || {}), motors: false, fuel: false, aluminum: false }; t.goods.motors = 1; t.goods.fuel = Math.max(t.goods.fuel || 0, 600); t.goods.aluminum = Math.max(t.goods.aluminum || 0, 600); CG.play.openAirfield(); }],
+  ['airfield-built', async () => { CG.game.town.goods.motors = 3; await new Promise(r => setTimeout(r, 400)); const b = document.getElementById('buildAir'); if (b) b.click(); }],
   ['mesa-fight', () => {
-    const t = CG.game.town; CG.play.close(); t.flags['open:mortar'] = true; t.flags['open:tesla'] = true; Object.assign(t.goods, { oil: 900, bauxite: 900, fuel: 900, aluminum: 900, rubber: 900 }); t.sell = { oil: false, bauxite: false, fuel: false, aluminum: false, rubber: false };
+    const t = CG.game.town; CG.play.close(); CG.play.sheets.close(); t.flags['open:mortar'] = true; t.flags['open:tesla'] = true; Object.assign(t.goods, { oil: 900, bauxite: 900, fuel: 900, aluminum: 900, rubber: 900 }); t.sell = { oil: false, bauxite: false, fuel: false, aluminum: false, rubber: false };
     // the Tesla Coils (part 2a) by the first passes, one of each path, so their sparks show in the fight
     for (const [s, k] of [[0, 'crossbow'], [1, 'tesla'], [2, 'frost'], [3, 'still'], [4, 'crossbow'], [5, 'cannon'], [6, 'tesla'], [t.def.board.far, 'mortar']]) { CG.play.openSpot(s); const b = document.querySelector('#card .build[data-kind="' + k + '"]'); if (b) b.click(); }
     CG.play.close(); t.wave = Math.max(t.wave, 5); document.getElementById('callWave').click();

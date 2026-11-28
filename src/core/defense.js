@@ -25,6 +25,8 @@ import { Town } from './town.js';
 import { STEP } from './clock.js';
 import { isPitSpot, laneDefs, laneIndex } from '../data/towns/index.js';
 import { ARMS } from '../data/arms.js';
+import { AIR } from '../data/air.js';
+import { planesOver } from './air.js';
 
 /* The boss on the road now, or null: the one of this wave still standing. The boss bar shows while it is there, and the
    goal strip's fight step asks to stop it only then (clarity fix 8o: "Stop the war wagon" showed with no wagon out yet). */
@@ -296,7 +298,8 @@ function tally(game, town, by, n) {
   if (!by || !(n > 0)) return;
   if (game.dealtSpot && firing && by === firing.kind) { const p = game.dealtSpot[town.id] || (game.dealtSpot[town.id] = {}); p[firing.spot] = (p[firing.spot] || 0) + n; }
   // the militia is not a tower: its damage is kept apart (game.armsDealt), so the towers' shares stay the towers'
-  const d = by === 'militia' ? game.armsDealt || (game.armsDealt = {}) : game.dealt || (game.dealt = {}), t = d[town.id] || (d[town.id] = {});
+  // the Airfield's planes too (game.airDealt)
+  const d = by === 'militia' ? game.armsDealt || (game.armsDealt = {}) : by === 'planes' ? game.airDealt || (game.airDealt = {}) : game.dealt || (game.dealt = {}), t = d[town.id] || (d[town.id] = {});
   t[by] = (t[by] || 0) + n;
 }
 /* How much harder a tower kind hits this raider kind (TOWERS[kind].best): by raider kind, then 'boss', then 'armored'. */
@@ -530,6 +533,20 @@ export function fight(game, town, dt) {
       game.bus.emit('shot', { town: town.id, spot: -1, kind: 'militia', post: p.id, foe: target.id, from: p.at, to: pos.get(target) });
     }
   }
+  // the Airfield's patrol (src/core/air.js): each plane shoots a boss first, else the raider nearest the vault, on any
+  // lane, the sky too
+  const planes = planesOver(game, town);
+  if (planes > 0 && game.shared && game.shared.air) {
+    const a = game.shared.air; a.clock = (a.clock || 0) + dt;
+    const base = wavesOf(town).hp(Math.max(1, town.wave)) * town.mods.factor('foeHp');
+    for (; a.clock >= 1 / AIR.rate; a.clock -= 1 / AIR.rate) for (let k = 0; k < planes; k++) {
+      let target = null;
+      for (const f of ws.foes) if (f.hp > 0 && !f.leaked && (!target || (!!FOES[f.kind].boss - !!FOES[target.kind].boss || f.s / laneOf(f).length - target.s / laneOf(target).length) > 0)) target = f;
+      if (!target) break;
+      hurt(game, town, target, base * AIR.hit, false, 'planes');
+      game.bus.emit('shot', { town: town.id, spot: -1, kind: 'plane', plane: k, foe: target.id, to: pos.get(target) });
+    }
+  }
   stages(game, town); // a boss hurt past a stage changes (and its crew jumps off) before the fallen are counted
   // its crew is new on the road: give them their place too, or a fever carrier falling this step finds no place to pass
   // its poison to (a 6-hour newcomer run crashed on it, 2026.11.23-3)
@@ -606,13 +623,14 @@ function waveEnd(game, town) {
    always plays out the same way, so runs are kept per town data and reused (a won outpost's raids repeat all day). */
 const RUNS = new WeakMap();
 const RUN_KEEP = 48;
-const runKey = town => {
+const runKey = (town, planes = 0) => {
   const ws = town.waves, m = town.mods;
-  return [town.wave, ws.type, ws.gap, ws.queue.join(','), ...['towerDmg', 'towerRate', 'towerRange', 'blast', 'foeHp'].map(k => m.factor(k).toFixed(6)),
+  return [town.wave, planes, ws.type, ws.gap, ws.queue.join(','), ...['towerDmg', 'towerRate', 'towerRange', 'blast', 'foeHp'].map(k => m.factor(k).toFixed(6)),
     town.towers.map(t => t.spot + t.kind + t.level + (t.path || '') + (t.fork || '')).join(',')].join('|');
 };
-export function waveRun(town) {
-  const runs = RUNS.get(town.def) || new Map(), key = runKey(town);
+/* planes: the Airfield's planes over the town (planesOver), which play the run with the towers. */
+export function waveRun(town, planes = 0) {
+  const runs = RUNS.get(town.def) || new Map(), key = runKey(town, planes);
   RUNS.set(town.def, runs);
   if (runs.has(key)) return runs.get(key);
   const c = Town.fromJSON(town.toJSON(), town.def);
@@ -621,13 +639,15 @@ export function waveRun(town) {
   Object.assign(c.waves, { foes: [], shells: [], fires: [], age: 0, timer: 0, bossLeaked: false });
   for (const t of c.towers) t.cd = 0;
   const run = { ev: [], age: 0, dealt: {} };
-  const g = { active: c.id, catching: false, dealt: {}, bus: { emit(type, e) {
+  const air = planes > 0 ? { built: true, patrol: c.id, clock: 0 } : null;
+  const g = { active: c.id, catching: false, dealt: {}, airDealt: {}, towns: { [c.id]: c }, shared: air ? { air } : {}, bus: { emit(type, e) {
     if (type === 'kill') run.ev.push([c.waves.age, 'k', e.kind]);
     else if (type === 'leak') run.ev.push([c.waves.age, 'l', e.hp, e.boss]);
   } } };
   for (let n = 0; c.waves.phase === 'wave' && n < 20000; n++) fight(g, c, STEP);
   run.age = c.waves.age || 0;
   run.dealt = g.dealt[c.id] || {};
+  run.air = (g.airDealt[c.id] || {}).planes || 0;
   if (runs.size >= RUN_KEEP) runs.delete(runs.keys().next().value);
   runs.set(key, run);
   return run;
@@ -644,6 +664,7 @@ function playRun(game, town, run) {
     if (town.vault.hp <= 0) { fall(game, town, 'vault'); return t; }
   }
   for (const [k, n] of Object.entries(run.dealt)) tally(game, town, k, n);
+  if (run.air) tally(game, town, 'planes', run.air);
   ws.age = run.age;
   waveEnd(game, town);
   return run.age;
@@ -662,7 +683,7 @@ export function skirmish(game, town, dt) {
     ws.timer = Math.max(0, ws.timer - use); left -= use;
     if (ws.timer > 1e-9 || ws.hold) return;
     if (!startWave(game, town)) return;
-    left -= playRun(game, town, waveRun(town));
+    left -= playRun(game, town, waveRun(town, planesOver(game, town)));
   }
   if (left < 0) ws.owe = -left;
 }

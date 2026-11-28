@@ -162,18 +162,19 @@ export async function tapEverything(page) {
     });
     const list = await page.evaluate(() => {
       const B = CG.game.town.def.board, t = CG.game.town;
-      return [...B.spots.map((_, i) => ({ id: 'spot:' + i, spot: i, tower: t.towers.some(x => x.spot === i) })), ...Object.keys(B.plots).map(id => ({ id, plot: id }))];
+      // the Airfield too, in Thunder Mesa (its sheet opens on a tap)
+      return [...B.spots.map((_, i) => ({ id: 'spot:' + i, spot: i, tower: t.towers.some(x => x.spot === i) })), ...Object.keys(B.plots).map(id => ({ id, plot: id })), ...(B.airfield ? [{ id: 'air', air: true }] : [])];
     });
     for (const o of list) {
       const p = await page.evaluate(async o => {
-        CG.play.close();
+        CG.play.close(); CG.play.sheets.close();
         for (let k = 0; k < 2; k++) await new Promise(r => requestAnimationFrame(r)); // the tags a card covered show again on the next frame
         // a card that covered its object slid the camera, and closing it slides back: aim once it holds still (a tap aimed
         // mid-slide landed on the next pad at the top edge of a landscape screen with the wider card of 2026.11.20-4)
         { const r = CG.town.rig, key = () => [r.c.x, r.c.z, r.c.dist, r.c.yaw, r.c.pitch].map(v => v.toFixed(4)).join();
           for (let i = 0, last = key(); i < 40; i++) { await new Promise(res => setTimeout(res, 50)); const k = key(); if (k === last) break; last = k; } }
-        const B = CG.game.town.def.board, [x, z] = o.plot ? B.plots[o.plot] : B.spots[o.spot];
-        const q = CG.town.projectPoint(x, o.plot ? .5 : o.tower ? .6 : .1, z);
+        const B = CG.game.town.def.board, [x, z] = o.air ? B.airfield.at : o.plot ? B.plots[o.plot] : B.spots[o.spot];
+        const q = CG.town.projectPoint(x, o.plot ? .5 : o.tower ? .6 : o.air ? .3 : .1, z);
         if (!q) return { skip: 'behind' };
         const cv = document.getElementById('view').getBoundingClientRect(), X = q.x + cv.left, Y = q.y + cv.top;
         if (X < 4 || Y < 4 || X > innerWidth - 4 || Y > innerHeight - 4) return { skip: 'off screen' };
@@ -192,7 +193,8 @@ export async function tapEverything(page) {
       if (p.box) { out.miss.push(name + ' view: ' + o.id + ' is under a HUD box that takes taps (' + p.box + ')'); continue; }
       for (const type of ['mousePressed', 'mouseReleased']) await page.cdp('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button: 'left', clickCount: 1 });
       await wait(60);
-      const got = await page.evaluate(() => CG.play.current());
+      const got = await page.evaluate(() => (CG.play.sheets.current === 'airfield' ? 'air' : CG.play.current()));
+      await page.evaluate(() => CG.play.sheets.close());
       out.tried++;
       if (got !== o.id) out.miss.push(name + ' view: a tap on ' + o.id + ' at ' + Math.round(p.x) + ',' + Math.round(p.y) + ' opened ' + got);
     }
@@ -1942,6 +1944,89 @@ async function run() {
     console.log('tesla', bad.length ? 'FAIL ' + bad.join('; ') : 'ok');
     failed += bad.length ? 1 : 0;
   } finally { await bT.close(); srvT.close(); }
+
+  // The Airfield (M6b, the airfield part 1): in Thunder Mesa a real tap on the Airfield opens its sheet with the
+  // highlight on it, the sheet shows the price over what you have (red when short) and builds it, then lists every
+  // place with the Mesa picked; the planes are drawn over the Mesa, a plane's shot is drawn when it fires, and the map
+  // shows them over the place they patrol. Copper Gulch has none.
+  const srvAir = await start(0), bAir = await chromium.launch();
+  try {
+    const bad = [];
+    for (const [name, vp] of Object.entries({ phone: [400, 860], land: [860, 400] })) for (const town of ['mesa', 'gulch']) {
+      const page = await bAir.newPage({ viewport: { width: vp[0], height: vp[1] } }), errs = [];
+      page.on('pageerror', e => errs.push(e.message));
+      await page.goto(srvAir.url + '?coach=off&start=' + town); await waitFor(page, () => window.CG && CG.ready);
+      await page.evaluate(() => { const ok = document.getElementById('newsOk'); if (ok) ok.click(); localStorage.clear(); document.getElementById('play').click(); });
+      await waitFor(page, () => window.CG && CG.town && CG.town.frames > 5);
+      if (town === 'gulch') {
+        const none = await page.evaluate(() => CG.town.projectAir() === null && !CG.town.planesDrawn().visible);
+        if (!none) bad.push(name + ': Copper Gulch shows an Airfield or planes');
+        if (errs.length) bad.push(name + ' gulch: ' + errs[0]);
+        await page.close(); continue;
+      }
+      // a real tap where the Airfield is drawn (slid to the middle first, as a spotlight slides it)
+      const p = await page.evaluate(async () => {
+        const wait = ms => new Promise(r => setTimeout(r, ms)), cv = document.getElementById('view').getBoundingClientRect();
+        CG.town.bring({ air: true }, cv.width / 2, cv.height / 2); await wait(1200);
+        const q = CG.town.projectAir(); return q ? { x: q.x + cv.left, y: q.y + cv.top } : null;
+      });
+      if (!p) { bad.push(name + ': the Airfield is not on screen'); await page.close(); continue; }
+      for (const type of ['mousePressed', 'mouseReleased']) await page.cdp('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button: 'left', clickCount: 1 });
+      await new Promise(r => setTimeout(r, 300));
+      const r = await page.evaluate(async () => {
+        const wait = ms => new Promise(res => setTimeout(res, ms)), g = CG.game, t = g.town, out = {};
+        out.sheet = CG.play.sheets.current; out.title = (document.querySelector('#sheet h2') || {}).textContent;
+        out.lit = !!(CG.town.selection.target && CG.town.selection.target.air);
+        const go = document.getElementById('buildAir');
+        out.offered = !!go; out.short = document.querySelectorAll('#sheet .airprice .short').length; out.blocked = !!(go && go.disabled);
+        g.shared.purse.coins = 1e9; t.sell = t.sell || {}; for (const k of ['aluminum', 'fuel', 'motors']) { t.goods[k] = 5000; t.sell[k] = false; } // selling off first, or auto-sell sells them (PLAN.md)
+        await wait(500);
+        out.enabled = !!go && !go.disabled; out.shortAfter = document.querySelectorAll('#sheet .airprice .short').length;
+        if (go) go.click(); await wait(500);
+        out.built = !!(g.shared.air && g.shared.air.built);
+        const picks = [...document.querySelectorAll('#sheet .airseg .btn')];
+        out.places = picks.length; out.picked = picks.filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.town).join();
+        out.small = picks.filter(b => b.getBoundingClientRect().height < 30).length;
+        CG.play.sheets.close(); await wait(200);
+        out.litAfter = !!(CG.town.selection.target && CG.town.selection.target.air);
+        out.planes = CG.town.planesDrawn().visible;
+        // the home view: the planes circle the middle of the town, and the Airfield's slide had moved the map to its edge
+        CG.town.rig.reset(); await wait(1200);
+        // a raider on the road: the planes fire and each shot is drawn (no tower stands in this new Mesa)
+        const before = CG.town.fxDrawn('bolt');
+        Object.assign(t.waves, { phase: 'wave', timer: 999, queue: [] });
+        t.waves.foes.push({ id: 9101, kind: 'brute', lane: 0, hp: 1e12, max: 1e12, s: 6, slow: 0, slowT: 0, frozenT: 1e9, poison: 0, poisonT: 0, rot: 0, eat: 0, brittle: 0 });
+        await wait(2500);
+        out.shots = CG.town.fxDrawn('bolt') - before;
+        out.onScreen = CG.town.planesDrawn().at.filter(q => q && q.x > 0 && q.y > 0 && q.x < innerWidth && q.y < innerHeight).length;
+        t.waves.foes = t.waves.foes.filter(f => f.id < 9000); t.waves.phase = 'break'; t.waves.timer = 999;
+        return out;
+      });
+      if (r.sheet !== 'airfield') bad.push(name + ': a tap on the Airfield opened ' + r.sheet);
+      else {
+        if (r.title !== 'Airfield · Thunder Mesa') bad.push(name + ': the Airfield sheet is titled ' + r.title);
+        if (!r.lit) bad.push(name + ': no highlight on the Airfield while its sheet is open');
+        if (!r.offered || !r.blocked || !r.short) bad.push(name + ': the unbuilt Airfield does not show its price short and its button off ' + JSON.stringify(r));
+        if (!r.enabled || r.shortAfter) bad.push(name + ': the Airfield cannot be built with the coins and goods there ' + JSON.stringify(r));
+        if (!r.built || r.picked !== 'mesa' || r.places < 1 || r.small) bad.push(name + ': the built Airfield sheet is wrong ' + JSON.stringify(r));
+        if (r.litAfter) bad.push(name + ': the Airfield stays lit after its sheet closed');
+        if (!r.planes || !r.onScreen) bad.push(name + ': the planes are not drawn over the Mesa ' + JSON.stringify(r));
+        if (!(r.shots > 0)) bad.push(name + ': no plane shot drawn when they fired (' + r.shots + ')');
+      }
+      // the map: the planes circle the Mesa
+      const m = await page.evaluate(async () => {
+        // a Mesa-only game has one place and no map: its outpost opens it, as founding the Mesa does
+        const wait = ms => new Promise(res => setTimeout(res, ms)); if (!CG.game.towns.tarseep) CG.game.addTown('tarseep'); CG.openMap();
+        for (let i = 0; i < 40 && !(CG.map && CG.map.frames > 5); i++) await wait(100);
+        return CG.map && CG.map.planesShown ? CG.map.planesShown() : null;
+      });
+      if (r.built && (!m || !m.visible || m.over !== 'mesa')) bad.push(name + ': the map does not show the planes over the Mesa ' + JSON.stringify(m));
+      if (errs.length) bad.push(name + ' mesa: ' + errs[0]);
+      await page.close();
+    }
+    console.log('airfield', bad.length ? 'FAIL ' + bad.join('; ') : 'ok');
+    failed += bad.length ? 1 : 0;
+  } finally { await bAir.close(); srvAir.close(); }
 
   // The sky lane (M6b part 2b): in Thunder Mesa an airship flies out of the cloud bank at the sky lane's height with
   // its shadow on the ground, stays on screen at the home view, and a real tap on it opens its raider card with the

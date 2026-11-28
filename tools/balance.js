@@ -34,6 +34,7 @@ import { canFoundCapital, foundCapital, capitalOf, takeContract, spareRate as ca
 import { CAPITAL_DEF } from '../src/data/capital.js';
 import { foundCost, foundBlock, foundInstitution, nodeBlock, nodeCost, buyNode, founded } from '../src/core/tree.js';
 import { armsBlock, callToArms, armsOpen } from '../src/core/arms.js';
+import { airBlock, buildAirfield, setPatrol, patrolOf, airBuilt } from '../src/core/air.js';
 import { ordersOf, takeOrder } from '../src/core/orders.js';
 import { ORDERS } from '../src/data/orders.js';
 import { spareRate } from '../src/core/capital.js';
@@ -868,6 +869,24 @@ function toFalls(seed, g, strategy, out, now) {
    out.mesaSnap is the game as the player gets to the Mesa. */
 // the save starts once the price is no more than MESA_SAVE_MINUTES of what every town earns: half an hour, since the
 // Falls era's income stays flat (the Falls' rule of 6 minutes would wait for an income that never comes)
+/* The Airfield (PLAN.md M6b, the airfield part 1), once a minute: a player who is not saving for a town builds it as
+   soon as it can pay (checked every step), and the active player (every strategy but idle) sends the patrol to its weakest place, the one
+   running waves (not held, not a won outpost) whose vault has the least left, the town in play on a tie. The idle
+   player leaves it where it is. Records out.air = { built: seconds, moves, where: { town: minutes } }. */
+export function airTick(g, t, r, strategy, out, now) {
+  const a = out.air ||= { built: null, moves: 0, where: {} };
+  // the build is checked every step (the purse is spent as it comes in), the patrol once a minute
+  if (!airBuilt(g) && !r.savingNow && !airBlock(g) && buildAirfield(g)) a.built = now();
+  if (!airBuilt(g) || Math.round(t.t) % 60 !== 0) return;
+  if (strategy !== 'idle') {
+    const left = x => x.vault.hp / (x.vault.max || 1), run = Object.values(g.towns).filter(x => x.def && x.def.board && !x.won && !x.waves.hold);
+    const weak = run.sort((x, y) => left(x) - left(y) || (y === t) - (x === t))[0];
+    // move when the weakest has less left than where the planes are, or where they are is held or won
+    const here = g.towns[patrolOf(g)];
+    if (weak && weak !== here && (!run.includes(here) || left(weak) < left(here) - .1) && setPatrol(g, weak.id)) a.moves++;
+  }
+  a.where[patrolOf(g)] = (a.where[patrolOf(g)] || 0) + 1;
+}
 export const MESA_SAVE_MINUTES = 30, MESA_MAX = 32 * 60, MESA_PLAY = 60;
 export function toMesa(seed, g, strategy, out, now, { log = null, saveMinutes = MESA_SAVE_MINUTES } = {}) {
   const F = TOWNS.mesa.found, imp = { run: {}, built: {}, short: {}, raised: [], at: {} };
@@ -910,7 +929,8 @@ export function toMesa(seed, g, strategy, out, now, { log = null, saveMinutes = 
   g.go('mesa');
   out.mesaSnap = encode(g, 0);
   const m = g.towns.mesa, from = m.t;
-  out.mesa = play(seed, MESA_PLAY, strategy, null, { game: g, sign: false, goals: true, tick: out.pick });
+  out.mesa = play(seed, MESA_PLAY, strategy, null, { game: g, sign: false, goals: true, tick: (g2, t, r) => { out.pick(g2, t, r); airTick(g2, t, r, strategy, out, now); } });
+  out.mesa.air = out.air || null; out.mesa.airDealt = (g.airDealt || {}).mesa || {};
   out.mesa.w10 = out.mesa.wave10 === null ? null : out.mesa.wave10 - from;
 }
 /* A strategy's run of the Falls from the active player's game as it got there (out.fallsSnap): FALLS_STRATEGY minutes

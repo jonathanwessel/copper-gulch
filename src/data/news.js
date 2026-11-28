@@ -3,6 +3,14 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.11.28-3',
+    lines: [
+      'Thunder Mesa has an Airfield. Build it once and you get 2 planes.',
+      'Tap the Airfield to pick the town the planes fly over. They shoot raiders on the road and in the sky.',
+      'You can see the planes over that town, and on the map.',
+    ],
+  },
+  {
     v: '2026.11.28-2',
     lines: [
       'Tower cards no longer cover the tower you tapped.',
