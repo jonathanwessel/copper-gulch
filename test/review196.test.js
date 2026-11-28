@@ -21,9 +21,10 @@ test('a big total splits in the steps of its last digit', () => {
   assert.ok(Math.abs(Object.values(r.words).reduce((s, w) => s + num(w), 0) - 12300) < 1e-6, JSON.stringify(r.words));
 });
 
-test('a place too small for one step reads under, never +0', () => {
+test('a place too small for one step shows no rate on its label, never +0, and its card says it in words', () => {
   const r = badgeRates(5, { a: { income: 4.99 }, b: { income: .01 } });
-  assert.equal(r.words.b, '+1/min');
+  assert.equal(r.words.b, ''); // clarity fix 8ab: "+1/min" beside "/s" labels
+  assert.equal(r.nums.b, '1/min');
   assert.equal(r.words.a, '+5.0/s');
 });
 
@@ -31,6 +32,7 @@ test('from 10 to 999 a second the rows are whole numbers, as the top bar writes 
   const r = badgeRates(37.4, { a: { income: 25.2 }, b: { income: 9.1 }, c: { income: 2.6 }, d: { income: .5 } });
   assert.equal(r.total, '+37/s');
   assert.deepEqual(Object.values(r.words).filter(w => /\./.test(w)), []);
-  assert.equal(r.words.d, '+30/min'); // under one step and under 1 a second: a minute's worth (clarity fix 8a)
+  assert.equal(r.words.d, ''); // under one step: no rate on the label (clarity fix 8ab)
+  assert.ok(Object.values(r.words).every(w => w === '' || w.endsWith('/s')), JSON.stringify(r.words)); // one form on every label
   assert.equal(Object.values(r.words).reduce((s, w) => s + num(w), 0), 37);
 });

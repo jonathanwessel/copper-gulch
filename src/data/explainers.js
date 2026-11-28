@@ -52,7 +52,7 @@ export const EXPLAINERS = [
   {
     id: 'dc-won', town: 'drycreek', now: true, covers: ['outpost:won'], go: 'gulch', button: 'Play Copper Gulch',
     title: 'Copper Gulch is open',
-    text: 'You beat wave 10 at Dry Creek. Tap Play Copper Gulch to start building there. Small raids keep coming to Dry Creek, and its Crossbows hold them off.',
+    text: 'You beat wave 10 at Dry Creek. Small raids still come to Dry Creek.', // no promise the towers hold (fresh-eyes read of 2026.11.28-2)
     when: h => h.won,
   },
   // any town: the raider card (owner, 2026-11-22), the first time a raider out on the road carries an effect, or from wave 4

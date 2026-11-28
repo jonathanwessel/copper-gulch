@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { oldWavesLabel } from '../src/core/explain.js';
-import { goodsLine, levelsDone } from '../src/ui/format.js';
+import { goodsLine, levelsDone, madeWords } from '../src/ui/format.js';
 import { foremanLine } from '../src/ui/explain.js';
 import { lostLine } from '../src/ui/lost.js';
 import { vaultHits } from '../src/ui/map.js';
@@ -47,7 +47,9 @@ test('the map card says what the vault takes, and the Capital shows its figure o
 
 test('power is a count, and the selection keeps clear of bars and cards', () => {
   const play = read('src/ui/play.js');
-  assert.match(play, /isGrid\(b\.makes\) \? Math\.floor\(\(made \? made\.value : b\.rate\) \+ 1e-9\) \+ ' power'/);
+  // power reads as a count (madeWords, clarity fix 8ac; rule 104: what it returns, not its source)
+  assert.equal(madeWords({ value: 6.7, lacking: false }, 1, { name: 'Power' }, true), '6 power');
+  assert.ok(play.includes('madeWords(made, b.rate, g, isGrid(b.makes))'));
   const css = read('index.html');
   assert.match(css, /\.play \.card \{ max-height: calc\(100% - var\(--hudtop, 10px\) - 130px/); // a band of map above a town card
   assert.match(css, /\.goalmark\.ontag::after \{ display: none; \}/); // no ring round the goal's tag

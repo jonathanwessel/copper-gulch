@@ -4,7 +4,7 @@
    Words follow the writing rule: plain labels, units a player knows, no colons. */
 import { heart } from './heart.js';
 import { fmt, fmtDmg, fmtPrice, fmtLive, priceNum, splitLive, rateWords, HITS_LEFT } from './format.js';
-import { explainVault } from '../core/explain.js';
+import { explainVault, incomePhrase } from '../core/explain.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
@@ -156,8 +156,8 @@ function rateBox(box, ex, total) {
    line under the total, with no number ("Also a few coins from Dry Creek."). */
 export function incomeRows(ex) {
   const sp = splitLive(ex.value, ex.rows.map(r => r.value)), rows = [], small = [];
-  ex.rows.forEach((r, i) => { if (!sp.rows[i]) return; if (sp.under[i]) small.push(r.label); else rows.push([r.label, rateWords(sp.rows[i])]); });
-  const also = small.length ? 'Also a few coins from ' + (small.length > 1 ? small.slice(0, -1).join(', ') + ' and ' + small[small.length - 1] : small[0]).replace(/^Selling/, 'selling') + '.' : '';
+  ex.rows.forEach((r, i) => { if (!sp.rows[i]) return; if (sp.under[i]) small.push(r.key ? incomePhrase(r.key) : r.label); else rows.push([r.label, rateWords(sp.rows[i])]); });
+  const also = small.length ? 'Also a few coins from ' + (small.length > 1 ? small.slice(0, -1).join(', ') + ' and ' + small[small.length - 1] : small[0]) + '.' : '';
   return { rows, total: rows.length || small.length ? rateWords(sp.total) : '', also };
 }
 /* The Income sheet: coins a second by where they came from, then the bonuses already in those numbers.

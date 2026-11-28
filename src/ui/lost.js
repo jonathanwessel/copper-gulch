@@ -48,7 +48,8 @@ export function lostCard(town, game = null) {
   return {
     title: 'Wave ' + l.wave + ' lost',
     lines: [what + ' You dropped back to wave ' + l.back + (l.coins > 0 ? ' and lost ' + fmt(l.coins) + ' coins.' : '.'),
-      again ? 'The ' + bossName(town) + ' comes back after a tower goes up a level.' : 'Your waves are on hold. ' + (atWall(town) ? 'Upgrade your towers ' + (wallUpsWords(town) || 'again') : 'Build more towers') + ', then tap Resume waves.'],
+      // what to do next is the goal strip's (clarity fix 8ac: the card said the strip's step again under it)
+      again ? 'The ' + bossName(town) + ' comes back after a tower goes up a level.' : 'Your waves are on hold.'],
   };
 }
 /* The line on the town's map card while it tries its boss again (Keep trying the boss): playing the last wave it beat

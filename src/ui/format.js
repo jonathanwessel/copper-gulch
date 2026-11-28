@@ -183,6 +183,18 @@ export function perSecond(n, good) {
   return v + ' ' + (v === '1' ? oneOf(good) : good.name.toLowerCase()) + (m ? ' a minute' : ' a second');
 }
 
+/* A building's Makes row, one function for every state (clarity fix 8ac: a short Boiler Shop read "23 boilers a minute"
+   beside "Not enough steel" on one card and "Nothing right now" on another). made: explainMade's { value, lacking }
+   or null for a building not built yet; rate: its listed rate; power: the good is the grid's power. A short workshop
+   that still makes some says only, and one that makes none says nothing right now (review of 2026.11.19-8: "Makes 0
+   boilers a second"). */
+export function madeWords(made, rate, good, power = false) {
+  const v = made ? made.value : rate;
+  if (made && made.lacking && fmt(v) === '0') return 'nothing right now';
+  const words = power ? Math.floor(v + 1e-9) + ' power' : perSecond(v, good);
+  return made && made.lacking ? 'only ' + words : words; // lower case, as nothing right now (fresh-eyes read of 2026.11.28-2: "Makes Only")
+}
+
 /* Rows that add up to their total as written (review of 2026.11.19-5: "4.7 + 0.6 + 0.0" under "+5.4/s"). The total is
    written as fmtLive writes it, rounding down; the rows share its last digit's steps by the largest remainder, so the
    written rows always sum to the written total. A row too small for one step reads "a little", never 0 (review of

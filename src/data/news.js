@@ -3,6 +3,16 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.11.28-2',
+    lines: [
+      'Tower cards no longer cover the tower you tapped.',
+      'On the map, a won outpost under attack says Raid now.',
+      'On the map, a town card first tells you if raiders got in while you were away.',
+      'A workshop short of goods shows how little it makes.',
+      'The raider card fits on a phone.',
+    ],
+  },
+  {
     v: '2026.11.28-1',
     lines: [
       'On the Goods sheet, every price reads the same way, like Pays 2 coins each. An arrow shows if it went up or down.',

@@ -494,10 +494,29 @@ async function shot(pg, f, size) {
     return tw.spent < list * .5 ? tw.kind + ' level ' + tw.level + ' spent ' + Math.round(tw.spent) + ' of ' + Math.round(list) : '';
   });
   if (sold) errs.push(size + ': ' + path.basename(f) + ' a tower set by hand without its spend (' + sold + ')');
+  // the selected tower shows beside its open card, never under it (clarity fix 8ab: the Frost Lens and the Crossbow under
+  // their pick cards on a phone, where the camera's room round them ended short of the band above the card)
+  const under = await pg.evaluate(() => {
+    const id = CG.play && CG.play.current && CG.play.current(), m = /^spot:([0-9]+)$/.exec(id || ''), c = document.getElementById('card');
+    if (!m || !c || c.hidden || !CG.town || !CG.town.projectSpot || CG.town.rig.gestures) return '';
+    const p = CG.town.projectSpot(+m[1]), r = c.getBoundingClientRect();
+    return p && p.x > r.left && p.x < r.right && p.y > r.top && p.y < r.bottom ? 'spot ' + m[1] + ' at ' + Math.round(p.x) + ',' + Math.round(p.y) : '';
+  });
+  if (under) errs.push(size + ': ' + path.basename(f) + ' the selected tower is under its card (' + under + ')');
   // an open sheet never scrolls sideways (clarity fix 8aa: the Goods sheet's open price row ran past its edge in
   // why-price, a state smoke's own Goods check never reached); cards join with box 8ac, which fixes the raider card's
   const side = await pg.evaluate(() => { const sb = document.querySelector('#sheet:not([hidden]) .sheetbody'); return sb && sb.scrollWidth > sb.clientWidth + 1 ? sb.scrollWidth + ' > ' + sb.clientWidth : ''; });
   if (side) errs.push(size + ': ' + path.basename(f) + ' the open sheet scrolls sideways (' + side + ')');
+  // an open card never scrolls sideways either, and a raider card's numbers fit their cells, measured by the text's own
+  // width, never scrollWidth (clarity fix 8ac: "Blocks 15%, was 25" cut at the card's edge in raider)
+  const cside = await pg.evaluate(() => {
+    const c = document.querySelector('#card:not([hidden])'); if (!c) return '';
+    const sc = [c, ...c.querySelectorAll('*')].find(n => n.scrollWidth > n.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(n).overflowX));
+    if (sc) return (sc.id || sc.className) + ' ' + sc.scrollWidth + ' > ' + sc.clientWidth;
+    for (const b of c.querySelectorAll('.foestat b')) { const r = document.createRange(); r.selectNodeContents(b); const w = r.getBoundingClientRect().width; if (w > b.clientWidth + .5) return '"' + b.textContent + '" ' + w.toFixed(1) + ' > ' + b.clientWidth; }
+    return '';
+  });
+  if (cside) errs.push(size + ': ' + path.basename(f) + ' the open card does not fit (' + cside + ')');
   // an open sell picker ends above the sheet's foot fade wherever the sheet has room for it (clarity fix 8aa: Off sat
   // under the fade in goods-boom; smoke's own Goods sheet has one good and nothing to scroll, so it could not see it)
   const cut = await pg.evaluate(() => { const p = document.querySelector('#sheet:not([hidden]) .sellpick:not([hidden])'), sb = p && p.closest('.sheetbody'); if (!p || !sb.classList.contains('more')) return ''; const r = p.getBoundingClientRect(), b = sb.getBoundingClientRect(); return r.height + 40 <= b.height && r.bottom > b.bottom - 28 ? Math.round(r.bottom) + ' > ' + Math.round(b.bottom - 28) : ''; });
@@ -543,7 +562,9 @@ try {
       for (let i = 0; i < 100 && !(await r.evaluate(() => !!(window.CG && CG.ready))); i++) await sleep(100);
       for (const [name, go] of RIDGE) {
         await r.evaluate(go); await sleep(name === 'found-chip' ? 3000 : name === 'ridge-save' || name === 'ridge-held' ? 4000 : name === 'ridge-income' ? 6000 : name === 'ridge' || name === 'pinehollow' || name === 'map' ? 3000 : name === 'map-fly' ? 120 : name.endsWith('-entry') ? 3500 : name.endsWith('-fight') ? 9000 : name === 'train' ? 150 : 1200);
+        if (process.env.SHOT_NAMES && !process.env.SHOT_NAMES.split(',').includes(name)) continue; // as in the Gulch run
         const f = path.join(dir, `${name}-${size}.png`); await shot(r, f, size);
+        if (process.env.SHOT_PROBE) console.log(name, size, JSON.stringify(await r.evaluate(new Function('return (' + process.env.SHOT_PROBE + ')'))));
       }
       await r.close();
     }
@@ -553,7 +574,9 @@ try {
       for (let i = 0; i < 100 && !(await r.evaluate(() => !!(window.CG && CG.ready))); i++) await sleep(100);
       for (const [name, go] of FALLS) {
         await r.evaluate(go); await sleep(name === 'falls' || name === 'sandybend' || name === 'falls-sight' ? 3000 : name.endsWith('-entry') ? 3500 : name.endsWith('-fight') ? 7000 : name === 'steamer' ? 150 : 1200);
+        if (process.env.SHOT_NAMES && !process.env.SHOT_NAMES.split(',').includes(name)) continue; // as in the Gulch run
         const f = path.join(dir, `${name}-${size}.png`); await shot(r, f, size);
+        if (process.env.SHOT_PROBE) console.log(name, size, JSON.stringify(await r.evaluate(new Function('return (' + process.env.SHOT_PROBE + ')'))));
       }
       await r.close();
     }

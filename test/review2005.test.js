@@ -32,8 +32,7 @@ test('no dot stands where a colon would go, and raider names are lowercase in a 
 
 test('plain status lines on the map, the Makes row and the Income sheet', async () => {
   const play = read('src/ui/play.js'), ex = read('src/ui/explain.js'), lost = read('src/ui/lost.js');
-  assert.match(play, /'Nothing right now'/);
-  assert.doesNotMatch(play, /'None right now'/);
+  // the Makes row's words come from madeWords (test/clarity8ac.test.js), no longer a string in play.js (rule 104)
   assert.match(ex, /'Bonuses included'/);
   assert.doesNotMatch(lost, /Auto-towers will raise a tower\. Then/);
   for (const s of ['Tries again once Auto-towers upgrades a tower.', 'Bonuses included', 'Best tower · Any']) assert.deepEqual(textIssues(s), []);

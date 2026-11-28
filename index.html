@@ -248,7 +248,7 @@ html.no3d body { background: var(--bg); }
 /* the raider card (src/ui/foe.js): its picture and name, health and armor bars with numbers in fixed cells, the effects
    on it as small chips with a mark, a word and the seconds left */
 .foecard .cardhead .foepic { flex: none; width: 36px; height: 36px; image-rendering: pixelated; }
-.foestat { display: grid; grid-template-columns: 4.4em minmax(0, 1fr) 13.5ch; min-width: 0; align-items: center; gap: 8px; min-height: 26px; font-size: .9rem; }
+.foestat { display: grid; grid-template-columns: 4.4em minmax(0, 1fr) 20ch; min-width: 0; align-items: center; gap: 8px; min-height: 26px; font-size: .9rem; }
 .foestat .flabel { color: var(--muted); }
 .foestat b { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--ink); }
 .fbar { position: relative; display: block; height: 12px; background: var(--line); border: 1px solid #000; overflow: hidden; }
@@ -345,6 +345,7 @@ html.flat .tag { position: static; transform: none !important; }
 .cardhead h2 { margin: 0; font-size: 1.15rem; color: var(--copper-hi); flex: 1; }
 .cardhead .namecol { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
 .cardhead .namecol h2 { flex: none; }
+.cardhead .namecol .lv { flex: 0 1 auto; min-width: 0; white-space: normal; } .cardhead .namecol .lv > span { white-space: nowrap; } /* "Level 19 Heavy Cannon" wraps between its two pieces, never past the card (clarity fix 8ac) */
 .cardhead .lv { color: var(--muted); font-size: .85rem; white-space: nowrap; flex: none; } /* "Level / 20" split in two beside a long name (review of 2026.11.22-8) */
 .stat { display: flex; justify-content: space-between; align-items: center; min-height: 36px; padding: 6px 10px; background: var(--panel-2); border: 2px solid var(--line); color: var(--ink); cursor: pointer; text-align: left; }
 .stat b { color: var(--gold); }

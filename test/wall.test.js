@@ -119,7 +119,8 @@ test('in play a fallen vault holds the waves only at the wall, and its card asks
   assert.equal(goalNow(g), RESUME_WALL);
   const c = lostCard(r, g);
   assert.match(c.lines[0], /^Your vault fell again\. You dropped back to wave 43/);
-  assert.equal(c.lines[1], 'Your waves are on hold. Upgrade your towers 8 times, then tap Resume waves.');
+  assert.equal(c.lines[1], 'Your waves are on hold.'); // the strip asks for the 8 upgrades (clarity fix 8ac)
+  assert.match(goalNow(g).text, /upgrade them, then tap Resume waves/);
 });
 
 test('with every goal done and no place left to open, the strip names the next mark of ten waves', () => {

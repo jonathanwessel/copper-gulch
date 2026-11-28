@@ -94,6 +94,6 @@ test('a selected pit near the town\'s edge can slide clear: the camera prefers a
   const cam = read('src/render/camera.js');
   assert.match(cam, /if \(rad > 0 && !a\.o && parts\.some\(b => b\.o/);
   assert.match(cam, /this\.keepAt = \{ x: p\.x, z: p\.z \}/);
-  assert.match(cam, /const k = this\.keepAt/);
+  assert.ok(cam.includes('camRoom(cx, cz, r, this.keepAt')); // the room round the selection: test/clarity8ab.test.js
   assert.match(cam, /if \(rad > 0 && !raw\.some\(fits\)\) for \(const a of raw\)/); // fits nowhere: centered in the roomiest part
 });

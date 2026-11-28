@@ -90,6 +90,6 @@ test('the lost card says what happened and what to tap, in plain words', () => {
   const c = lostCard(G);
   assert.equal(c.title, 'Wave 10 lost');
   assert.match(c.lines[0], /^The war wagon got through\. That loses the wave, even with hits left\. You dropped back to wave 8 and lost \d+ coins\.$/);
-  assert.match(c.lines[1], /Resume waves/);
+  assert.equal(c.lines[1], 'Your waves are on hold.'); // the strip says what to tap (clarity fix 8ac)
   for (const l of [c.title, ...c.lines]) assert.ok(!/[;:]/.test(l), 'no colons or semicolons: ' + l);
 });

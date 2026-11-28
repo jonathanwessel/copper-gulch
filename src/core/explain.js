@@ -160,6 +160,14 @@ export function incomeLabel(key) {
   if (kind === 'order') return 'Orders filled';
   return 'Other';
 }
+/* An income row's name inside a sentence ("Also a few coins from raiders beaten and Dry Creek."): lower case but for a
+   place's name (clarity fix 8ac: "from Raiders beaten" read as a heading mid-sentence). */
+export function incomePhrase(key) {
+  const [kind, id] = key.split(':');
+  if (kind === 'town') return townName(id);
+  const l = incomeLabel(key);
+  return l === 'Other' ? 'other things' : l[0].toLowerCase() + l.slice(1);
+}
 export function explainIncome(town, before, now, seconds) {
   const rows = [];
   for (const k of Object.keys(now)) {

@@ -73,7 +73,8 @@ test('Perks says what a charter does first and what a deed is always, and the wi
   assert.match(s, /'Sign now and get'/);
   assert.doesNotMatch(s, /each\.hidden = c\.deeds > 0/);
   const won = EXPLAINERS.find(e => e.id === 'dc-won');
-  assert.match(won.text, /Tap Play Copper Gulch/);
+  // its button says Play Copper Gulch, so the text no longer says it over the button (clarity fix 8ac)
+  assert.doesNotMatch(won.text, /Tap Play/);
   assert.equal(won.button, 'Play Copper Gulch');
   assert.doesNotMatch(won.text, /has more buildings and towers/);
 });

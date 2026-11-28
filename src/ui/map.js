@@ -8,12 +8,12 @@ import { BUILDINGS, aName } from '../data/buildings.js';
 import { siteInfo, siteState, lockedRules, mapRoutes, makesOf, needsYou, outpostFeeds } from '../core/map.js';
 import { stateWord, stateMark, stateNeeds, stateBar, stateLines, markEl, setMark } from './state.js';
 import { foundTown } from '../core/empire.js';
-import { fmt, fmtLive, splitLive, vaultCount, rateShort, HITS_LEFT, darkGood } from './format.js';
+import { fmt, fmtLive, splitLive, vaultCount, rateShort, rateWords, HITS_LEFT, darkGood } from './format.js';
 import { heart } from './heart.js';
 import { lostLine, lostToast, retryLine } from './lost.js';
 import { capitalOpen, capitalOf, foundCapital } from '../core/capital.js';
 import { CAPITAL_DEF, CAPITAL_ABOUT } from '../data/capital.js';
-import { capitalPanel, contractDone, contractMissed, sentWords, sentShare, influenceWords } from './capital.js';
+import { capitalPanel, contractDone, contractMissed, sentShare, influenceWords } from './capital.js';
 import { treeCalls, influence, nodeCost, founded as instFounded } from '../core/tree.js';
 import { capitalAsk } from '../core/goals.js';
 import { retryState } from '../core/automation.js';
@@ -36,12 +36,16 @@ export function badgeRates(total, infos) {
   const sp = splitLive(total, ids.map(id => (sendsOnly(infos[id]) ? 0 : infos[id].income))), out = {}, nums = {};
   ids.forEach((id, i) => {
     const v = sp.rows[i]; nums[id] = v || '0';
-    out[id] = v ? rateShort(v) : sendsOnly(infos[id]) ? 'Sends goods' : '+0/s';
+    // a share under the top bar's last step has no rate on its label, and its card says it in words: the label's "+9/min"
+    // beside every other label's "/s" was flagged after "under 1/s" was (clarity fix 8ab), so it is dropped, not reworded
+    out[id] = v ? (sp.under[i] ? '' : rateShort(v)) : sendsOnly(infos[id]) ? 'Sends goods' : '+0/s';
   });
   return { words: out, nums, total: '+' + sp.total + '/s' };
 }
 /* A town card's Coins row: the words its label shows (clarity fix 8f, one number one way). */
 export const coinsStat = (rates, id) => rateShort(rates.nums[id] || '0');
+/* The card's Coins: as its label, or in words when the label has none ("11 a minute", clarity fix 8ab). */
+export const coinsCard = (rates, id) => (rates.words[id] === '' ? rateWords(rates.nums[id]) : coinsStat(rates, id));
 /* A town's vault on its map card: Full, or the hits left as its Vault sheet counts them (review of 2026.11.20-3:
    "20 / 20 hits" read as a score). */
 /* The vault's or stockpile's stat on a map card and in its sheet: one name for one stat (clarity fix 8d: "Stockpile can
@@ -317,8 +321,11 @@ export function mountMap(root, game, view, shell) {
       // the foot under the routes, a lost town's card read as one with no state)
       if (info.alert === 'lost') kids.push(el('p', (atWall(t) ? 'note' : 'warn') + ' state', retryState(game, t) === 'stuck' ? retryLine(game, t) : lostLine(t)));
       else if (info.alert === 'retry' || info.alert === 'retrying') kids.push(el('p', 'uses state', retryLine(game, t)));
+      // raiders that got through while away lead the card too, under the waves' line: the label's red dot says only that
+      // something is wrong (clarity fix 8ab: the dot beside "Wave in 0:20" with its cause at the card's foot)
+      else if (info.alert === 'raided') kids.push(el('p', 'warn state', 'Raiders got through to the ' + store.toLowerCase() + ' here while you were away.'));
       const vs = stat(HITS_LEFT, vaultHits(t), info.alert === 'vault' ? 'low' : ''); vs.querySelector('b').prepend(heart(), ' '); // the wave bar's heart (review of 2026.11.20-15)
-      grid.append(vs, sendsOnly(info) ? stat('Goods', 'Sent to ' + shortOf(game.active)) : stat('Coins', coinsStat(rates, id)));
+      grid.append(vs, sendsOnly(info) ? stat('Goods', 'Sent to ' + shortOf(game.active)) : stat('Coins', coinsCard(rates, id)));
       // the vault in hits, as its sheet in the town counts them, and the coins as the label under the town writes them
       // (review of 2026.11.19-9: 100% here beside a sheet of hits, "under 1 a second" beside "under 1/s")
       kids.push(grid);
@@ -332,7 +339,7 @@ export function mountMap(root, game, view, shell) {
       }
       for (const f of feeds) kids.push(el('p', 'uses', feedLine(f, id)));
       if (info.alert === 'lost' || info.alert === 'retry' || info.alert === 'retrying') { /* its line leads the card */ }
-      else if (info.alert === 'raided') kids.push(el('p', 'warn', 'Raiders got through to the ' + store.toLowerCase() + ' here while you were away.'));
+      else if (info.alert === 'raided') { /* its line leads the card */ }
       else if (info.alert === 'vault') kids.push(el('p', 'warn', 'The ' + store.toLowerCase() + ' is under half strength.'));
       else if (info.alert === 'short') {
         // a good shipped in from another town: say which building there to build or upgrade
@@ -450,8 +457,10 @@ export function mountMap(root, game, view, shell) {
       } else if (s.id === 'capital' && capitalOpen(game)) {
         const c = capitalOf(game), a = c.active;
         const ask = capitalAsk(game), sent = !ask && !!a;
-        setText(B.wave, ask || (a ? sentWords(a) : 'Take a contract')); // the card's figure (review of 2026.11.19-13: "40% done" against "16 of 42 sent")
-        // a running contract: the good's picture, its count and a bar (clarity fix 8x)
+        // a running contract: its good's picture, the word and a bar; its count is on its card (clarity fix 8ab: "2.51K / 8.2K"
+        // with no word for what it counts, after 8x gave it the picture)
+        setText(B.wave, ask || (a ? 'Contract' : 'Take a contract'));
+        // the good's picture shows while it runs (clarity fix 8x)
         B.gpic.hidden = !sent;
         if (sent && B.gpic.dataset.good !== a.good) { B.gpic.dataset.good = a.good; B.gpic.style.background = GOODS[a.good].color; B.gpic.classList.toggle('dark', darkGood(GOODS[a.good].color)); B.gpic.setAttribute('aria-label', GOODS[a.good].name); B.gpic.title = GOODS[a.good].name; }
         B.vault.hidden = true; B.st.hidden = true; B.bar.hidden = !sent || openId === 'capital'; // with its card open the card says it, as the line
@@ -470,7 +479,7 @@ export function mountMap(root, game, view, shell) {
   // badges sit above their towns, kept inside the screen (their sizes are measured with the 4-a-second paint). Two
   // badges never cover each other: the one lower on screen (the nearer town) keeps its place and the other is lifted
   // just above it (the 2026.11.18-15 screenshots had the labels round the Capital piled on top of each other).
-  const widths = {}, heights = {}, full = {}, sides = {}, trialSides = {}; let bar = [], cardBox = null, boxes = {}, placed = [], hub = null;
+  const widths = {}, heights = {}, full = {}, sides = {}, trialSides = {}; let bar = [], cardBox = null, boxes = {}, placed = [], hub = null, lastTrial = null;
   // a label's full size, measured once with small off when it was small from the start (it had none to judge by)
   const fullOf = r => {
     if (!full[r.id]) { const b = r.B.b, was = b.classList.contains('small'); if (was) b.classList.remove('small'); full[r.id] = [b.offsetWidth, b.offsetHeight]; if (was) b.classList.add('small'); }
@@ -525,6 +534,7 @@ export function mountMap(root, game, view, shell) {
       const trial = shown.map(r => ({ id: r.id, x: r.x, y: r.y, w: fullOf(r)[0], h: fullOf(r)[1] }));
       spotBadges(trial, boxes, { W, H, gap: BADGE_GAP, avoid, first: first ? trial[shown.indexOf(first)] : null, last: trialSides, hub });
       crowd = new Set([...crowd].filter(i => trialClash(trial[i], trial, boxes, avoid)));
+      lastTrial = { trial, crowd: [...crowd].map(i => trial[i].id), boxes, avoid };
     }
     // with a card open the full-size trial above decides too, as with none open: every other label showed only its name
     // (the ring, part 1c, when full labels piled onto each other and the Capital), and in landscape that hid the wave and
@@ -549,6 +559,8 @@ export function mountMap(root, game, view, shell) {
   return {
     el: ui, openSite, close,
     get current() { return openId; },
+    /* For probes: the last full-size trial, the labels it shrank and the boxes it judged them by. */
+    trial: () => lastTrial,
     /* For the smoke test: the share of each place on screen that labels cover (its own and the others' added up), and the
        places whose middle a label covers (the Capital's dome for the Capital). */
     cover() {

@@ -417,7 +417,7 @@ async function run() {
         CG.play.close(); CG.play.openSpot(2); await wait(200);
         const opts = [...document.querySelectorAll('#card .option')].map(o => o.querySelector('b').textContent);
         const go = document.querySelector('#card [data-path="a"]'); if (go) { go.click(); await wait(100); const again = document.querySelector('#card [data-path="a"]'); if (again) again.click(); await wait(200); }
-        const tw = t.towers.find(x => x.spot === 2), took = tw && tw.fork, name = (document.querySelector('#card h2') || {}).textContent;
+        const tw = t.towers.find(x => x.spot === 2), took = tw && tw.fork, name = (document.querySelector('#card .namecol .lv') || {}).textContent; // the finish under the tower's own name (clarity fix 8ac)
         // on a short landscape screen both Choose buttons show without scrolling (review of 2026.11.21-8, fork-land)
         CG.play.close(); t.towers = t.towers.filter(x => x.spot !== 2).concat([{ spot: 2, kind, level: 19, path: 'a', fork: null, cd: 0, spent: 0, pulses: 0 }]); CG.play.openSpot(2); await wait(150);
         const c2 = document.querySelector('#card'), r2 = c2 && c2.getBoundingClientRect(), hidden = [...document.querySelectorAll('#card .option .btn')].filter(b => { const r = b.getBoundingClientRect(); return r.bottom > r2.bottom + 1 || r.top < r2.top - 1 || r.bottom > innerHeight; }).length;
@@ -433,7 +433,7 @@ async function run() {
         CG.play.close(); t.towers = JSON.parse(keep); const was = JSON.parse(goods); for (const g of Object.keys(t.goods)) t.goods[g] = was[g] || 0; t.coins = coins; CG.town.pause('smoke', false);
         return { opts, took, name, hidden, wraps, notes, needs: needs.length, shortOk };
       }, kind);
-      if (fork.opts.join() !== want || fork.took !== 'a' || fork.name !== took || fork.hidden || fork.wraps.length || !fork.shortOk) bad.push('the level-20 fork card (' + kind + '): ' + JSON.stringify(fork));
+      if (fork.opts.join() !== want || fork.took !== 'a' || !String(fork.name).endsWith(' ' + took) || fork.hidden || fork.wraps.length || !fork.shortOk) bad.push('the level-20 fork card (' + kind + '): ' + JSON.stringify(fork));
       }
       // nothing half under a tower card's price bar (reviews of 2026.11.21-7 to -9): Sell is in the head and whole, and
       // every stat row sits above the pinned bar, on level-20 cards short of goods (the tallest) and a plain one
@@ -1686,10 +1686,11 @@ async function run() {
         if (!open.open || open.takes < 1 || !/Influence/.test(open.text) || !open.dio) bad.push('the Capital card after it is built is wrong (' + JSON.stringify({ ...open, text: open.text.slice(0, 120) }) + ')');
         bad.push(...(await check(page)).map(b => 'capital card: ' + b));
         await page.evaluate(() => document.querySelector('#mapCard [data-contract]').click()); await sleep(700);
-        // clarity fix 8x: the label shows the good's picture, the count and a bar, no word (its card is open, so the line
-        // waits hidden: the picture is checked by its state, not its size)
+        // the label shows the good's picture, the word Contract and a bar, and its count is on the card (clarity fix 8x, then
+        // 8ac: the count read as nothing a player knows; its card is open, so the line waits hidden: the picture is checked
+        // by its state, not its size)
         const run = await page.evaluate(() => { const b = document.querySelector('.mapbadge[data-site="capital"]'), pic = b.querySelector('.mgood'), bar = b.querySelector('.sbar'); return { active: !!CG.game.shared.capital.active, drop: !!document.getElementById('contractDrop'), badge: b.textContent, pic: !!pic && !pic.hidden && pic.dataset.good === CG.game.shared.capital.active.good, bar: !!bar }; });
-        if (!run.active || !run.drop || !run.pic || !run.bar || /Contract/.test(run.badge) || !/[0-9.]+[KMB]? [/] [0-9]/.test(run.badge)) bad.push('taking a contract did not show it (' + JSON.stringify(run) + ')');
+        if (!run.active || !run.drop || !run.pic || !run.bar || !/Contract/.test(run.badge) || /Take a contract/.test(run.badge) || /[0-9.]+[KMB]? [/] [0-9]/.test(run.badge)) bad.push('taking a contract did not show it (' + JSON.stringify(run) + ')');
         await page.evaluate(() => { const a = CG.game.shared.capital.active; a.got = a.need; });
         if (!await waitFor(page, () => CG.game.shared.capital.filled === 1 && CG.game.shared.capital.influence > 0 && [...document.querySelectorAll('.toast')].some(n => /delivered. You got/.test(n.textContent)), 4000)) bad.push('a full contract did not pay or say so');
         bad.push(...(await check(page)).map(b => 'capital contract: ' + b));

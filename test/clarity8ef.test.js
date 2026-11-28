@@ -6,7 +6,7 @@ import { priceNote } from '../src/ui/format.js';
 import { boomWords } from '../src/ui/sheets.js';
 import { waveInfo, waveLines } from '../src/ui/wave.js';
 import { lostLine } from '../src/ui/lost.js';
-import { badgeRates, coinsStat } from '../src/ui/map.js';
+import { badgeRates, coinsStat, coinsCard } from '../src/ui/map.js';
 import { dots, DOT_ORDER, heldAfterLoss } from '../src/core/reveal.js';
 import { setHold, fall, atWall } from '../src/core/defense.js';
 import { textIssues } from '../tools/audit.js';
@@ -65,7 +65,9 @@ test('8f (4): while the town is held after a loss no side button has a dot', () 
 test('8f (5): a town card says its coins the way its map label does', () => {
   const infos = { gulch: { income: 14 }, ridge: { income: 2.5 }, drycreek: { income: .02 } };
   const r = badgeRates(16.52, infos);
-  for (const id of ['gulch', 'ridge', 'drycreek']) assert.equal(coinsStat(r, id), r.words[id], id);
+  for (const id of ['gulch', 'ridge']) assert.equal(coinsCard(r, id), r.words[id], id);
+  // a share under the last step has no rate on its label, and its card says it in words (clarity fix 8ab)
+  assert.equal(r.words.drycreek, ''); assert.equal(coinsCard(r, 'drycreek'), '1 a minute');
 });
 
 test('8e (3): a full vault with bonuses says Full under Can take, so the number is said once', () => {

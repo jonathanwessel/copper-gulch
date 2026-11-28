@@ -12,6 +12,7 @@
    stone pad is at least MIN_PAD pixels across (a short landscape screen pans to see the ends). While a card covers
    the selected thing, the camera slides it into the free part, and slides back when the card closes, unless the
    player has moved the map in between. */
+import { camRoom } from './cam-room.js';
 import * as THREE from 'three';
 
 const _cam = new THREE.PerspectiveCamera(), _ray = new THREE.Raycaster(), _v2 = new THREE.Vector2(), _hit = new THREE.Vector3();
@@ -333,7 +334,8 @@ export class CameraRig {
     const r = this.size * .6, cx = this.fx ?? this.home.x, cz = this.fz ?? this.home.z; // around the town's middle
     // while a card is open the view may also go as far round the selected thing (review of 2026.11.20-7: a pit at the
     // town's west edge could not slide clear of the screen's edge)
-    const k = this.keepAt, lx = k ? Math.min(cx - r, k.x - r) : cx - r, hx = k ? Math.max(cx + r, k.x + r) : cx + r, lz = k ? Math.min(cz - r * .8, k.z - r * .8) : cz - r * .8, hz = k ? Math.max(cz + r * .8, k.z + r * .8) : cz + r * .8;
+    // more room round a selection the farther the camera stepped back (camRoom, clarity fix 8ab)
+    const { lx, hx, lz, hz } = camRoom(cx, cz, r, this.keepAt, s.dist, this.home.dist);
     s.x = Math.max(lx, Math.min(hx, s.x));
     s.z = Math.max(lz, Math.min(hz, s.z));
     s.dist = Math.max(this.min, Math.min(this.max, s.dist));

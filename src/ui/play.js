@@ -43,7 +43,7 @@ import { workerCard } from './worker.js';
 import { contractDone, contractMissed, capitalSheet, capitalReadyWords } from './capital.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-import { fmt, fmtDmg, fmtLive, sellsFor, perSecond, oneOf, vaultCount, haveWords, modeState, PICK_PRICE, darkGood } from './format.js';
+import { fmt, fmtDmg, fmtLive, sellsFor, perSecond, madeWords, oneOf, vaultCount, haveWords, modeState, PICK_PRICE, darkGood } from './format.js';
 import { heart } from './heart.js';
 const cap = s => s[0].toUpperCase() + s.slice(1);
 /* Pixels the goal's tag stands above its building, on a stem, so its frame never covers the building it names. */
@@ -343,7 +343,7 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     const wait = foremanOn(town, id) ? foremanWait(game, town, id) : null;
     const grid = gridOf(town), gridShort = L > 0 && (onGrid(id) || isGrid(b.makes)) && grid.share < .999;
     // a short workshop that makes none says so (review of 2026.11.19-8: "Makes 0 boilers a second")
-    const made = L ? explainMade(town, id) : null, madeText = made && made.lacking && fmt(made.value) === '0' ? 'Nothing right now' : isGrid(b.makes) ? Math.floor((made ? made.value : b.rate) + 1e-9) + ' power' : perSecond(made ? made.value : b.rate, g); // power as the workshops count it (review of 2026.11.20-4: "6 power a second" beside "need 9 power")
+    const made = L ? explainMade(town, id) : null, madeText = madeWords(made, b.rate, g, isGrid(b.makes)); // power as the workshops count it (review of 2026.11.20-4: "6 power a second" beside "need 9 power")
     if (madeEl && !why) setText(madeEl, madeText); // the rate moves as wagons come in: written in place, the card is not rebuilt for it
     // where the good goes in this town (review of 2026.11.20-12: "Makes 36 timber a second" beside a Timber count that
     // stayed at 84, the Sawmill used it), written in place like the rate
@@ -529,7 +529,11 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     sellHead.addEventListener('click', () => { sellTower(game, town, i); paintCard(); });
     // a path or fork name says which tower it is too, as its tip card names the tower (review of 2026.11.24-2: "Brittle
     // Ice" on the card, "Frost Lens" on the tip card)
-    const nm = el('div', 'namecol'); nm.append(el('h2', null, fk ? fk.name : p ? p.name : d.name), el('span', 'lv', 'Level ' + t.level + (fk || p ? ' ' + d.name : ''))); // "Level 19 Crossbow" under "Longbow" says which name is the tower (clarity fix 8d) // the level drops under a long name (review of 2026.11.23-6: the Sharpshooter card scrolled sideways on a phone)
+    // the tower's own name on top and its finish under it: a path's name over the pick read as a third choice (clarity
+    // fix 8ab: "Brittle Ice" over "Level 19 Frost Lens" above Blizzard and Cold Snap)
+    // two pieces that each stay whole, so a long finish drops under "Level 19", never past the card's edge
+    const lv = el('span', 'lv'); lv.append(el('span', '', 'Level ' + t.level)); if (fk || p) lv.append(' ', el('span', '', (fk || p).name));
+    const nm = el('div', 'namecol'); nm.append(el('h2', null, d.name), lv); // the level drops under a long name (review of 2026.11.23-6: the Sharpshooter card scrolled sideways on a phone)
     head.append(nm, sellHead, x); card.append(head);
     const stats = el('div', 'explain'), ex = explainTower(town, t), whyBox = [], statRow = {};
     // Damage, Shots and Range can be tapped: what makes the number shows under the list

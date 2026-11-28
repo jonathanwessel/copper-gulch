@@ -22,7 +22,8 @@ const raiders = n => n + (n === 1 ? ' raider' : ' raiders');
    score, and one "On hold" meant both "go there" and "it tries again by itself"). */
 export function stateWord(s) {
   if (!s) return '';
-  if (s.state === 'fight') return 'Fighting';
+  // a won outpost's raid is a raid, as "Raid in 1:56" is between them (clarity fix 8ab: "Won" beside "Fighting")
+  if (s.state === 'fight') return s.won ? 'Raid now' : 'Fighting';
   if (s.state === 'hold') return s.retry ? 'Retry soon' : 'On hold';
   if (s.state === 'wait') return 'Waiting'; // the card's "waits until you go there" in one word (fresh-eyes read of 2026.11.27-9: "No towers" beside it named another cause)
   return (s.state === 'raids' ? 'Raid in ' : 'Wave in ') + clock(s.timer); // a noun, like Raid in (clarity fix 8a: "Next in 0:43" named nothing)
