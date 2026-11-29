@@ -126,6 +126,11 @@ export function coverShare(label, box, W = Infinity, H = Infinity) {
   const c = clip(box, W, H), A = Math.max(0, c.r - c.l) * Math.max(0, c.b - c.t);
   return A > 0 ? area(label, c) / A : 0;
 }
+/* Whether a label lies on the open place more than at a corner of its box (OPEN_EDGE of the box). Any touch at all hid
+   the Capital's label beside the open Silver Falls for 1% of the Falls' box (clarity fix 8ah, falls-map in landscape);
+   the trial and the real labels both judge by this one rule. */
+export const OPEN_EDGE = .04;
+export const onOpenEdge = (label, box) => coverShare(label, box) > OPEN_EDGE;
 /* The share (0-1) of a place's box on the screen and not under the open card (cover, or null). */
 export function inView(box, W, H, cover = null) {
   const A = Math.max(0, box.r - box.l) * Math.max(0, box.b - box.t);
@@ -213,7 +218,7 @@ export function trialClash(r, all, boxes, avoid = [], gap = BADGE_GAP, open = nu
   for (const o of all) if (o !== r && area(pad, badgeBox(o)) > 0) return true;
   for (const [id, q] of Object.entries(boxes)) {
     if (!q || id === r.id) continue;
-    if ((q.x > me.l && q.x < me.r && q.y > me.t && q.y < me.b) || coverShare(me, q) > .2 || (id === open && area(me, q) > 0)) return true;
+    if ((q.x > me.l && q.x < me.r && q.y > me.t && q.y < me.b) || coverShare(me, q) > .2 || (id === open && onOpenEdge(me, q))) return true;
   }
   return avoid.some(a => area(me, a) > 0);
 }
@@ -500,7 +505,7 @@ export function mountMap(root, game, view, shell) {
         // source, clarity fix 5). A low vault shows in its red count and a short workshop on the card, since Map shows
         // no dot for them (review of 2026.11.20-18: one dot meant three things)
         B.needs = !!needsYou(game, s.id) || stateNeeds(ss); // kept on a phone with a card open (clarity fix 8t)
-        B.rank = labelRank({ s: ss, needs: B.needs });
+        B.rank = labelRank({ s: ss, needs: B.needs }); B.locked = false;
         B.b.classList.toggle('dot', !!needsYou(game, s.id) && !stateNeeds(ss));
         B.b.classList.remove('gold');
       } else if (s.id === 'capital' && capitalOpen(game)) {
@@ -515,7 +520,7 @@ export function mountMap(root, game, view, shell) {
         B.vault.hidden = true; B.st.hidden = true; B.bar.hidden = !sent || openId === 'capital'; // with its card open the card says it, as the line
         if (sent) { const w = (100 * sentShare(a)).toFixed(1) + '%'; if (B.barFill.style.width !== w) B.barFill.style.width = w; B.bar.dataset.state = 'contract'; } B.line.hidden = openId === 'capital'; setText(B.extra, ''); // the Influence is under the coins (review of 2026.11.20-10), and its open card says the contract (review of 2026.11.20-4: the figure three times on one screen)
         B.b.classList.toggle('dot', !a || treeCalls(game)); B.b.classList.add('gold'); // gold: something ready to take, not a problem
-        B.rank = labelRank({ ready: !a || treeCalls(game) });
+        B.rank = labelRank({ ready: !a || treeCalls(game) }); B.locked = false;
       } else {
         const lr = lockedRules(game, s.id);
         setText(B.wave, lr.ready ? (s.id === 'capital' ? 'Ready to build' : 'Ready to start') : '');
@@ -523,7 +528,7 @@ export function mountMap(root, game, view, shell) {
         B.line.hidden = !lr.ready; // a locked place is just its name: what it needs is on its card (review of 2026.11.19-11: long locked labels covered the towns)
         B.vault.hidden = true; setText(B.extra, '');
         B.b.classList.toggle('dot', lr.ready); B.b.classList.add('gold');
-        B.rank = labelRank({ ready: lr.ready, locked: !lr.ready });
+        B.rank = labelRank({ ready: lr.ready, locked: !lr.ready }); B.locked = !lr.ready;
       }
     }
   }
@@ -548,7 +553,7 @@ export function mountMap(root, game, view, shell) {
   // part 1c: Pine Hollow's label on Iron Ridge with the Ridge's card open in landscape)
   // It also hides when it touches the open place at all, or covers a fifth of any other place (fresh-eyes read of
   // 2026.11.24-6: Pine Hollow's name on the lower part of the tapped Iron Ridge read as the Ridge's name)
-  const overMiddle = (r, bx) => { const m = badgeBox(r); return Object.entries(bx).some(([id, q]) => id !== r.id && q && ((q.x > m.l && q.x < m.r && q.y > m.t && q.y < m.b) || (id === openId ? area(m, q) > 0 : coverShare(m, q) > .2))); };
+  const overMiddle = (r, bx) => { const m = badgeBox(r); return Object.entries(bx).some(([id, q]) => id !== r.id && q && ((q.x > m.l && q.x < m.r && q.y > m.t && q.y < m.b) || (id === openId ? onOpenEdge(m, q) : coverShare(m, q) > .2))); };
   // a quiet label (labelRank 0: locked, or a won outpost between raids) that the lift pushed more than its own height
   // off its spot, to where it lies nearer another place than its own, hides: it read as that place's name (clarity fix
   // 8ad: the locked Thunder Mesa's name under the Capital's, south of the railroad, in landscape with the Capital's card)
@@ -566,6 +571,9 @@ export function mountMap(root, game, view, shell) {
       // edge or out from under the card, it sat on the next town and read as that town's name (the ring, part 1c: Pine
       // Hollow's label on Iron Ridge with the Ridge's card open, the Gulch's on the Capital with Pine Hollow's)
       if (s.id !== openId && m && inView(m, W, H, cardBox) < .5) { B.b.hidden = true; continue; }
+      // a close frame round the open place (a crowded map with a card open) is about the player's places: a locked place's
+      // name steps aside there (clarity fix 8ah: the locked Thunder Mesa's name took the Capital's only spot in map-retry)
+      if (view.focus && B.locked && s.id !== openId) { B.b.hidden = true; continue; }
       // a card across the bottom (a phone held upright) leaves the map a small strip above it: only the open place keeps its
       // label there, and the others come back when the card closes (the ring, part 1c: Silver Falls' label on Iron Ridge
       // and Sandy Bend's on Silver Falls with the Gulch's card open)

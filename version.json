@@ -1,4 +1,4 @@
 {
-  "version": "2026.11.28-4",
-  "notes": "Map labels keep fighting towns in view and quiet outposts give way first"
+  "version": "2026.11.29-1",
+  "notes": "Busy maps zoom in on the town you tap so each one keeps its label"
 }

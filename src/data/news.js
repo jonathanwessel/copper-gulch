@@ -3,6 +3,13 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.11.29-1',
+    lines: [
+      'On a busy map, tapping a town zooms in on it and the towns next to it, so their labels have more room.',
+      'Close the card to see the whole map again.',
+    ],
+  },
+  {
     v: '2026.11.28-4',
     lines: [
       'On the map, busy towns keep their labels more often when a card is open.',

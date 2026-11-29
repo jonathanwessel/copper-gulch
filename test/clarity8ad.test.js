@@ -61,11 +61,14 @@ test('8ad: the quieter label gives way first, and the louder one keeps its full 
   assert.deepEqual([...pickSmall([1], [2, 0], [0, 0], () => true, () => {}, () => [0])], []);
 });
 
-test('8ad: in the trial no label may touch the open place, as the real labels hide there', () => {
+test('8ad: in the trial no label may lie on the open place past a corner, as the real labels hide there', () => {
   const boxes = { a: { l: 0, t: 0, r: 100, b: 100, x: 50, y: 50 }, b: { l: 200, t: 200, r: 400, b: 400, x: 300, y: 300 } };
-  const r = { id: 'a', x: 150, y: 215, w: 120, h: 30 }; // over b's top-left corner, well under a fifth of b
+  const r = { id: 'a', x: 230, y: 240, w: 120, h: 30 }; // on 7% of b, well under a fifth of it
   assert.equal(trialClash(r, [r], boxes), false);
   assert.equal(trialClash(r, [r], boxes, [], 8, 'b'), true);
+  // only a corner of the open place (clarity fix 8ah, OPEN_EDGE): no clash
+  const c = { id: 'a', x: 150, y: 215, w: 120, h: 30 };
+  assert.equal(trialClash(c, [c], boxes, [], 8, 'b'), false);
 });
 
 test('8ad: a label judged where the lift puts it is not on the label it settles off', () => {

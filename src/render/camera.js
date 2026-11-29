@@ -141,7 +141,9 @@ export class CameraRig {
     const side = this.fitCover && this.coverKey;
     // a side card (a phone turned sideways) keeps the zoom and only slides the chosen town clear of it (keep): shrunk
     // into the space left of the card, the towns sat in a small patch with their labels touching (review of 2026.11.20-4)
-    if (side) { const [k, v] = side.split(':'); if (k === 'b') R.b = Math.max(R.t + 120, +v - m); }
+    // A close frame round the open place and its neighbors (focus, the empire map's crowded era, clarity fix 8ah) fits
+    // left of a side card too: it is zoomed in, so it never shrinks into a small patch
+    if (side) { const [k, v] = side.split(':'); if (k === 'b') R.b = Math.max(R.t + 120, +v - m); else if (k === 'r' && this.focus) R.r = Math.max(R.l + 160, +v - m); }
     const corners = [];
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const y of [0, 1.2]) corners.push([cx + sx * fw / 2, y, cz + sz * fd / 2]);
     const box = st => {

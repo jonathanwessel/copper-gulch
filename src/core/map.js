@@ -60,6 +60,25 @@ export function mapSites(game) {
   return out;
 }
 
+/* With a card open on a crowded map, the places the camera frames: the open place and its nearest neighbors on the
+   map (clarity fix 8ah: in the Mesa era nine places shared a phone's strip above the card, and a fighting town had no
+   room for any label). list: the places the home view frames ({ id, at }); id: the open place. Returns the ids to
+   frame (the open place first), or null when the home view has room (OVER places or fewer, or the place is not on it). */
+export const FOCUS_OVER = 6, FOCUS_N = 5;
+/* The places a close frame picks its neighbors from: the Capital (always on the map, built or ready to build), every town
+   and outpost the player has, and the open place (a locked one too). A locked town picked as a neighbor took the place of
+   a town the card names, and the Gulch's card in landscape framed the Gulch, the Capital and the locked Thunder Mesa with
+   Dry Creek and Pine Hollow off screen (the fresh-eyes read of clarity fix 8ah: map-wall, map-lost and map-retry). The
+   crowded test still counts every place the home view frames: counting only the player's, the Capital's and Silver
+   Falls' cards in the Iron Ridge era kept the whole map, and Iron Ridge had no room for a label beside a side card. */
+export const ownedSites = (game, list, open = null) => list.filter(s => s.id === 'capital' || s.id === open || !!game.towns[s.id]);
+export function focusSites(list, id, { over = FOCUS_OVER, n = FOCUS_N } = {}) {
+  const me = list.find(s => s.id === id);
+  if (!me || list.length <= over) return null;
+  const d = s => Math.hypot(s.at[0] - me.at[0], s.at[1] - me.at[1]);
+  return list.slice().sort((a, b) => d(a) - d(b) || (a.id < b.id ? -1 : 1)).slice(0, n).map(s => s.id);
+}
+
 /* The goods a town's buildings make, in the goods list's order. */
 export function makesOf(id) {
   const d = TOWNS[id], set = new Set(Object.keys(d.board.plots).map(p => BUILDINGS[p] && BUILDINGS[p].makes).filter(Boolean));

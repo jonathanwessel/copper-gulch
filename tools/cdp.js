@@ -55,6 +55,14 @@ function sweepStale() {
     const out = execFileSync('powershell.exe', ['-NoProfile', '-Command', ps], { encoding: 'utf8', timeout: 20000 }).trim();
     if (out) console.log('cdp: stopped ' + out.split('\n').length + ' headless browser processes left over from an earlier run');
   } catch (e) { /* best effort */ }
+  // Two browser tools never run at once (PLAN.md, machine load): a run started beside another shares its cores and its
+  // timing, and a shots run started beside the release smoke had both thrown away (2026.11.29-1, the second time after
+  // 2026.11.24-6). A live driver's browser stops this one before it starts; CDP_SHARE=1 allows it on purpose.
+  if (process.env.CDP_SHARE === '1') return;
+  const live = "Get-CimInstance Win32_Process -Filter \"Name='msedge.exe' OR Name='chrome.exe'\" | ForEach-Object { if ($_.CommandLine -match 'cg-cdp-p([0-9]+)-') { [int]$Matches[1] } } | Sort-Object -Unique | Where-Object { $_ -ne " + process.pid + " -and (Get-Process -Id $_ -ErrorAction SilentlyContinue) }";
+  let other = '';
+  try { other = execFileSync('powershell.exe', ['-NoProfile', '-Command', live], { encoding: 'utf8', timeout: 20000 }).trim(); } catch (e) { /* best effort */ }
+  if (other) throw new Error('cdp: another browser tool is running (process ' + other.split(/\s+/).join(', ') + '). Wait for it to end, or set CDP_SHARE=1.');
 }
 
 /* Stop every browser process that uses this profile folder. On Windows the Edge process spawn() starts hands the browser

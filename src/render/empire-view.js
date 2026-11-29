@@ -18,7 +18,7 @@ import { makeTower } from '../assets/models/units.js';
 import { BUILDINGS } from '../data/buildings.js';
 import { TOWNS } from '../data/towns/index.js';
 import { DIORAMA, CAPITAL } from '../data/empire.js';
-import { mapSites, mapRoutes } from '../core/map.js';
+import { mapSites, mapRoutes, focusSites, ownedSites, FOCUS_N, FOCUS_OVER } from '../core/map.js';
 import { GOODS } from '../data/goods.js';
 import { pathOf, trackOf, shedOf, fleet as timetable, startFleet, stepFleet, placeFleet, wantFor, busy, SHAPE, LANE } from './empire-trains.js';
 import { capitalOpen } from '../core/capital.js';
@@ -314,8 +314,26 @@ export function startEmpireView(canvas, game, { onTap = () => {}, onFrame = () =
   // the first view frames the places that matter now: every town and the Capital, and an outpost once it is open. A
   // locked outpost opens only with its town, and framing Tar Seep's land on the far east (M6b part 3) zoomed the whole
   // map out, so in landscape the labels crowded off their own towns (smoke). The land still reaches every site.
-  const [hx0, hx1, hz0, hz1] = span(sites.filter(s => !s.outpost || game.towns[s.id]));
-  rig.frame((hx0 + hx1) / 2, (hz0 + hz1) / 2, hx1 - hx0, hz1 - hz0);
+  const homeList = sites.filter(s => !s.outpost || game.towns[s.id]);
+  const [hx0, hx1, hz0, hz1] = span(homeList), HOME = [(hx0 + hx1) / 2, (hz0 + hz1) / 2, hx1 - hx0, hz1 - hz0];
+  rig.frame(...HOME);
+  // a card open on a crowded map frames the open place and its nearest neighbors in the part of the screen the card
+  // leaves, and closing it goes back to the whole map (clarity fix 8ah: nine places in a phone's strip above the card
+  // left a fighting town no room for a label). Room past the places for their labels, more on the far side, where they go
+  // a card at the side leaves a short strip: one place fewer, so the frame comes closer, and two fewer where the strip is
+  // under 600 px (a phone turned sideways: with four places framed in 450 px, Sandy Bend's and Silver Falls' labels had
+  // no spot off the next place in falls-map and mesa-sight)
+  let focusSide = '';
+  const focusOn = id => {
+    focusSide = rig.coverKey ? rig.coverKey[0] : '';
+    const strip = focusSide === 'r' ? +rig.coverKey.slice(2) : Infinity;
+    const ids = id && homeList.length > FOCUS_OVER ? focusSites(ownedSites(game, homeList, id), id, { over: 0, n: focusSide !== 'r' ? FOCUS_N : strip < 600 ? FOCUS_N - 2 : FOCUS_N - 1 }) : null;
+    rig.focus = !!ids;
+    if (!ids) { rig.frame(...HOME); return; }
+    const ext = ids.flatMap(k => { const d = TOWNS[k], s = at[k]; if (!d) { const r = siteRadius(k); return [[s[0] - r, s[1] - r], [s[0] + r, s[1] + r]]; } const B = d.board; return [[0, 0], [B.cols, 0], [0, B.rows], [B.cols, B.rows]].map(p => toMap(k, p)).concat(footprint(k).gates.map(g => g.b)); });
+    const xs = ext.map(p => p[0]), zs = ext.map(p => p[1]), a0 = Math.min(...xs) - 1.5, a1 = Math.max(...xs) + 1.5, b0 = Math.min(...zs) - 3, b1 = Math.max(...zs) + 1.5;
+    rig.frame((a0 + a1) / 2, (b0 + b1) / 2, a1 - a0, b1 - b0);
+  };
   let raf = 0, last = performance.now(), frames = 0, t = 0, sync = 0, opened = false;
   const size = { w: 0, h: 0 }; // the canvas as measured at the top of this frame (the badges read it, never the page)
   const api = {
@@ -407,12 +425,16 @@ export function startEmpireView(canvas, game, { onTap = () => {}, onFrame = () =
       return _v.z > 1 ? null : { x: (_v.x + 1) / 2 * (size.w || canvas.clientWidth), y: (1 - _v.y) / 2 * (size.h || canvas.clientHeight) };
     },
     /* Ring a site (its card is open), or null. */
-    select(id) { selected = id && at[id] ? id : null; if (!selected) rig.keep(null); },
+    select(id) { const was = selected; selected = id && at[id] ? id : null; if (!selected) rig.keep(null); if (selected !== was) focusOn(selected); },
     get selected() { return selected; },
+    /* Whether the camera frames the open place and its neighbors (a crowded map with a card open, clarity fix 8ah). */
+    get focus() { return !!rig.focus; },
     /* What covers the map (client pixels): the top bar's lower edge and the open card's box; the camera keeps the
        selected site clear of the card. */
     setView(top, cover) {
       rig.setView(top, cover);
+      // the card's side is known once it is measured: the frame follows it
+      if (selected && (rig.coverKey ? rig.coverKey[0] : '') !== focusSide) focusOn(selected);
       // the whole place clear of the card, not only its middle (the ring, part 1c: Pine Hollow half under it on a phone)
       if (selected) rig.keep({ x: at[selected][0], y: 0, z: at[selected][1] }, selected, siteRadius(selected) * 1.3);
     },
