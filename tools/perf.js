@@ -194,7 +194,32 @@ try {
   }
   const PROFILE = process.argv.includes('--profile');
   if (PROFILE) { await p.cdp('Profiler.enable'); await p.cdp('Profiler.start'); }
+  // --trace: the page's main thread by kind of work (script, style, layout, paint, the compositor's commit), each
+  // event's own time less the events inside it, per frame (perf headroom part 3: --profile files the browser's own work
+  // as one "(program)" line, a third of the script part)
+  const TRACE = process.argv.includes('--trace'), traced = [];
+  let traceDone = null;
+  if (TRACE) {
+    p.cdpOn('Tracing.dataCollected', d => traced.push(...d.value));
+    p.cdpOn('Tracing.tracingComplete', () => traceDone && traceDone());
+    await p.cdp('Tracing.start', { traceConfig: { includedCategories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'blink', 'cc', 'gpu', 'v8'] }, transferMode: 'ReportEvents' });
+  }
   out = await measure();
+  if (TRACE) {
+    await new Promise(r => { traceDone = r; p.cdp('Tracing.end'); });
+    const main = new Set(traced.filter(e => e.ph === 'M' && e.name === 'thread_name' && e.args && e.args.name === 'CrRendererMain').map(e => e.pid + ':' + e.tid));
+    const evs = traced.filter(e => e.ph === 'X' && main.has(e.pid + ':' + e.tid) && e.dur > 0).sort((a, b) => a.ts - b.ts || b.dur - a.dur);
+    const self = new Map(), stack = [];
+    for (const e of evs) {
+      while (stack.length && stack[stack.length - 1].end <= e.ts) stack.pop();
+      const top = stack[stack.length - 1]; if (top) top.kids += Math.min(e.dur, top.end - e.ts);
+      const rec = { e, end: e.ts + e.dur, kids: 0 }; stack.push(rec); e.rec = rec;
+    }
+    for (const e of evs) self.set(e.name, (self.get(e.name) || 0) + Math.max(0, e.dur - e.rec.kids));
+    const per = out.frames || 1;
+    console.log('trace, main thread ms per frame (own time):');
+    for (const [k, v] of [...self].sort((a, b) => b[1] - a[1]).slice(0, 25)) console.log((v / 1000 / per).toFixed(2).padStart(7) + '  ' + k);
+  }
   if (REPORT) console.log('report ' + JSON.stringify(await p.evaluate(REPORT))); // --report "js": a value read from the page after measuring
   if (PROFILE) { // --profile: the functions that took the most time of their own while measuring, with their share
     const { profile } = await p.cdp('Profiler.stop'), self = new Map(), dt = profile.timeDeltas || [];

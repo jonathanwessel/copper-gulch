@@ -10,23 +10,40 @@ import { polyDist, sstep } from './terrain.js';
 /* Sand ripples and grains on a ground material. The mesh needs a `rip` attribute (0 to 1 per vertex): how much of
    the ripples show there (open sand 1, yards and roads 0). Grains show everywhere. */
 export function groundDetail(mat) {
+  /* The ripples' phase is worked out at each vertex and only its sine at each pixel: the phase is a straight line
+     across the ground plus a slow warp (a wave 6 units long or more, with a vertex every 0.6 units), so drawing it
+     between vertices reads the same. The grain's hash uses no sine. Five sines a pixel cost the Mesa's phone frame
+     about 2.7 ms on the software GPU (perf headroom part 3, 2026.11.29-2). */
   mat.onBeforeCompile = sh => {
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float rip;\nvarying vec3 vGW;\nvarying float vRip;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGW = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvRip = rip;');
+      .replace('#include <common>', `#include <common>
+attribute float rip;
+varying vec3 vGW;
+varying float vRip;
+varying float vPh;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+vGW = (modelMatrix * vec4(transformed, 1.0)).xyz;
+vRip = rip;
+{
+  vec2 gp = vGW.xz;
+  float warp = sin(gp.x * .41 + sin(gp.y * .27) * 2.1) * 1.4 + sin(gp.y * .19 - gp.x * .13) * 1.1;
+  vPh = (gp.x * .52 + gp.y * .85) * 7.2 + warp * 2.2;
+}`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vGW;\nvarying float vRip;\nfloat cgHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }')
+      .replace('#include <common>', `#include <common>
+varying vec3 vGW;
+varying float vRip;
+varying float vPh;
+float cgHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         {
-          vec2 gp = vGW.xz;
-          float warp = sin(gp.x * .41 + sin(gp.y * .27) * 2.1) * 1.4 + sin(gp.y * .19 - gp.x * .13) * 1.1;
-          float s = sin((gp.x * .52 + gp.y * .85) * 7.2 + warp * 2.2);
+          float s = sin(vPh);
           float crest = smoothstep(.55, 1., s) * .075 - smoothstep(.35, 1., -s) * .045; // a lit crest, a shaded trough
-          float grain = cgHash(floor(gp * 12.)) - .5;
+          float grain = cgHash(floor(vGW.xz * 12.)) - .5;
           diffuseColor.rgb *= 1. + vRip * crest + grain * .045;
         }`);
   };
-  mat.customProgramCacheKey = () => 'cg-ground-detail';
+  mat.customProgramCacheKey = () => 'cg-ground-detail-2';
   return mat;
 }
 

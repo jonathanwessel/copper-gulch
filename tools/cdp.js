@@ -129,6 +129,8 @@ async function launch(opts = {}) {
         },
         async close() { s.close(); try { await bws.send('Target.closeTarget', { targetId }); } catch (e) {} },
         cdp: (method, params) => s.send(method, params), // raw DevTools protocol call
+        // a raw DevTools protocol event (perf.js --trace listens for the trace's data)
+        cdpOn: (ev, cb) => s.on(ev, cb),
 
       };
       if (opts.viewport) await page.setViewportSize(opts.viewport);

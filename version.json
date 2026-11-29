@@ -1,4 +1,4 @@
 {
-  "version": "2026.11.29-1",
-  "notes": "Busy maps zoom in on the town you tap so each one keeps its label"
+  "version": "2026.11.29-2",
+  "notes": "Perf headroom part 3a: cheaper sand ripples and pulsing dots"
 }

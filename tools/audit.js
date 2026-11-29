@@ -96,6 +96,12 @@ export function audit() {
   }
   const LAYOUT = /(^|[;{\s])(inset|top|left|right|bottom|width|height|min-width|min-height|max-width|max-height|margin[\w-]*|padding[\w-]*|border(-\w+)?-width|border-width|font-size|line-height|gap)\s*:/;
   for (const m of css.matchAll(/animation:\s*([\w-]+)[^;}]*\binfinite\b/g)) if (frames.has(m[1]) && LAYOUT.test(frames.get(m[1]))) problems.push('index.html: the endless animation ' + m[1] + ' moves a layout property (use transform, opacity or outline-offset)');
+  // and an endless transform keeps to the compositor: without will-change the two pulsing dots were painted again on
+  // the page every frame, about 1 ms of the Mesa's phone frame (perf headroom part 3, 2026.11.29-2)
+  for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const a = m[2].match(/animation:\s*([\w-]+)[^;}]*\binfinite\b/);
+    if (a && frames.has(a[1]) && /transform\s*:/.test(frames.get(a[1])) && !/will-change\s*:[^;}]*transform/.test(m[2])) problems.push('index.html: ' + m[1].replace(/\/\*[\s\S]*?\*\//g, '').trim() + ' runs the endless transform ' + a[1] + ' without will-change: transform');
+  }
 
   // 6. release plumbing: one version everywhere, a cache list with no missing files, icons that exist
   const v1 = (read('src/version.js').match(/GAME_VERSION = '([^']+)'/) || [])[1];

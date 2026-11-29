@@ -3,6 +3,12 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.11.29-2',
+    lines: [
+      'The game runs smoother on phones, most of all in big fights in Thunder Mesa and Silver Falls.',
+    ],
+  },
+  {
     v: '2026.11.29-1',
     lines: [
       'On a busy map, tapping a town zooms in on it and the towns next to it, so their labels have more room.',
