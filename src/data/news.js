@@ -3,6 +3,13 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.11.29-4',
+    lines: [
+      'When a building needs goods that no town makes, the Goal at the top sends you to build what makes them.',
+      'After a charter in Copper Gulch, the Goal asks for its Toolsmith again. The Locomotive Works in Iron Ridge gets its tools.',
+    ],
+  },
+  {
     v: '2026.11.29-3',
     lines: [
       'Tap the Airfield to choose a job for each plane.',

@@ -1,4 +1,4 @@
-// node tools/bots.js <dir> [balance firstplay idle climb-probe]: runs the release bots side by side, each into <dir>/<name>.txt,
+// node tools/bots.js <dir> [balance firstplay idle climb-probe stall-probe]: runs the release bots side by side, each into <dir>/<name>.txt,
 // and prints one line per bot with its last verdict line and exit code. Exits 1 when any bot fails.
 // (2026.11.21-8: a hand-written shell line put two of three bots in the background with no output folder, and the run
 // waited ten minutes for files that were never written. How the task works, step 6, starts the bots with this.)
@@ -10,7 +10,7 @@ import { root } from './serve.js';
 const [dir, ...pick] = process.argv.slice(2);
 if (!dir) { console.error('usage: node tools/bots.js <dir> [balance firstplay idle]'); process.exit(2); }
 fs.mkdirSync(dir, { recursive: true });
-const names = pick.length ? pick : ['balance', 'firstplay', 'idle', 'climb-probe', 'strategy-empire', 'mesa-road', 'mesa-newcomer'];
+const names = pick.length ? pick : ['balance', 'firstplay', 'idle', 'climb-probe', 'strategy-empire', 'mesa-road', 'mesa-newcomer', 'stall-probe'];
 /* A bot that reads what another writes starts once that one ends (2026.11.27-9: mesa-newcomer reads the Falls-era
    games mesa-road keeps in .checks/mesa-snap-N.json, and started beside it, so it judged the last run's build). */
 const AFTER = { 'mesa-newcomer': 'mesa-road' };

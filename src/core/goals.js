@@ -17,7 +17,7 @@ import { INSTITUTIONS } from '../data/institutions.js';
 import { capitalOpen, capitalNext as capitalAhead } from './capital.js';
 import { treeOf, foundCost, founded as instFounded } from './tree.js';
 import { TOWNS, TOWN_ORDER } from '../data/towns/index.js';
-import { stallOf } from './stall.js';
+import { stallOf, makerOf } from './stall.js';
 import { deedsFor, charterOffered } from './charter.js';
 
 /* What a goal reads: a small view of one town. */
@@ -231,7 +231,7 @@ export function goalNow(game, held = true) {
     if (!g.ready || g.ready(c)) return stepFor(game, town, g);
     shut = shut || lockedStep(game, town, g);
   }
-  return firstInstitution(game) || nextStep(game) || playStep(game) || shut || wallStep(game) || climbStep(game, town);
+  return firstInstitution(game) || deadStep(game, town) || nextStep(game) || playStep(game) || shut || wallStep(game) || climbStep(game, town);
 }
 
 /* With every goal done and no place left to open (the end of the content so far), the town in play's next mark of ten
@@ -374,7 +374,7 @@ function stepFor(game, town, g, depth = 0) {
       const text = (town.level(m.id) > 0 ? 'Tap the ' + bname(m.id) + ' and upgrade it to level ' + m.level : 'Tap the ' + bname(m.id) + ' lot, then tap Build') + ' to open the ' + bname(at.plot);
       return stepFor(game, town, { id: g.id + '>' + m.id, town: g.town, text, done: g.done, step: true, at: () => ({ plot: m.id }) }, depth + 1);
     }
-    const fix = stallStep(game, town, g, at.plot, depth);
+    const fix = stallStep(game, town, g, at.plot, depth) || inputStep(game, town, g, at.plot);
     if (fix) return fix;
     return g.need || town.level(at.plot) > 0 ? g : { ...g, need: cost(town, at.plot) };
   }
@@ -403,14 +403,45 @@ function stallStep(game, town, g, P, depth) {
     if (!s || !s.maker || s.maker.id === id) continue;
     const mk = s.maker.id;
     if (s.maker.town !== town.id) {
-      const mt = s.maker.town, src = game.towns[mt];
+      const src = game.towns[s.maker.town];
       if (!src || isOutpost(src)) continue;
-      const tn = TOWNS[mt].short || TOWNS[mt].name, act = s.maker.built ? 'upgrade the ' + bname(mk) : 'build ' + aName(bname(mk));
-      return { id: g.id + '~' + mt + ':' + mk, town: g.town, text: 'Tap Map, ' + tn + ', then ' + act + '. The ' + bname(id) + ' needs more ' + GOODS[s.good].name.toLowerCase(), done: g.done, step: true, stall: id, feeds: { town: town.id, id, good: s.good }, there: [mt, mk], at: c => ({ el: c.back === mt ? '#backBtn' : '#mapBtn', go: mt }) };
+      return awayStep(game, town, g, id, s.good, s.maker);
     }
     const why = ' The ' + bname(id) + ' needs more ' + GOODS[s.good].name.toLowerCase();
     const text = (s.maker.built ? 'Tap the ' + bname(mk) + ' and upgrade it.' : 'Tap the ' + bname(mk) + ' lot, then tap Build.') + why;
     return stepFor(game, town, { id: g.id + '~' + mk, town: g.town, text, done: g.done, step: true, stall: id, at: () => ({ plot: mk }) }, depth + 1);
+  }
+  return null;
+}
+
+/* The newcomer's Locomotive Works box (PLAN.md M6b, found 2026.11.29-3): the Gulch's charter took its Toolsmith away,
+   the strip then asked the Ridge to build its Locomotive Works, and it stood idle for the rest of the run (100% short of
+   tools on every seed, tools/stall-probe.js), since a stall step only came while a goal pointed at the stalled building.
+   So a goal to build a workshop whose good is made in another town by a building that does not stand there first sends
+   the player to build that one (inputStep), and a built workshop whose good nothing makes gets its own step once no goal
+   of the town is left (deadStep). Both have stallStep's shape, so feedStep in the maker's town asks for it too. */
+function awayStep(game, town, g, id, good, m) {
+  const tn = TOWNS[m.town].short || TOWNS[m.town].name, act = m.built ? 'upgrade the ' + bname(m.id) : 'build ' + aName(bname(m.id));
+  return { id: g.id + '~' + m.town + ':' + m.id, town: g.town, text: 'Tap Map, ' + tn + ', then ' + act + '. The ' + bname(id) + ' needs more ' + GOODS[good].name.toLowerCase(), done: g.done, step: true, stall: id, feeds: { town: town.id, id, good }, there: [m.town, m.id], at: c => ({ el: c.back === m.town ? '#backBtn' : '#mapBtn', go: m.town }) };
+}
+function inputStep(game, town, g, P) {
+  if (town.level(P) > 0) return null;
+  for (const good of Object.keys(BUILDINGS[P].inputs)) {
+    const m = GOODS[good] && !GOODS[good].grid ? makerOf(game, town, good) : null;
+    if (!m || m.built || m.town === town.id || !game.towns[m.town] || isOutpost(game.towns[m.town])) continue;
+    return awayStep(game, town, g, P, good, m);
+  }
+  return null;
+}
+export function deadStep(game, town) {
+  if (!town || isOutpost(town) || !town.def) return null;
+  for (const id of town.def.buildings || []) {
+    if (!BUILDINGS[id] || !town.level(id) || !Object.keys(BUILDINGS[id].inputs).length) continue;
+    const s = stallOf(game, town, id), m = s && s.maker;
+    if (!m || m.built || !game.towns[m.town] || isOutpost(game.towns[m.town])) continue;
+    const g = { id: 'dead:' + town.id + ':' + id, town: town.id, done: () => false };
+    if (m.town !== town.id) return awayStep(game, town, g, id, s.good, m);
+    return stepFor(game, town, { ...g, text: 'Tap the ' + bname(m.id) + ' lot, then tap Build. The ' + bname(id) + ' needs more ' + GOODS[s.good].name.toLowerCase(), step: true, stall: id, at: () => ({ plot: m.id }) }, 1);
   }
   return null;
 }
@@ -429,10 +460,14 @@ function feedStep(game, town) {
       c = c || goalContext(game, t);
       if (!g.ready || g.ready(c)) { first = g; break; }
     }
-    if (!first || typeof first.at !== 'function' || first.away || first.there) continue;
-    let at = null; try { at = first.at(c) || {}; } catch (e) { continue; }
-    if (!at.plot || !BUILDINGS[at.plot]) continue;
-    const st = stallStep(game, t, first, at.plot, 0);
+    let st = null;
+    if (!first) st = deadStep(game, t);
+    else {
+      if (typeof first.at !== 'function' || first.away || first.there) continue;
+      let at = null; try { at = first.at(c) || {}; } catch (e) { continue; }
+      if (!at.plot || !BUILDINGS[at.plot]) continue;
+      st = stallStep(game, t, first, at.plot, 0) || inputStep(game, t, first, at.plot);
+    }
     if (!st || !st.feeds || !st.there || st.there[0] !== town.id) continue;
     const mk = st.there[1], tn = TOWNS[t.id].short || TOWNS[t.id].name;
     const text = (town.level(mk) > 0 ? 'Tap the ' + bname(mk) + ' and upgrade it.' : 'Tap the ' + bname(mk) + ' lot, then tap Build.') + ' ' + tn + ' needs more ' + GOODS[st.feeds.good].name.toLowerCase();

@@ -49,4 +49,6 @@ for (const seed of ONE ? [ONE] : Array.from({ length: SEEDS }, (_, i) => i + 1))
   if (long) bad++;
   console.log(`seed ${seed}: longest stall step ${Math.round(row.longest)} s in a row${row.which ? ' at ' + mm(row.at) + ' "' + row.which + '"' : ''}${long ? ' OVER' : ''}`);
 }
+// the verdict line tools/bots.js reads (a release bot since 2026.11.29-4)
+console.log(bad ? 'FAIL stall probe: ' + bad + ' over' : 'ok stall probe: every workshop runs within ' + FIRST_LIMIT + ' s, no stall step over ' + STEP_LIMIT + ' s');
 process.exitCode = bad ? 1 : 0;

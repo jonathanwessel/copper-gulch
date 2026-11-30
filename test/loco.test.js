@@ -15,6 +15,8 @@ function ridge(seed) {
   const g = newGame(seed, 'gulch'), t = g.town;
   for (const x of GOALS) if (x.town === 'gulch' && !x.within) g.shared.goals.done[x.id] = true;
   t.bestWave = 20; t.coins = 1e6;
+  // a Kiln, since a goal to build a workshop whose good no building makes first asks for that building (test/deadchain.test.js)
+  t.buildings.kiln = 1;
   foundTown(g, 'ridge'); g.go('ridge');
   return g;
 }
