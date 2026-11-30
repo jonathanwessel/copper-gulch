@@ -16,36 +16,36 @@
 export const TOWERS = {
   crossbow: {
     name: 'Crossbow', about: 'Fires fast, one shot at a time. Best against horsemen.', best: { runner: 2 }, bestText: 'Horsemen',
-    coins: 20, goods: { gulch: { timber: 8 }, drycreek: { stone: 6 }, ridge: { stone: 8 }, pinehollow: { timber: 6 }, falls: { sand: 8 }, sandybend: { sand: 6 }, mesa: { oil: 8 }, tarseep: { oil: 6 } }, dmg: 4, rate: 1.25, range: 2.4,
+    coins: 20, goods: { gulch: { timber: 8 }, drycreek: { stone: 6 }, ridge: { stone: 8 }, pinehollow: { timber: 6 }, falls: { sand: 8 }, sandybend: { sand: 6 }, mesa: { oil: 8 }, tarseep: { oil: 6 }, radium: { pitchblende: 8 } }, dmg: 4, rate: 1.25, range: 2.4,
   },
   cannon: {
     name: 'Cannon', about: 'Slow, but each shot also hits the raiders around it.', bestText: 'Bunched-up raiders',
-    coins: 100, goods: { gulch: { ore: 6 }, ridge: { iron: 6 }, pinehollow: { timber: 12 }, falls: { quartz: 6 }, sandybend: { sand: 12 }, mesa: { bauxite: 6 }, tarseep: { oil: 12 } }, dmg: 13, rate: .5, range: 2.8, splash: 1.1, grow: 1.24, // 1.24 since 2026.11.20-17 (was 1.25): with more pads one Cannon did 37% of the economy player's damage in Silver Falls
+    coins: 100, goods: { gulch: { ore: 6 }, ridge: { iron: 6 }, pinehollow: { timber: 12 }, falls: { quartz: 6 }, sandybend: { sand: 12 }, mesa: { bauxite: 6 }, tarseep: { oil: 12 }, radium: { helium: 6 } }, dmg: 13, rate: .5, range: 2.8, splash: 1.1, grow: 1.24, // 1.24 since 2026.11.20-17 (was 1.25): with more pads one Cannon did 37% of the economy player's damage in Silver Falls
   },
   frost: {
     name: 'Frost Lens', about: 'Slows every raider in range.',
-    coins: 100, goods: { gulch: { planks: 4, clay: 3 }, ridge: { coal: 4, stone: 3 }, falls: { quartz: 4, sand: 3 }, mesa: { bauxite: 4, oil: 3 } }, dmg: 4, rate: 1, range: 2.1, slow: .45, pulse: true, grow: 1.24,
+    coins: 100, goods: { gulch: { planks: 4, clay: 3 }, ridge: { coal: 4, stone: 3 }, falls: { quartz: 4, sand: 3 }, mesa: { bauxite: 4, oil: 3 }, radium: { helium: 4, pitchblende: 3 } }, dmg: 4, rate: 1, range: 2.1, slow: .45, pulse: true, grow: 1.24,
   },
   still: {
     name: 'Snake Oil Still', about: 'Throws poison that eats armor. Best against brutes and {boss}.',
-    coins: 100, goods: { gulch: { ore: 4, planks: 3 }, ridge: { stone: 4, coal: 3 }, falls: { sand: 4, glass: 3 }, mesa: { oil: 4, fuel: 3 } }, dmg: 5, rate: .7, range: 2.4, poison: 6.5, cloud: .9,
+    coins: 100, goods: { gulch: { ore: 4, planks: 3 }, ridge: { stone: 4, coal: 3 }, falls: { sand: 4, glass: 3 }, mesa: { oil: 4, fuel: 3 }, radium: { pitchblende: 4, salts: 3 } }, dmg: 5, rate: .7, range: 2.4, poison: 6.5, cloud: .9,
     best: { armored: 2.2 }, bestText: 'Brutes and {boss}',
   },
   // reaches from half to twice a normal tower's reach (NORMAL_REACH): 1.4 to 5.6
   mortar: {
     name: 'Mortar', about: 'Lobs shells far over the road, not up close. Best against {boss}.',
-    coins: 400, goods: { gulch: { copper: 6, bricks: 6 }, ridge: { pigiron: 6, stone: 6 }, falls: { glass: 6, quartz: 6 }, mesa: { aluminum: 6, bauxite: 6 } }, dmg: 36, rate: .3, range: 5.6, minRange: 1.4, splash: 1.4, grow: 1.19,
+    coins: 400, goods: { gulch: { copper: 6, bricks: 6 }, ridge: { pigiron: 6, stone: 6 }, falls: { glass: 6, quartz: 6 }, mesa: { aluminum: 6, bauxite: 6 }, radium: { salts: 6, helium: 6 } }, dmg: 36, rate: .3, range: 5.6, minRange: 1.4, splash: 1.4, grow: 1.19,
     best: { boss: 2.5 }, bestText: 'Big groups and {boss}',
     flight: 1.5, lob: true, long: true, opens: 12,
   },
-  /* The Tesla Coil (M6b part 2a, 2026-11-26): Thunder Mesa's own tower (only the Mesa pays for it, so only the Mesa
-     builds it) and the only kind so far that reaches the sky (air: only a tower with air: true aims at an air raider,
+  /* The Tesla Coil (M6b part 2a, 2026-11-26): Thunder Mesa's own tower (only the Mesa and Radium Springs pay for it, so
+     only they build it) and the only kind so far that reaches the sky (air: only a tower with air: true aims at an air raider,
      src/core/defense.js). Its spark hits the raider nearest the vault, then jumps on to the nearest raider it has not
      hit within ARC.reach of the last one, up to arcs more times, each jump fall times the hit before. It hits a
      group, so it grows like the Cannon (grow). It opens at the Mesa's wave 4, a few minutes in, with its own card. */
   tesla: {
     name: 'Tesla Coil', about: 'Its spark hits up to 3 raiders. It can hit airships.',
-    coins: 100, goods: { mesa: { aluminum: 5, rubber: 4 } }, dmg: 24, rate: .8, range: 2.5, arcs: 2, fall: .8, grow: 1.24, air: true, opens: 4,
+    coins: 100, goods: { mesa: { aluminum: 5, rubber: 4 }, radium: { tubes: 5, helium: 4 } }, dmg: 24, rate: .8, range: 2.5, arcs: 2, fall: .8, grow: 1.24, air: true, opens: 4,
   },
 };
 /* The Tesla Coil's spark: how far it jumps from one raider to the next (each jump's hit as a share of the last is the

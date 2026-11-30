@@ -45,6 +45,16 @@ export const BUILDINGS = {
   motorworks: { name: 'Motor Works', town: 'mesa', makes: 'motors', inputs: { fuel: 1, aluminum: 1, wire: 1 }, rate: .2, cost: 80000, growth: 1.2, needs: { aluminum: 3, refinery: 3 }, model: 'motorworks' },
   autoplant: { name: 'Automobile Plant', town: 'mesa', makes: 'autos', inputs: { motors: 1, tires: 4, steel: 1 }, rate: .05, cost: 200000, growth: 1.2, needs: { motorworks: 3, tireworks: 5 }, model: 'autoplant' },
   airshipworks: { name: 'Airship Works', town: 'mesa', makes: 'airships', inputs: { motors: 2, aluminum: 3, dynamos: 1 }, rate: .04, cost: 600000, growth: 1.2, needs: { motorworks: 5, aluminum: 5 }, model: 'airshipworks' },
+  // Radium Springs: radio and radium. Its Geyser Works powers the Radium Works and the Tube Works (power: 1 for each
+  // unit, as in Silver Falls). The Tube Works needs glass from Silver Falls, the Radio Works aluminum from Thunder Mesa,
+  // and the Rocket Works motors and fuel from Thunder Mesa. About ten times the Mesa's prices (part 1b tunes them).
+  pitchmine: { name: 'Pitchblende Mine', town: 'radium', makes: 'pitchblende', inputs: {}, rate: 1.2, cost: 6000, growth: 1.15, model: 'pitchmine' },
+  heliumwell: { name: 'Helium Well', town: 'radium', makes: 'helium', inputs: {}, rate: .8, cost: 30000, growth: 1.15, needs: { pitchmine: 3 }, model: 'heliumwell' },
+  geyser: { name: 'Geyser Works', town: 'radium', makes: 'power', inputs: {}, rate: 1, cost: 60000, growth: 1.15, needs: { pitchmine: 4 }, model: 'geyser' },
+  saltworks: { name: 'Radium Works', town: 'radium', makes: 'salts', inputs: { pitchblende: 2, power: 1 }, rate: .5, cost: 150000, growth: 1.17, needs: { pitchmine: 5, geyser: 1 }, model: 'saltworks' },
+  tubeworks: { name: 'Tube Works', town: 'radium', makes: 'tubes', inputs: { glass: 1, helium: 1, power: 1 }, rate: .4, cost: 300000, growth: 1.17, needs: { heliumwell: 3, geyser: 1 }, model: 'tubeworks' },
+  radioworks: { name: 'Radio Works', town: 'radium', makes: 'radios', inputs: { tubes: 2, salts: 1, aluminum: 1 }, rate: .2, cost: 800000, growth: 1.2, needs: { tubeworks: 3, saltworks: 3 }, model: 'radioworks' },
+  rocketworks: { name: 'Rocket Works', town: 'radium', makes: 'rockets', inputs: { motors: 1, fuel: 2, radios: 1 }, rate: .05, cost: 6000000, growth: 1.2, needs: { radioworks: 5 }, model: 'rocketworks' },
   // Sandy Bend, the third outpost
   sandwash: { name: 'Sand Wash', town: 'sandybend', makes: 'sand', inputs: {}, rate: .9, cost: 15, growth: 1.15, model: 'sandwash' },
   quartzdig: { name: 'Quartz Diggings', town: 'sandybend', makes: 'quartz', inputs: {}, rate: .6, cost: 40, growth: 1.15, needs: { sandwash: 2 }, model: 'quartzdig' },

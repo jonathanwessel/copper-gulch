@@ -4,6 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TOWNS } from '../src/data/towns/index.js';
+import { BUILDINGS } from '../src/data/buildings.js';
+import { GOODS } from '../src/data/goods.js';
 import { SITES, CAPITAL, DIORAMA } from '../src/data/empire.js';
 import { ENT_BOX, footprint, blockers, routeLine, spokeLine, fallsRiver, creekBed, flavor, FLAVOR, mesaPlan, camp, routeKind, polyDist, rectDist, ROUTE_CLEAR, BED } from '../src/render/empire-plan.js';
 
@@ -14,9 +16,16 @@ test('every entrance on every board has its measured size', () => {
   for (const [id, T] of Object.entries(TOWNS)) for (const e of [T.board.entrance, T.board.river && T.board.river.entrance].filter(Boolean)) assert.ok(ENT_BOX[e.kind], `${id}: no ENT_BOX for ${e.kind}`);
 });
 
-test('every road between two places keeps off the other boards, every entrance and the plaza', () => {
+/* Two places that can trade: one makes a good the other's buildings use (power is each town's own grid). The map draws
+   only spokes to the Capital since the ring (src/render/empire-plan.js, spokeLine), so a road between two places that
+   never trade is never drawn: Radium Springs (2026.11.30-4) and Sandy Bend share no good, and the road between them
+   would run through Silver Falls. */
+const makes = id => TOWNS[id].buildings.map(x => BUILDINGS[x].makes).filter(g => !GOODS[g].grid);
+const uses = id => TOWNS[id].buildings.flatMap(x => Object.keys(BUILDINGS[x].inputs));
+const trade = (a, b) => makes(a).some(g => uses(b).includes(g)) || makes(b).some(g => uses(a).includes(g));
+test('every road between two places that trade keeps off the other boards, every entrance and the plaza', () => {
   for (const a of sites) for (const b of sites) {
-    if (a.id >= b.id || a.capital || b.capital) continue;
+    if (a.id >= b.id || a.capital || b.capital || !trade(a.id, b.id)) continue;
     const r = routeLine(a, b, B);
     assert.equal(r.hits, 0, `${a.id} to ${b.id} touches something`);
     assert.ok(r.pts.length > 3, `${a.id} to ${b.id} has a road`);

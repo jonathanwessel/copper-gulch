@@ -184,6 +184,44 @@ export const RESEARCH = {
     effects: [{ stat: 'prod:motorworks', per: .6 }, { stat: 'prod:airshipworks', per: .6 }],
     downside: [{ stat: 'use:motorworks:fuel', per: 1 }],
   },
+  // Radium Springs (a first pass on prices, PLAN.md M6b, Radium Springs part 1a)
+  deepbores: {
+    name: 'Deep Bores', town: 'radium', max: 5, cost: 150000,
+    about: 'The Pitchblende Mine and the Helium Well work 25% faster.',
+    effects: [{ stat: 'prod:pitchmine', per: .25 }, { stat: 'prod:heliumwell', per: .25 }],
+  },
+  steamvents: {
+    name: 'Steam Vents', town: 'radium', max: 5, cost: 300000,
+    about: 'The Geyser Works and the Radium Works work 25% faster.',
+    effects: [{ stat: 'prod:geyser', per: .25 }, { stat: 'prod:saltworks', per: .25 }],
+  },
+  glassblowers: {
+    name: 'Glass Blowers', town: 'radium', max: 5, cost: 600000,
+    about: 'The Tube Works and the Radio Works work 25% faster.',
+    effects: [{ stat: 'prod:tubeworks', per: .25 }, { stat: 'prod:radioworks', per: .25 }],
+  },
+  leadwalls: {
+    name: 'Lead Walls', town: 'radium', max: 5, cost: 250000,
+    about: 'Your vault can take 25% more hits.',
+    effects: [{ stat: 'vault', per: .25 }],
+  },
+  spotters: {
+    name: 'Radio Spotters', town: 'radium', max: 5, cost: 400000,
+    about: 'Every tower reaches 5% farther.',
+    effects: [{ stat: 'towerRange', per: .05 }],
+  },
+  bathhouse: {
+    name: 'Bathhouse Trade', town: 'radium', max: 5, cost: 500000,
+    about: 'Everything you sell earns 10% more coins.',
+    effects: [{ stat: 'price', per: .1 }],
+  },
+  nightshift: {
+    name: 'Night Shift', town: 'radium', max: 2, cost: 2000000,
+    about: 'Radios and rockets are made 60% faster.',
+    worse: 'Each radio uses twice the radium salts.',
+    effects: [{ stat: 'prod:radioworks', per: .6 }, { stat: 'prod:rocketworks', per: .6 }],
+    downside: [{ stat: 'use:radioworks:salts', per: 1 }],
+  },
 };
 
 export const GROWTH = 3;        // each level costs this many times the last

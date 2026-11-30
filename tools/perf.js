@@ -1,7 +1,9 @@
-// node tools/perf.js [--dpr 2] [--throttle 4] [--seconds 6] [--tier low|med|high] [--town gulch|drycreek|ridge|falls|empire|falls-empire|mesa-empire|map] [--limit 33] [--pre "js run before the case"] [--eval "js run in the page first"] [--report "js read after"] [--profile] [--script ms] [--calls n]
+// node tools/perf.js [--dpr 2] [--throttle 4] [--seconds 6] [--tier low|med|high] [--town gulch|drycreek|ridge|falls|empire|falls-empire|mesa-empire|radium-empire|map] [--limit 33] [--pre "js run before the case"] [--eval "js run in the page first"] [--report "js read after"] [--profile] [--script ms] [--calls n]
 //   [--ab "on => js" [--each "js"] [--rounds 4]]: an A/B of one change inside one page (see AB below)
 // --town map: the empire map with every town open, built up, wagons on the roads and the Capital's city with all five
 //   institutions (no raider to follow there).
+// --town radium-empire: Radium Springs in play with the Mesa case's whole empire working behind it, the Mesa built up
+//   with its towers, its Tesla Coils and the Airfield (M6b, Radium Springs part 1a: a new town gets its own case).
 // --town falls-empire: Silver Falls in play with the Gulch, the Ridge, the Capital, Dry Creek, Pine Hollow and Sandy Bend
 //   all working behind it (M5: phone performance with every board so far).
 // --town empire: Iron Ridge in play, founded from a built-up Copper Gulch, with the Gulch, Dry Creek and Pine Hollow
@@ -30,7 +32,7 @@ const errs = []; // a page that throws every frame skips its work and reads fast
 try {
   const p = await b.newPage({ viewport: { width: 400, height: 860 }, deviceScaleFactor: DPR, mobile: true });
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
-  await p.goto(srv.url + '?coach=off' + (TOWN === 'drycreek' ? '' : '&start=' + (TOWN === 'map' || TOWN === 'empire' || TOWN === 'falls-empire' || TOWN === 'mesa-empire' ? 'gulch' : TOWN)));
+  await p.goto(srv.url + '?coach=off' + (TOWN === 'drycreek' ? '' : '&start=' + (TOWN === 'map' || TOWN === 'empire' || TOWN === 'falls-empire' || TOWN === 'mesa-empire' || TOWN === 'radium-empire' ? 'gulch' : TOWN)));
   for (let i = 0; i < 100 && !(await p.evaluate(() => !!(window.CG && CG.ready))); i++) await sleep(100);
   const TIER = arg('tier', '');
   await p.evaluate(([t, NOAUDIO]) => { localStorage.clear(); if (t) localStorage.setItem('cg-gfx', JSON.stringify({ tier: t, auto: false })); document.getElementById('play').click(); if (!NOAUDIO) CG.audio.start(); }, [TIER, process.argv.includes('--no-audio')]);
@@ -93,7 +95,7 @@ try {
   });
   // M6b: Thunder Mesa in play with every town, outpost and the Capital working behind it, the heaviest scene in the game
   // (perf drift box, 2026.11.26-9: the Mesa shipped in part 1a with no frame gate, and part 2 adds its sky lane here)
-  else if (TOWN === 'mesa-empire') await p.evaluate(async () => {
+  else if (TOWN === 'mesa-empire' || TOWN === 'radium-empire') await p.evaluate(async RADIUM => {
     const g = CG.game, t = g.town, wait = () => new Promise(r => setTimeout(r, 100)); t.coins = 1e9; t.bestWave = 30;
     const tower = (x, spot, kind, level) => x.towers.push({ spot, kind, level, path: null, cd: 0, spent: 0, pulses: 0 });
     for (const [id, n] of Object.entries({ camp: 12, mine: 10, pit: 8, saw: 10, smelter: 8, kiln: 8, toolsmith: 6 })) t.buildings[id] = n;
@@ -125,9 +127,21 @@ try {
     // the game's seed is the clock's, and wave 13 came as raiders, brutes or runners, which moved the frame 2-3 ms; and
     // the case started in Dry Creek, not the Gulch, so the Gulch worked behind it in only some runs)
     const { Rng } = await import('./src/core/rng.js'); for (const x of Object.values(g.towns)) x.rng = new Rng('perf:' + x.id);
+    if (RADIUM) { // the Mesa fights on behind with its towers, and Radium Springs is in play
+      m.bestWave = 32; for (const x of m.towers) x.level = Math.max(x.level, 12);
+      const rs = g.addTown('radium'); rs.rng = new Rng('perf:radium'); CG.go('radium');
+      for (let i = 0; i < 100 && !(CG.town && CG.game.active === 'radium' && CG.town.frames > 3); i++) await wait();
+      rs.coins = 1e9; rs.sell = {};
+      for (const k of rs.def.goods) { rs.goods[k] = 500; rs.sell[k] = false; }
+      for (const [id, n] of Object.entries({ pitchmine: 12, heliumwell: 10, geyser: 8, saltworks: 8, tubeworks: 6, radioworks: 4, rocketworks: 2 })) rs.buildings[id] = n;
+      for (const [s, k] of [[0, 'crossbow'], [1, 'cannon'], [2, 'crossbow'], [3, 'frost'], [4, 'still'], [5, 'tesla']]) { CG.play.openSpot(s); const b = document.querySelector('#card .build[data-kind="' + k + '"]'); if (b) b.click(); else tower(rs, s, k, 1); }
+      rs.wave = 12; rs.waves.timer = 1;
+      CG.play.close(); document.getElementById('callWave').click();
+      return;
+    }
     m.waves.timer = 1; // called at the end of its wait, so the wave comes at its own size (no rush)
     CG.play.close(); document.getElementById('callWave').click();
-  });
+  }, TOWN === 'radium-empire');
   else if (TOWN === 'map') await p.evaluate(async () => {
     const g = CG.game, t = g.town; t.coins = 1e9; t.bestWave = 20;
     for (const [id, n] of Object.entries({ camp: 12, mine: 8, pit: 6, saw: 8, smelter: 5, kiln: 3 })) t.buildings[id] = n;

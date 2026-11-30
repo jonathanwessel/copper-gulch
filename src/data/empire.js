@@ -27,5 +27,6 @@ export const SITES = {
   // and the Falls' on a phone (smoke); other distances crossed its own wagons on the way in
   // (test/trains.test.js)
   tarseep: onRing(SLOTS.mesa + 24, [20, RING.outpost[1]]),
+  radium: onRing(SLOTS.radium, RING.town),
 };
 export const DIORAMA = .58; // a town's board drawn on the map at this scale

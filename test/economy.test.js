@@ -34,13 +34,14 @@ test('chain: every good has exactly one maker among the towns, and every buildin
   const makers = {};
   for (const [, b] of TOWN_BUILDINGS) makers[b.makes] = (makers[b.makes] || 0) + 1;
   for (const g of Object.keys(GOODS)) {
-    assert.ok((makers[g] || 0) <= 1, g);
+    // power is each town's own grid (the Falls' Water Wheel, Radium Springs' Geyser Works), never shipped
+    if (!GOODS[g].grid) assert.ok((makers[g] || 0) <= 1, g);
     assert.equal(Object.values(BUILDINGS).filter(b => b.makes === g && b.town === GOODS[g].town).length, 1, g); // its own town makes it
   }
   for (const t of Object.values(TOWNS)) {
     for (const id of t.buildings) assert.equal(BUILDINGS[id].town, t.id);
     // an outpost's goods are the ones its own buildings make; a town's goods are its own
-    for (const g of t.goods) if (t.kind === 'outpost') assert.ok(t.buildings.some(id => BUILDINGS[id].makes === g), g); else assert.equal(GOODS[g].town, t.id);
+    for (const g of t.goods) if (t.kind === 'outpost') assert.ok(t.buildings.some(id => BUILDINGS[id].makes === g), g); else if (!GOODS[g].grid) assert.equal(GOODS[g].town, t.id); else assert.ok(t.buildings.some(id => BUILDINGS[id].makes === g), t.id + ' makes its own ' + g);
     assert.ok(t.goods.includes(t.top));
   }
 });

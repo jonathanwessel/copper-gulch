@@ -3,6 +3,16 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.11.30-4',
+    lines: [
+      'A fifth town, Radium Springs. It comes into sight on the map when Thunder Mesa reaches wave 20.',
+      'To start it, beat wave 30 in Thunder Mesa and get 4 University upgrades at the Capital. Starting it costs 30M coins.',
+      'Raiders come out of a glowing crack in the rock. The road winds back and forth across the town four times.',
+      'It makes radium salts, radio tubes, radios and rockets.',
+      'It gets glass from Silver Falls, and aluminum, motors and fuel from Thunder Mesa.',
+    ],
+  },
+  {
     v: '2026.11.30-3',
     lines: [
       'On the map, a won outpost has a gold star before its name, in place of the word Won.',

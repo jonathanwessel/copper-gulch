@@ -275,6 +275,30 @@ export const ENTRANCES = {
     for (const [dx, dz] of [[-.5, .9], [-.75, 1.15]]) k.cyl(fx + dx, Y0, fz + dz, .085, .22, 'black', { r2: .075, seg: 8 });
     return { obj: k.build({ cast: true }), plume: [mx, 2, pz - 1.6], shade: { x: mx, z0: mz + .2, z1: pz - .2, w: e.width * .8 } };
   },
+  /* Radium Springs (M6b, Radium Springs part 1a): a fissure split through pale stone. Its walls lean in over the road,
+     cracked, and a faint green glow seeps out of the cracks at their foot and out of the dark split at the back, with a
+     few glowing shards in the rubble. e: { mouth, portal, width, mesa } with the fissure running toward -z. */
+  fissure: e => {
+    const k = new Kit({ aoH: 3 }), R = rng(83), [mx, mz] = e.mouth, [, pz] = e.portal, half = e.width / 2;
+    const tones = e.mesa || ['#9a8c74', '#b6a88c', '#7e725e', '#cbbf9e'], GLOW = '#7dff9a';
+    for (const side of [-1, 1]) for (let i = 0; i < 3; i++) { // the walls, taller and farther out toward the back
+      const x = mx + side * (half + .55 + i * 1.1), len = mz - pz + 1.6 - i * .4, h = 1.1 + i * .35 + R() * .2;
+      k.box(x, -.3, mz + .3 - len / 2, 1.2, h, len, tones[i % tones.length], { jit: .16, ao: false, rz: -side * .06 });
+      for (let j = 0; j < 4; j++) k.dode(x + (R() - .5) * .7, h - .5 + R() * .2, mz - (j + R() * .6) * len / 4, .32 + R() * .2, tones[(i + j + 1) % tones.length], { jit: .2, sy: .6 + R() * .3, ry: R() * 6 });
+      // the glowing crack along the foot of the inner wall, broken into pieces
+      if (i === 0) for (let j = 0; j < 4; j++) k.box(x - side * .62, -.02, mz - .5 - j * 1.05 - R() * .3, .06, .05, .5 + R() * .3, GLOW, { mat: 'glow', ao: false, ry: (R() - .5) * .3 });
+      if (i === 0) for (let j = 0; j < 3; j++) k.box(x - side * .61, .2 + R() * .3, mz - .8 - j * 1.2, .02, .35 + R() * .2, .05, GLOW, { mat: 'glow', ao: false, rx: (R() - .5) * .6 });
+    }
+    // the back of the fissure: a rock face split by a dark glowing crack, where the raiders wait
+    k.box(mx, -.3, pz - 1.7, e.width + 3, 2.1, 1.6, tones[2], { jit: .12, ao: false });
+    k.box(mx, -.2, pz - .88, .5, 1.7, .05, 'black', { ao: false });
+    k.box(mx, -.1, pz - .86, .14, 1.4, .05, GLOW, { mat: 'glow', ao: false });
+    for (let j = 0; j < 5; j++) k.dode(mx + (j - 2) * 1.1, 1.65, pz - 1.7 + (R() - .5) * .6, .42 + R() * .2, tones[j % tones.length], { jit: .2, sy: .6, ry: R() * 6 });
+    // glowing shards in the rubble on the fissure floor, beside the road's edges
+    for (const [dx, dz] of [[-.85, -1.1], [.9, -2.4], [-.8, -3.4], [.85, -.6]]) k.cone(mx + dx, 0, mz + dz, .07, .22, GLOW, { mat: 'glow', seg: 5, rz: dx * .3 });
+    rocks(k, mx, (mz + pz) / 2, 'stoneD', 'stone', 6, half * .8, 89);
+    return { obj: k.build({ cast: true }), plume: [mx, 2, pz - 1.6], shade: { x: mx, z0: mz + .2, z1: pz - .2, w: e.width * .8 } };
+  },
   /* Thunder Mesa's sky lane: a storm cloud bank hanging off the board's corner, where the airships wait. Smooth puffs of
      white over light gray ones (clarity fix 8y: faceted puffs over a dark flat belly read as boulders on a slab), piled from the mouth back toward the portal, around the lane's height (e.height), and a
      cloud swell in place of dust before a wave that brings airships. It floats, so it never sinks for the camera

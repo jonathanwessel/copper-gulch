@@ -389,7 +389,7 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     }
     // the line above shows the shortage, so the warning only says what it does and what to upgrade
     // said for this card, not as a rule (review of 2026.11.20-12: the same sentence on every card read like a manual)
-    if (gridShort) card.append(el('p', 'warn', isGrid(b.makes) ? 'Upgrade it so they run at full speed.' : 'Not enough power, so it works slower. Upgrade the Water Wheel.'));
+    if (gridShort) card.append(el('p', 'warn', isGrid(b.makes) ? 'Upgrade it so they run at full speed.' : 'Not enough power, so it works slower. Upgrade the ' + BUILDINGS[town.def.buildings.find(x => isGrid(BUILDINGS[x].makes))].name + '.'));
     const shortImp = imp.filter(g => (town.goods[g] || 0) < uses(town, id, g));
     // where shipped goods come from, unless the short warning below says it (review of 2026.11.20-11: "Bricks come by
     // wagon" beside "Not enough bricks" on the Boiler Shop)

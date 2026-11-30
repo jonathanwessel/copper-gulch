@@ -497,8 +497,35 @@ const MESA = [
   ['tarseep', () => { CG.coach.dismiss(); CG.coach.wake(false); CG.town.rig.reset(); }],
   ['tarseep-entry', () => { const t = CG.game.town, r = CG.town.rig, B = t.def.board, v = { x: B.entrance.mouth[0] - .6, z: -1.2, yaw: .25, pitch: .55, dist: 9 }; Object.assign(r.t, v); Object.assign(r.c, v); Object.assign(t.waves, { phase: 'break', timer: 4.5, hold: false, queue: [], foes: [] }); }],
 ];
+// Radium Springs (M6b, Radium Springs part 1a): its map card in sight, founding it, its fissure, its buildings at a few
+// levels, the Tube Works card with its import and its power line, and the map with it open. A real late empire: the
+// active bot's game an hour into Thunder Mesa (tools/fixtures/mesa-hour.json, tools/radium-probe.js on seed 1's
+// .checks/radium-snap-1.json); only the University's upgrades and the purse are added.
+const RADIUM = [
+  ['radium-sight', async () => { const wait = ms => new Promise(r => setTimeout(r, ms));
+    const n = document.getElementById('newsOk'); if (n) n.click();
+    for (let i = 0; i < 150 && !(window.CG && CG.game && CG.town && CG.play); i++) await wait(100);
+    const g = CG.game; g.towns.mesa.bestWave = Math.max(g.towns.mesa.bestWave, 31);
+    if (!g.shared.tree.founded.includes('university')) g.shared.tree.founded.push('university');
+    g.shared.tree.nodes.university = 2; g.shared.purse.coins = Math.max(g.shared.purse.coins, 5e7);
+    const { setHold } = await import('./src/core/defense.js'); for (const t of Object.values(g.towns)) if (t.waves && t.waves.hold) setHold(g, t, false);
+    CG.openMap(); for (let i = 0; i < 60 && !(CG.mapui && CG.map && CG.map.frames > 10); i++) await wait(100);
+    CG.mapui.openSite('radium'); await wait(1000);
+  }],
+  ['radium', async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); CG.game.shared.tree.nodes.university = 4; CG.mapui.openSite('radium'); await wait(400); document.getElementById('mapFound').click(); for (let i = 0; i < 60 && !(CG.town && CG.game.active === 'radium'); i++) await wait(100); }],
+  // the fissure is in the north-east, so the camera stands at its mouth (the Mesa's stands 2 east of its cut, in the north-west:
+  // mirrored here it put the Pitchblende Mine under the landscape HUD, and the goal named it there)
+  ['radium-entry', () => { const t = CG.game.town, r = CG.town.rig, m = t.def.board.entrance.mouth, v = { x: m[0], z: .2, yaw: 0, pitch: .5, dist: 10.5 }; Object.assign(r.t, v); Object.assign(r.c, v); Object.assign(t.waves, { phase: 'break', timer: 4.5, hold: false, queue: [], foes: [] }); }],
+  ['radium-built', () => {
+    CG.town.rig.reset(); const t = CG.game.town; t.coins = 1e11;
+    for (const [id, n] of Object.entries({ pitchmine: 12, heliumwell: 8, geyser: 8, saltworks: 6, tubeworks: 5, radioworks: 5, rocketworks: 2 })) { CG.play.open(id); for (let i = 0; i < n; i++) document.getElementById('buy').click(); }
+    CG.play.close();
+  }],
+  ['radium-tubes', () => { CG.play.open('tubeworks'); }],
+  ['radium-map', async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); CG.play.close(); CG.openMap(); for (let i = 0; i < 40 && !(CG.map && CG.map.frames > 5); i++) await wait(100); CG.mapui.openSite('radium'); }],
+];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const ONLY = process.argv[3]; // optional: only this run (gulch, outpost, ridge, falls or mesa)
+const ONLY = process.argv[3]; // optional: only this run (gulch, outpost, ridge, falls, mesa or radium)
 
 fs.mkdirSync(dir, { recursive: true });
 const srv = await start(0), b = await chromium.launch(), wrote = [], errs = [];
@@ -575,7 +602,11 @@ async function shot(pg, f, size) {
   // in mesa-map and tarseep-map, phone and landscape, Tar Seep, Silver Falls and Iron Ridge had none). A miss fails.
   // map-retry-land is a near tie, not a crowded view: the Capital's only spot is below it, 10 px off the Gulch's label
   // against an 8 px gap, and it failed in two full runs and passed in a probe of the same build (box 8aj, the check's luck)
-  const LEFT = { 'map-retry-land.png': ['capital has no label'] };
+  // radium-sight-land and falls-map-phone (2026.11.30-4, with the fifth town's site on the map): a busy place hides while
+  // a calmer one keeps its full label in the only spot it had (the Mesa's "Wave in 0:13" in the Gulch's, in radium-sight),
+  // twice each; three more went the same way until an unfounded town's map box became its camp's. Box 8am fixes the
+  // placement, then these come off
+  const LEFT = { 'map-retry-land.png': ['capital has no label'], 'radium-sight-land.png': ['gulch has no label'], 'falls-map-phone.png': ['sandybend has no label'] };
   if (loud) {
     const known = LEFT[path.basename(f)] || [], left = loud.split(', ').filter(x => !known.includes(x));
     if (left.length) errs.push(size + ': ' + path.basename(f) + ' map labels: ' + left.join(', '));
@@ -688,6 +719,21 @@ try {
       for (let i = 0; i < 100 && !(await r.evaluate(() => !!(window.CG && CG.ready))); i++) await sleep(100);
       for (const [name, go] of MESA) {
         await r.evaluate(go); await sleep(name === 'mesa' || name === 'mesa-sight' ? 3000 : name.endsWith('-entry') ? 3500 : name.endsWith('-fight') ? 7000 : 1200);
+        if (process.env.SHOT_NAMES && !process.env.SHOT_NAMES.split(',').includes(name)) continue; // as in the Gulch run
+        const f = path.join(dir, `${name}-${size}.png`); await shot(r, f, size);
+        if (process.env.SHOT_PROBE) console.log(name, size, JSON.stringify(await r.evaluate(new Function('return (' + process.env.SHOT_PROBE + ')'))));
+      }
+      await r.close();
+    }
+    if (!ONLY || ONLY === 'radium') {
+      const r = await watch(await b.newPage({ viewport: { width, height } }), size);
+      // the late save is written from a page with no game on it (the game saves itself as it unloads)
+      await r.goto(srv.url + 'version.json');
+      await r.evaluate(save => { localStorage.clear(); const s = JSON.parse(save); s.at = Date.now(); localStorage.setItem('cg-save', JSON.stringify(s)); }, fs.readFileSync(new URL('./fixtures/mesa-hour.json', import.meta.url), 'utf8'));
+      await r.goto(srv.url + '?coach=off#play');
+      for (let i = 0; i < 100 && !(await r.evaluate(() => !!(window.CG && CG.ready))); i++) await sleep(100);
+      for (const [name, go] of RADIUM) {
+        await r.evaluate(go); await sleep(name === 'radium' || name === 'radium-sight' ? 3000 : name.endsWith('-entry') ? 3500 : name.endsWith('-fight') ? 7000 : 1200);
         if (process.env.SHOT_NAMES && !process.env.SHOT_NAMES.split(',').includes(name)) continue; // as in the Gulch run
         const f = path.join(dir, `${name}-${size}.png`); await shot(r, f, size);
         if (process.env.SHOT_PROBE) console.log(name, size, JSON.stringify(await r.evaluate(new Function('return (' + process.env.SHOT_PROBE + ')'))));

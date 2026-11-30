@@ -400,7 +400,9 @@ export function startEmpireView(canvas, game, { onTap = () => {}, onFrame = () =
        its height, or a surveyed plot; x, y is its middle (the capitol's dome for the Capital). null when behind the
        camera. Labels keep off these (src/ui/map.js, spotBadges). */
     siteBox(id) {
-      const s = at[id], d = TOWNS[id], W = size.w || canvas.clientWidth, H = size.h || canvas.clientHeight;
+      // a town not founded yet is a surveyors' camp on the map, so its box is the camp's, not the board it will have
+      // (2026.11.30-4: Radium Springs' board-sized box west of the Capital pushed the Capital's label off its dome)
+      const s = at[id], d = game.towns[id] ? TOWNS[id] : null, W = size.w || canvas.clientWidth, H = size.h || canvas.clientHeight;
       const hx = d ? d.board.cols * S / 2 : id === 'capital' ? CITY.plaza : 2.2, hz = d ? d.board.rows * S / 2 : hx, hy = id === 'capital' && dio.capital ? 2.4 : d ? .5 : 0;
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
       const tn = d ? turnOf(id) : 0, c = Math.cos(tn), sn = Math.sin(tn);

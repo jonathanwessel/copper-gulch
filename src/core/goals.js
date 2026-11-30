@@ -231,7 +231,12 @@ export function goalNow(game, held = true) {
     if (!g.ready || g.ready(c)) return stepFor(game, town, g);
     shut = shut || lockedStep(game, town, g);
   }
-  return firstInstitution(game) || deadStep(game, town) || nextStep(game) || playStep(game) || shut || wallStep(game) || climbStep(game, town);
+  // an outpost opened and not won yet is played before working toward the next town (2026.11.30-4: with Radium Springs
+  // left to open, the older towns' strips asked for a Silver Falls charter toward it, and the newcomer reached Tar Seep
+  // 27-32 minutes after founding the Mesa, not in its first minute; the GDD has the player win the new outpost first).
+  // Not before the Capital: right after the Ridge the strip counts the Gulch's waves to it, as the bots were tuned on
+  const nx = nextStep(game), outpost = nx && nx.next !== 'capital' && nx.next !== 'institution' && nx.next !== 'contract' ? playStep(game, true) : null;
+  return firstInstitution(game) || deadStep(game, town) || outpost || nx || playStep(game) || shut || wallStep(game) || climbStep(game, town);
 }
 
 /* With every goal done and no place left to open (the end of the content so far), the town in play's next mark of ten
@@ -311,11 +316,11 @@ export function rebuildStep(game, town) {
 /* Once no town is left to open, a town with no goal of its own sends the player to the first place that still has
    one (the newcomer founded Silver Falls, went back to Iron Ridge to resume its waves, and the strip there was blank
    for the rest of the run, so it never played the Falls). */
-export function playStep(game) {
+export function playStep(game, outposts = false) {
   const sh = game.shared.goals;
   for (const id of TOWN_ORDER) {
     const t = game.towns[id];
-    if (!t || id === game.active || (isOutpost(t) && t.won)) continue;
+    if (!t || id === game.active || (isOutpost(t) && t.won) || (outposts && !isOutpost(t))) continue;
     let c = null;
     const has = GOALS.some(g => {
       if (g.town !== id || sh.done[g.id]) return false;
@@ -542,7 +547,8 @@ export function nextStep(game) {
   const verb = s.id === 'capital' ? 'build' : 'open';
   // a charter that pays comes before a climb the player only waits for (clarity fix 9)
   const ch = charterStep(game, s);
-  if (ch && !(best() >= s.f.wave && !(s.f.deeds && deedsOf(game) < s.f.deeds))) return ch;
+  // it names the place it works toward (next), as every other step here does
+  if (ch && !(best() >= s.f.wave && !(s.f.deeds && deedsOf(game) < s.f.deeds))) return { ...ch, next: s.id };
   // the count names what it counts ("wave 9 / 30"): a bare "9 / 30" in another town read as that town's wave (review of 2026.11.23-2)
   // in another town the step sends the player to the town that must climb (clarity fix 3: the newcomer of seed 1 sat
   // in the Gulch for 2 hours under "Reach wave 30 in Iron Ridge" while the Ridge climbed slowly in the background)

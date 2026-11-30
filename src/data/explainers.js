@@ -522,6 +522,19 @@ export const EXPLAINERS = [
     text: 'An airship is flying over your town. Only a Tesla Coil can hit it. Each airship that reaches your vault takes 2 hits off it. Tap an airship to see its health.',
     when: h => h.airOut != null, at: h => (h.airOut != null ? { foe: h.airOut } : null),
   },
+  // Radium Springs (PLAN.md M6b, Radium Springs part 1a)
+  {
+    id: 'found-radium', covers: ['found:radium'],
+    title: 'Radium Springs',
+    text: 'Radium Springs is in sight. Tap Map, then tap the new town to see what it takes. It needs 4 University upgrades at the Capital.',
+    when: h => h.next.includes('radium'), at: () => ({ el: '#mapBtn' }),
+  },
+  {
+    id: 'radium-welcome', town: 'radium', now: 1, covers: ['welcome:radium'],
+    title: 'Welcome to Radium Springs',
+    text: 'This town digs pitchblende and builds radios and rockets. Start with the Pitchblende Mine. Crossbows here are built with pitchblende.',
+    when: () => true, at: () => ({ plot: 'pitchmine' }),
+  },
   {
     id: 'sb-welcome', town: 'sandybend', now: 1, covers: ['welcome:sandybend'],
     title: 'Welcome to Sandy Bend',

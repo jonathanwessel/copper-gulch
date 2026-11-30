@@ -56,8 +56,9 @@ test('founding Thunder Mesa pays from the purse and keeps the upgrades', () => {
   assert.equal(foundTown(g, 'mesa'), null, 'once');
 });
 
-test('the Mesa sits on the ring east of the Capital, and comes last in the town order', () => {
-  assert.equal(TOWN_ORDER[TOWN_ORDER.length - 1], 'mesa');
+test('the Mesa sits on the ring east of the Capital, and comes right after its outpost in the town order', () => {
+  // Radium Springs comes after it since 2026.11.30-4
+  assert.equal(TOWN_ORDER[TOWN_ORDER.indexOf('tarseep') + 1], 'mesa');
   const [x, z] = SITES.mesa;
   assert.ok(x > 7 && Math.abs(z) < 4, 'east of the Capital: ' + SITES.mesa);
 });

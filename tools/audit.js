@@ -388,6 +388,9 @@ export function chainRules() {
     if (!GOODS[b.makes]) p.push(id + ' makes an unknown good');
     if (!TOWNS[b.town]) p.push(id + ' belongs to an unknown town');
     if (outpost(b.town)) { if (Object.keys(b.inputs).length) p.push(id + ': outposts make raw goods only'); continue; } // outposts only add raw supply
+    // power is each town's own grid, never kept, sold or shipped, so every town with workshops on a grid has its own maker
+    // (Silver Falls' Water Wheel, Radium Springs' Geyser Works)
+    if (GOODS[b.makes] && GOODS[b.makes].grid) { maker[b.makes] ??= id; continue; }
     if (maker[b.makes]) p.push('two buildings make ' + b.makes); maker[b.makes] = id;
   }
   for (const g of Object.keys(GOODS)) if (!maker[g] && !Object.values(BUILDINGS).some(b => b.makes === g && b.town === GOODS[g].town)) p.push('nothing makes ' + g);
@@ -399,6 +402,8 @@ export function chainRules() {
     for (const [g, n] of ins) {
       const sup = BUILDINGS[maker[g]];
       if (sup && sup.town === b.town && sup.rate + 1e-9 < b.rate * n) p.push(maker[g] + ' cannot keep up with ' + id + ' at equal levels');
+      // a grid good comes from the town's own maker, never from another town
+      if (GOODS[g] && GOODS[g].grid) { if (!TOWNS[b.town].buildings.some(x => BUILDINGS[x].makes === g)) p.push(id + ' uses ' + g + ' and its town makes none'); continue; }
       const from = GOODS[g] && GOODS[g].town;
       if (from && TOWN_ORDER.indexOf(from) > TOWN_ORDER.indexOf(b.town)) p.push(id + ' depends on a later town (' + g + ' from ' + from + ')');
       if (from && from !== b.town && !TOWNS[b.town].imports.includes(g)) p.push(b.town + ' uses ' + g + ' without listing it as an import');

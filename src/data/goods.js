@@ -42,4 +42,12 @@ export const GOODS = {
   motors:   { name: 'Motors', town: 'mesa', tier: 2, price: 48, depth: .5, color: '#8a3a2e' },
   autos:    { name: 'Automobiles', town: 'mesa', tier: 2, price: 125, depth: .2, color: '#2f5aa0' },
   airships: { name: 'Airships', town: 'mesa', tier: 2, price: 255, depth: .1, color: '#b0a0d0' },
+  // Radium Springs (M6b, Radium Springs part 1a; a first pass on prices that part 1b tunes). Its Geyser Works makes
+  // power for its own workshops, as the Falls' Water Wheel does there (power is each town's own grid, never shipped).
+  pitchblende: { name: 'Pitchblende', town: 'radium', tier: 0, price: 4, depth: 3, color: '#3e4a3c' },
+  helium:   { name: 'Helium', town: 'radium', tier: 0, price: 3.5, depth: 3, color: '#cfe6ee' },
+  salts:    { name: 'Radium salts', town: 'radium', tier: 1, price: 12.3, depth: 1.4, color: '#8cf08c' },
+  tubes:    { name: 'Radio tubes', town: 'radium', tier: 1, price: 14.9, depth: 1.4, color: '#e8b04a' },
+  radios:   { name: 'Radios', town: 'radium', tier: 2, price: 87.4, depth: .4, color: '#7a4e2e' },
+  rockets:  { name: 'Rockets', town: 'radium', tier: 2, price: 217, depth: .1, color: '#d8dce4' },
 };

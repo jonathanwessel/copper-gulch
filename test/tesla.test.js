@@ -71,11 +71,11 @@ test('Storm Coil jumps farther down the line, Lightning Rod hits one raider much
   assert.ok(ex.dmg.rows.some(r => r.label === PATHS.tesla.b.name));
 });
 
-test('the Tesla Coil is built only in Thunder Mesa, opens at its wave, and has its card', () => {
+test('the Tesla Coil is built only in Thunder Mesa and Radium Springs, opens at its wave, and has its card', () => {
   for (const [id, T] of Object.entries(TOWNS)) {
     const g = newGame('in' + id, 'gulch'), t = g.towns.gulch;
     const fake = { ...t, id, def: T };
-    assert.equal(towerIn(fake, 'tesla'), id === 'mesa', id);
+    assert.equal(towerIn(fake, 'tesla'), id === 'mesa' || id === 'radium', id);
   }
   // every other kind stays where it was: every town builds each kind it has a price for
   for (const [id, T] of Object.entries(TOWNS)) for (const k of Object.keys(TOWERS)) if (k !== 'tesla' && (!T.towers || T.towers.includes(k))) assert.ok(!!TOWERS[k].goods[id], id + ' ' + k + ' has a price');
