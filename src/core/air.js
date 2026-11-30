@@ -13,10 +13,11 @@
    Empire-wide state: game.shared.air = { built, patrol, clock, jobs, trip, flown, last } (built or not, the place the
    planes patrol, their shot clock, each plane's job, the seconds to the next freight trip, the goods flown in by good,
    the last load { town, good, n, coins, from }). A charter keeps it, as it keeps the Capital's institutions: it is the
-   empire's, not the Mesa's. Save v31, jobs from v32.
-   Events: 'air:build' { town, coins }, 'air:patrol' { town, from }, 'air:job' { plane, job }, 'air:freight' { town,
+   empire's, not the Mesa's. Save v31, jobs from v32, the upgrades and Auto patrol from v34: ups { planes, payload,
+   range } (levels), work (the upgrade under way, { id, level, got }), auto (Auto patrol on) and autoClock.
+   Events: 'air:start' { id, level, coins }, 'air:up' { id, level }, 'air:auto' { on }, 'air:build' { town, coins }, 'air:patrol' { town, from }, 'air:job' { plane, job }, 'air:freight' { town,
    good, n, coins, from }. */
-import { AIR } from '../data/air.js';
+import { AIR, AIR_UPS, UP_ORDER } from '../data/air.js';
 import { GOODS } from '../data/goods.js';
 import { BUILDINGS } from '../data/buildings.js';
 import { buildingsOf, demand, output, uses, bufferOf } from './economy.js';
@@ -24,7 +25,8 @@ import { stallOf } from './stall.js';
 import { eventFactor } from './market.js';
 
 export const JOBS = ['patrol', 'freight'];
-const fresh = () => ({ built: false, patrol: null, clock: 0, jobs: Array(AIR.planes).fill('patrol'), trip: 0, flown: {}, last: null });
+const freshUps = () => Object.fromEntries(UP_ORDER.map(k => [k, 0]));
+const fresh = () => ({ built: false, patrol: null, clock: 0, jobs: Array(AIR.planes).fill('patrol'), trip: 0, flown: {}, last: null, ups: freshUps(), work: null, auto: false, autoClock: 0 });
 const state = game => game.shared.air || (game.shared.air = fresh());
 export const airOf = state;
 /* Can the Airfield be built at all: its town is open. */
@@ -36,10 +38,22 @@ export function patrolOf(game) {
   const p = game.shared.air.patrol;
   return p && game.towns[p] ? p : AIR.town;
 }
-/* Each plane's job, 'patrol' or 'freight' (every plane patrols in a save from before part 2). */
+/* An upgrade's level now (the airfield, part 3): 0 before its first. */
+export const upLevel = (game, id) => Math.max(0, Math.min(AIR_UPS[id].levels.length, +((state(game).ups || {})[id]) || 0));
+/* How many planes the Airfield has: AIR.planes, plus one a level of More planes. */
+export const planeCount = game => AIR.planes + upLevel(game, 'planes');
+/* A patrol shot, as a share of a plain raider's health on the wave (AIR.hit, harder a level of Bigger loads). */
+export const hitOf = game => AIR.hit * (1 + AIR_UPS.payload.hit * upLevel(game, 'payload'));
+/* A freight load, in seconds of the waiting workshop's use (AIR.load, bigger a level of Bigger loads). */
+export const loadOf = game => AIR.load * (1 + AIR_UPS.payload.load * upLevel(game, 'payload'));
+/* Seconds between freight trips for the whole Airfield before they are shared out (AIR.trip, more trips a level of
+   More trips, AIR_UPS.range). */
+export const tripOf = game => AIR.trip / (1 + AIR_UPS.range.trip * upLevel(game, 'range'));
+/* Each plane's job, 'patrol' or 'freight' (every plane patrols in a save from before part 2; a new plane starts on
+   patrol). */
 export function jobsOf(game) {
-  const a = state(game);
-  if (!Array.isArray(a.jobs) || a.jobs.length !== AIR.planes) a.jobs = Array.from({ length: AIR.planes }, (_, i) => (a.jobs && a.jobs[i] === 'freight' ? 'freight' : 'patrol'));
+  const a = state(game), n = planeCount(game);
+  if (!Array.isArray(a.jobs) || a.jobs.length !== n) a.jobs = Array.from({ length: n }, (_, i) => (a.jobs && a.jobs[i] === 'freight' ? 'freight' : 'patrol'));
   return a.jobs;
 }
 export const jobCount = (game, job) => (airBuilt(game) ? jobsOf(game).filter(j => j === job).length : 0);
@@ -47,11 +61,11 @@ export const jobCount = (game, job) => (airBuilt(game) ? jobsOf(game).filter(j =
 export const planesOver = (game, town) => (game && town && patrolOf(game) === town.id ? jobCount(game, 'patrol') : 0);
 /* Set a plane's job. Returns true when it changed. */
 export function setJob(game, plane, job) {
-  if (!airBuilt(game) || !JOBS.includes(job) || !(plane >= 0 && plane < AIR.planes)) return false;
+  if (!airBuilt(game) || !JOBS.includes(job) || !(plane >= 0 && plane < planeCount(game))) return false;
   const jobs = jobsOf(game);
   if (jobs[plane] === job) return false;
   jobs[plane] = job;
-  if (job === 'freight' && !(state(game).trip > 0)) state(game).trip = AIR.trip;
+  if (job === 'freight' && !(state(game).trip > 0)) state(game).trip = tripOf(game);
   game.bus.emit('air:job', { plane, job });
   return true;
 }
@@ -99,7 +113,7 @@ export function freightNeed(game) {
   }
   if (!best) return null;
   const t = game.towns[best.town];
-  return { town: best.town, id: best.id, good: best.good, need: output(t, best.id) * uses(t, best.id, best.good) * AIR.load };
+  return { town: best.town, id: best.id, good: best.good, need: output(t, best.id) * uses(t, best.id, best.good) * loadOf(game) };
 }
 /* What a place could give of a good without its own workshops or towers going short (a route's spare). */
 const spareOf = (t, g) => (t.goods[g] || 0) - bufferOf(t, g) - ((t.keep || {})[g] || 0);
@@ -128,22 +142,103 @@ export function flyFreight(game) {
   return L;
 }
 
+/* --- the upgrades (the airfield, part 3) ---------------------------------------------------------------------------
+   One at a time: startUp pays its coins and opens the work (a.work = { id, level, got }), then claim() takes the goods
+   from Thunder Mesa's yard as it has them to spare, and the level counts when every good is in ('air:up'). */
+/* The next level's price of an upgrade, { coins, goods }, or null at its top. */
+export function upCost(game, id) {
+  const L = AIR_UPS[id].levels[upLevel(game, id)];
+  return L ? { coins: L.coins, goods: { ...L.goods } } : null;
+}
+/* Why an upgrade cannot start now: 'closed' (no Airfield yet), 'top' (every level bought), 'busy' (an upgrade is
+   under way, this one or another), 'coins', or null when it can. */
+export function upBlock(game, id) {
+  if (!airBuilt(game) || !AIR_UPS[id]) return 'closed';
+  const c = upCost(game, id);
+  if (!c) return 'top';
+  if (state(game).work) return 'busy';
+  if (game.shared.purse.coins + 1e-9 < c.coins) return 'coins';
+  return null;
+}
+/* Start an upgrade: its coins are paid now and Thunder Mesa sends its goods as it has them. Returns true when started. */
+export function startUp(game, id) {
+  if (upBlock(game, id)) return false;
+  const c = upCost(game, id), a = state(game);
+  game.shared.purse.coins -= c.coins;
+  a.work = { id, level: upLevel(game, id) + 1, got: Object.fromEntries(Object.keys(c.goods).map(g => [g, 0])) };
+  game.bus.emit('air:start', { id, level: a.work.level, coins: c.coins });
+  return true;
+}
+/* The upgrade under way: { id, level, need, got } (need and got by good), or null. */
+export function upWork(game) {
+  const w = airBuilt(game) && state(game).work;
+  if (!w) return null;
+  return { id: w.id, level: w.level, need: { ...AIR_UPS[w.id].levels[w.level - 1].goods }, got: { ...w.got } };
+}
+/* What Thunder Mesa can send of a good now: above its own workshops' buffer and its tower reserve, as a contract. */
+const sendable = (t, g) => Math.max(0, (t.goods[g] || 0) - bufferOf(t, g) - ((t.keep || {})[g] || 0));
+/* Thunder Mesa sends the running upgrade its goods (economy calls this before it sells), and the level counts once all
+   are in. */
+function claim(game, town) {
+  const a = game.shared && game.shared.air, w = a && a.built && a.work;
+  if (!w || town.id !== AIR.town) return;
+  const need = AIR_UPS[w.id].levels[w.level - 1].goods;
+  for (const [g, n] of Object.entries(need)) {
+    const k = Math.min(sendable(town, g), n - (w.got[g] || 0));
+    if (k > 1e-9) { town.goods[g] -= k; w.got[g] = (w.got[g] || 0) + k; }
+  }
+  if (Object.entries(need).every(([g, n]) => (w.got[g] || 0) >= n - 1e-6)) {
+    a.ups = a.ups || freshUps(); a.ups[w.id] = w.level; a.work = null;
+    if (w.id === 'planes') jobsOf(game);
+    game.bus.emit('air:up', { id: w.id, level: w.level });
+  }
+}
+
+/* --- Auto patrol (the airfield, part 3): off until the player turns it on (players stay in control) --------------- */
+export const autoPatrolOn = game => airBuilt(game) && !!state(game).auto;
+export function setAutoPatrol(game, on) {
+  if (!airBuilt(game)) return false;
+  const a = state(game);
+  if (!!a.auto === !!on) return false;
+  a.auto = !!on; a.autoClock = 0;
+  game.bus.emit('air:auto', { on: !!on });
+  return true;
+}
+/* Where Auto patrol would send the planes now: the running place (a board, waves not held, not a won outpost) whose
+   vault has the least left, the town in play on a tie, when that is AIR.autoGap less than where they are or where they
+   are is not running. Null when they stay. One rule for Auto and the bots (tools/balance.js, airTick). */
+export function autoPick(game) {
+  if (!airBuilt(game)) return null;
+  const left = x => x.vault.hp / (x.vault.max || 1), here = game.towns[patrolOf(game)], play = game.towns[game.active];
+  const run = Object.values(game.towns).filter(x => x.def && x.def.board && !x.won && !x.waves.hold);
+  const weak = run.sort((x, y) => left(x) - left(y) || (y === play) - (x === play))[0];
+  return weak && weak !== here && (!run.includes(here) || left(weak) < left(here) - AIR.autoGap) ? weak.id : null;
+}
+
 export const air = {
   id: 'air',
   setup(game) { state(game); },
+  claim,
   // the freight planes, once a step for the whole empire (in the background and while away too)
   tick(dt, game) {
+    const a = state(game);
+    if (a.auto && a.built && jobCount(game, 'patrol') > 0 && (a.autoClock = (a.autoClock || 0) + dt) >= AIR.autoEvery) {
+      a.autoClock = 0;
+      const to = autoPick(game);
+      if (to) setPatrol(game, to);
+    }
     const n = jobCount(game, 'freight');
     if (!n) return;
-    const a = state(game);
     a.trip = (a.trip || 0) - dt;
-    for (; a.trip <= 0; a.trip += AIR.trip / n) flyFreight(game);
+    for (; a.trip <= 0; a.trip += tripOf(game) / n) flyFreight(game);
   },
   // an old save's shared.air comes back as saved; one from before v31 has none (the migration adds it)
   init() {},
   load(town, game) {
     const a = state(game);
     a.built = !!a.built; a.clock = +a.clock || 0; if (a.patrol !== null && typeof a.patrol !== 'string') a.patrol = null;
+    a.ups = { ...freshUps(), ...(a.ups && typeof a.ups === 'object' ? a.ups : {}) };
+    a.work = a.work && AIR_UPS[a.work.id] && a.work.got ? a.work : null; a.auto = !!a.auto; a.autoClock = +a.autoClock || 0;
     jobsOf(game); a.trip = +a.trip || 0; a.flown = a.flown && typeof a.flown === 'object' ? a.flown : {}; a.last = a.last || null;
   },
 };

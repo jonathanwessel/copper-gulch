@@ -25,4 +25,35 @@ export const AIR = {
   trip: 60,
   load: 120,
   markup: 1.5,
+  // Auto patrol (the airfield, part 3), once the player turns it on: every `autoEvery` seconds the patrol goes to the
+  // running place whose vault has the least left, when that is `autoGap` less than where the planes are
+  autoEvery: 60,
+  autoGap: .1,
 };
+/* The Airfield's upgrades (the airfield, part 3), each with its levels in order. One runs at a time: its coins are paid
+   when it starts, then Thunder Mesa sends its goods as it has them to spare, before the market sells any (as a Capital
+   contract takes its goods), and the level counts once they are all in.
+   planes:  one more plane (it starts on patrol)
+   payload: a patrol shot hits `hit` harder and a freight load is `load` bigger, a level
+   range:   freight planes make `trip` more trips a level (the planes already reach every place and every raider in it,
+            so their range is how often they fly)
+   The goods are the real price: each level takes Thunder Mesa minutes of its output (in the active player's first hour
+   there it makes about 100 airships, 200 automobiles, 4K motors, 20K tires and 100K fuel); at the first prices (3
+   airships, 800 fuel) the patrol bought its levels within minutes and did 30% of the Mesa's first-hour damage against
+   part 1's 16% (tools/mesa-road.js, PLANES_MAX). Patrol at every level: 4 planes at 1.4 times the hit is 2.8 times the
+   patrol of part 1, still never a hold alone (test/airup.test.js). */
+export const AIR_UPS = {
+  planes: { name: 'More planes', about: 'One more plane.', levels: [
+    { coins: 120000, goods: { airships: 12, motors: 40 } },
+    { coins: 360000, goods: { airships: 30, motors: 100 } },
+  ] },
+  payload: { name: 'Bigger loads', about: 'Patrol shots hit harder. Freight brings more.', hit: .2, load: .5, levels: [
+    { coins: 60000, goods: { fuel: 8000, autos: 20 } },
+    { coins: 180000, goods: { fuel: 20000, autos: 50 } },
+  ] },
+  range: { name: 'More trips', about: 'Freight planes fly more often.', trip: .5, levels: [
+    { coins: 60000, goods: { tires: 4000, fuel: 4000 } },
+    { coins: 180000, goods: { tires: 10000, fuel: 10000 } },
+  ] },
+};
+export const UP_ORDER = ['planes', 'payload', 'range'];

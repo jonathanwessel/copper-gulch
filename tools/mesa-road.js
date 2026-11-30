@@ -43,7 +43,7 @@ export const TESLA_SEEDS = 4;
    same six Falls-era games, read 10-23% and fails .15 on 4 of 6 seeds. */
 export const SOLD_MOST = .15, STALL_FROM = 10;
 /* The Airfield (the airfield part 1): the active player builds it in the Mesa's first hour on at least AIR_SEEDS seeds. */
-export const AIR_SEEDS = 4;
+export const AIR_SEEDS = 4, PLANES_MAX = .25;
 // the Mesa's steps and its outpost's (Tar Seep, part 3), which the active player wins first, as it wins Sandy Bend
 const MESA_GOALS = GOALS.filter(x => (x.town === 'mesa' || x.town === 'tarseep') && x.within);
 
@@ -89,6 +89,9 @@ if (arg('seed') == null) {
   const tot = Object.values(dealt).reduce((a, b) => a + b, 0) || 1;
   console.log('Mesa first hour, damage by kind over every seed: ' + Object.entries(dealt).sort((a, b) => b[1] - a[1]).map(([kk, n]) => kk + ' ' + Math.round(100 * n / tot) + '%').join(', ') + ' | seeds that built each kind: ' + Object.entries(built).map(([kk, n]) => kk + ' ' + n).join(', '));
   for (const [kk, n] of Object.entries(dealt)) { if (n / tot > SHARE_MAX) misses.push(`the Mesa: ${kk} does ${Math.round(100 * n / tot)}% of the damage (want at most ${Math.round(100 * SHARE_MAX)}%)`); else if (n / tot > SHARE_MAX * .9) close.push(`the Mesa: ${kk} does ${(100 * n / tot).toFixed(1)}% of the damage`); }
+  // the patrol helps the towers and never leads them (the airfield, part 3): with its upgrades bought in the hour, the
+  // planes do at most PLANES_MAX of the Mesa's first-hour damage (part 1 read 16%; the first upgrade prices read 30%)
+  { const p = (dealt.planes || 0) / tot; if (p > PLANES_MAX) misses.push(`the Mesa: the planes do ${Math.round(100 * p)}% of the damage (want at most ${Math.round(100 * PLANES_MAX)}%)`); else if (p > PLANES_MAX * .9) close.push(`the Mesa: the planes do ${(100 * p).toFixed(1)}% of the damage`); }
   const airSeeds = runs.filter(({ r }) => r && r.air && r.air.built != null).length;
   console.log(`Airfield built in the Mesa's first hour on ${airSeeds} of ${runs.length} seeds`);
   if (airSeeds < AIR_SEEDS) misses.push(`the Airfield built on ${airSeeds} of ${runs.length} seeds (want at least ${AIR_SEEDS})`);
@@ -146,6 +149,7 @@ if (arg('seed') == null) {
     console.log(`  stalled minutes of built: ${Object.entries(stalls).map(([id, [a, b, c]]) => id + ' ' + a + '/' + b + ' (' + c + ' with its good sold)').join(', ')}`);
     console.log(`  freight: ${freight.loads} loads (${freight.bought} bought for ${k(freight.coins)} coins) ${JSON.stringify(freight.goods)}, Mesa made ${JSON.stringify(Object.fromEntries(Object.entries(m.made || {}).map(([x, n]) => [x, Math.round(n)])))}`);
     console.log(`  Airfield ${A && A.built != null ? 'built ' + Math.round((A.built - out.mesaFound) / 60) + ' min after the Mesa, patrol moved ' + A.moves + ' times, minutes over ' + Object.entries(A.where).map(([id, n]) => id + ' ' + n).join(', ') : 'not built'}`);
+    if (A && A.ups) console.log(`  Airfield upgrades started: ${A.ups.map(([id, L, at]) => id + ' ' + L + ' at ' + Math.round((at - out.mesaFound) / 60) + ' min').join(', ') || 'none'}; done ${JSON.stringify(g.shared.air.ups)}${g.shared.air.work ? ', under way ' + g.shared.air.work.id + ' ' + JSON.stringify(Object.fromEntries(Object.entries(g.shared.air.work.got).map(([x, n]) => [x, Math.round(n)]))) : ''}`);
   }
   console.log('result ' + JSON.stringify({ seed: SEED, falls: fallsAt, found: out.mesaFound, held: out.mHeld || 0, signed: out.mSigned, w10: out.mesa ? out.mesa.w10 : null, early: out.mesa ? out.mesa.breaches.filter(w => w <= 3) : [], ts: out.ts ? out.ts.won : null, tsBreaches: out.ts ? out.ts.breaches : [], log: out.mLog, goals, dealt: out.mesa ? { ...out.mesa.dealt, ...(out.mesa.airDealt.planes ? { planes: out.mesa.airDealt.planes } : {}) } : {}, bought: out.mesa ? out.mesa.bought : {}, air: out.mesa ? out.mesa.air : null, freight, stalls }));
 }

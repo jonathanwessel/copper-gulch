@@ -427,6 +427,21 @@ const MESA = [
     CG.play.sheets.close(); CG.coach.dismiss(); const seen = CG.game.shared.seen; delete seen.freight; CG.game.cardAt = null; CG.coach.wake();
     for (let i = 0; i < 60 && CG.coach.current !== 'freight'; i++) await new Promise(r => setTimeout(r, 100));
   }],
+  // the upgrades card (the airfield, part 3), once the purse can start one, then the sheet with More planes under way:
+  // its goods sent over what it needs, the other upgrades waiting, and Auto patrol
+  ['airup-intro', async () => {
+    CG.coach.dismiss(); const seen = CG.game.shared.seen; delete seen.airup; CG.game.shared.purse.coins = Math.max(CG.game.shared.purse.coins, 4e5); CG.game.cardAt = null; CG.coach.wake();
+    for (let i = 0; i < 60 && CG.coach.current !== 'airup'; i++) await new Promise(r => setTimeout(r, 100));
+  }],
+  ['airfield-ups', async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms)), t = CG.game.town;
+    CG.coach.dismiss(); CG.coach.wake(false); CG.game.shared.purse.coins = Math.max(CG.game.shared.purse.coins, 4e5);
+    t.sell = { ...(t.sell || {}), airships: false, motors: false }; t.goods.airships = 1; t.goods.motors = 2;
+    CG.play.openAirfield(); await wait(300);
+    const b = document.querySelector('#sheet .airup .btn[data-up="planes"]'); if (b) b.click(); await wait(400);
+    // from the Auto patrol switch down, so the shot shows the switch and the upgrade under way (fresh-eyes read of 2026.11.30-1)
+    const c = document.querySelector('#sheet .airauto'); if (c) c.scrollIntoView({ block: 'start' });
+  }],
   ['mesa-fight', () => {
     CG.coach.dismiss(); CG.coach.wake(false); const t = CG.game.town; CG.play.close(); CG.play.sheets.close(); t.flags['open:mortar'] = true; t.flags['open:tesla'] = true; Object.assign(t.goods, { oil: 900, bauxite: 900, fuel: 900, aluminum: 900, rubber: 900 }); t.sell = { oil: false, bauxite: false, fuel: false, aluminum: false, rubber: false };
     // the Tesla Coils (part 2a) by the first passes, one of each path, so their sparks show in the fight

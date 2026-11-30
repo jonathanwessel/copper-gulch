@@ -34,8 +34,8 @@ import { canFoundCapital, foundCapital, capitalOf, takeContract, spareRate as ca
 import { CAPITAL_DEF } from '../src/data/capital.js';
 import { foundCost, foundBlock, foundInstitution, nodeBlock, nodeCost, buyNode, founded } from '../src/core/tree.js';
 import { armsBlock, callToArms, armsOpen } from '../src/core/arms.js';
-import { airBlock, buildAirfield, setPatrol, patrolOf, airBuilt, setJob } from '../src/core/air.js';
-import { AIR } from '../src/data/air.js';
+import { airBlock, buildAirfield, setPatrol, patrolOf, airBuilt, setJob, autoPick, planeCount, jobCount, upLevel, upCost, upBlock, startUp } from '../src/core/air.js';
+import { AIR, AIR_UPS, UP_ORDER } from '../src/data/air.js';
 import { ordersOf, takeOrder } from '../src/core/orders.js';
 import { ORDERS } from '../src/data/orders.js';
 import { spareRate } from '../src/core/capital.js';
@@ -875,23 +875,55 @@ function toFalls(seed, g, strategy, out, now) {
    running waves (not held, not a won outpost) whose vault has the least left, the town in play on a tie. The idle
    player leaves it where it is. The planes' jobs (the airfield, part 2): the economy player flies every plane on
    freight, the others keep them on patrol; FREIGHT_PLANES (env CG_FREIGHT, for tools/freight-probe.js --ab) puts that
-   many of every strategy's planes on freight. Records out.air = { built: seconds, moves, where: { town: minutes } }. */
+   many of every strategy's planes on freight. The patrol's move is Auto patrol's own rule (autoPick, src/core/air.js).
+   The upgrades (the airfield, part 3): a player who is not saving starts the one worth most for its price (airUpPick)
+   once the purse holds its coins. Records out.air = { built: seconds, moves, where: { town: minutes }, ups: [[id,
+   level, seconds]] }. */
 export const FREIGHT_PLANES = process.env.CG_FREIGHT == null ? null : +process.env.CG_FREIGHT;
+/* What an Airfield upgrade's next level adds, for these planes' jobs, as a share of what they do now: More planes one
+   more plane (it takes the job most of them fly), Bigger loads a harder patrol hit and a bigger freight load, Long
+   range more freight trips. */
+export function airUpGain(g, id) {
+  const n = planeCount(g), p = jobCount(g, 'patrol') / n, f = jobCount(g, 'freight') / n, L = upLevel(g, id), U = AIR_UPS[id];
+  if (id === 'planes') return 1 / n;
+  if (id === 'payload') return p * U.hit / (1 + U.hit * L) + f * U.load / (1 + U.load * L);
+  return f * U.trip / (1 + U.trip * L);
+}
+/* The upgrade worth most for its price (coins, and its goods at their base price), or null when none adds anything. */
+export function airUpPick(g) {
+  let best = null, most = 0;
+  for (const id of UP_ORDER) {
+    const c = upCost(g, id);
+    if (!c) continue;
+    const price = c.coins + Object.entries(c.goods).reduce((a, [k, n]) => a + n * GOODS[k].price, 0), v = airUpGain(g, id) / price;
+    if (v > most) { most = v; best = id; }
+  }
+  return best;
+}
 export function airTick(g, t, r, strategy, out, now) {
-  const a = out.air ||= { built: null, moves: 0, where: {} };
+  const a = out.air ||= { built: null, moves: 0, where: {}, ups: [] };
   // the build is checked every step (the purse is spent as it comes in), the patrol once a minute
   if (!airBuilt(g) && !r.savingNow && !airBlock(g) && buildAirfield(g)) {
     a.built = now();
     const n = FREIGHT_PLANES ?? (strategy === 'economy' ? AIR.planes : 0);
     for (let k = 0; k < AIR.planes; k++) setJob(g, k, k < n ? 'freight' : 'patrol');
   }
+  // an upgrade, checked every step as the build is (the purse is spent as it comes in); a new plane takes the job the
+  // player gave the others
+  if (airBuilt(g) && !r.savingNow) {
+    const id = airUpPick(g);
+    if (id && !upBlock(g, id)) {
+      startUp(g, id);
+      a.ups.push([id, upLevel(g, id) + 1, Math.round(now())]);
+    }
+    const n = FREIGHT_PLANES ?? (strategy === 'economy' ? Infinity : 0);
+    for (let k = AIR.planes; k < planeCount(g); k++) if (n >= k + 1) setJob(g, k, 'freight');
+  }
   if (!airBuilt(g) || Math.round(t.t) % 60 !== 0) return;
   if (strategy !== 'idle') {
-    const left = x => x.vault.hp / (x.vault.max || 1), run = Object.values(g.towns).filter(x => x.def && x.def.board && !x.won && !x.waves.hold);
-    const weak = run.sort((x, y) => left(x) - left(y) || (y === t) - (x === t))[0];
     // move when the weakest has less left than where the planes are, or where they are is held or won
-    const here = g.towns[patrolOf(g)];
-    if (weak && weak !== here && (!run.includes(here) || left(weak) < left(here) - .1) && setPatrol(g, weak.id)) a.moves++;
+    const to = autoPick(g);
+    if (to && setPatrol(g, to)) a.moves++;
   }
   a.where[patrolOf(g)] = (a.where[patrolOf(g)] || 0) + 1;
 }

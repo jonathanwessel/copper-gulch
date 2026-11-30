@@ -26,7 +26,7 @@ import { STEP } from './clock.js';
 import { isPitSpot, laneDefs, laneIndex } from '../data/towns/index.js';
 import { ARMS } from '../data/arms.js';
 import { AIR } from '../data/air.js';
-import { planesOver } from './air.js';
+import { planesOver, hitOf, upLevel } from './air.js';
 
 /* The boss on the road now, or null: the one of this wave still standing. The boss bar shows while it is there, and the
    goal strip's fight step asks to stop it only then (clarity fix 8o: "Stop the war wagon" showed with no wagon out yet). */
@@ -543,7 +543,7 @@ export function fight(game, town, dt) {
       let target = null;
       for (const f of ws.foes) if (f.hp > 0 && !f.leaked && (!target || (!!FOES[f.kind].boss - !!FOES[target.kind].boss || f.s / laneOf(f).length - target.s / laneOf(target).length) > 0)) target = f;
       if (!target) break;
-      hurt(game, town, target, base * AIR.hit, false, 'planes');
+      hurt(game, town, target, base * hitOf(game), false, 'planes');
       game.bus.emit('shot', { town: town.id, spot: -1, kind: 'plane', plane: k, foe: target.id, to: pos.get(target) });
     }
   }
@@ -623,14 +623,15 @@ function waveEnd(game, town) {
    always plays out the same way, so runs are kept per town data and reused (a won outpost's raids repeat all day). */
 const RUNS = new WeakMap();
 const RUN_KEEP = 48;
-const runKey = (town, planes = 0) => {
+const runKey = (town, planes = 0, payload = 0) => {
   const ws = town.waves, m = town.mods;
-  return [town.wave, planes, ws.type, ws.gap, ws.queue.join(','), ...['towerDmg', 'towerRate', 'towerRange', 'blast', 'foeHp'].map(k => m.factor(k).toFixed(6)),
+  return [town.wave, planes, payload, ws.type, ws.gap, ws.queue.join(','), ...['towerDmg', 'towerRate', 'towerRange', 'blast', 'foeHp'].map(k => m.factor(k).toFixed(6)),
     town.towers.map(t => t.spot + t.kind + t.level + (t.path || '') + (t.fork || '')).join(',')].join('|');
 };
-/* planes: the Airfield's planes over the town (planesOver), which play the run with the towers. */
-export function waveRun(town, planes = 0) {
-  const runs = RUNS.get(town.def) || new Map(), key = runKey(town, planes);
+/* planes: the Airfield's planes over the town (planesOver), which play the run with the towers; payload: the level of
+   their Bigger loads (upLevel), so a harder hit is a run of its own. */
+export function waveRun(town, planes = 0, payload = 0) {
+  const runs = RUNS.get(town.def) || new Map(), key = runKey(town, planes, payload);
   RUNS.set(town.def, runs);
   if (runs.has(key)) return runs.get(key);
   const c = Town.fromJSON(town.toJSON(), town.def);
@@ -639,7 +640,9 @@ export function waveRun(town, planes = 0) {
   Object.assign(c.waves, { foes: [], shells: [], fires: [], age: 0, timer: 0, bossLeaked: false });
   for (const t of c.towers) t.cd = 0;
   const run = { ev: [], age: 0, dealt: {} };
-  const air = planes > 0 ? { built: true, patrol: c.id, clock: 0 } : null;
+  // exactly `planes` on patrol over the copy (the Airfield's other planes fly freight), at their Bigger loads level
+  const more = Math.max(0, planes - AIR.planes), jobs = Array.from({ length: AIR.planes + more }, (_, k) => (k < planes ? 'patrol' : 'freight'));
+  const air = planes > 0 ? { built: true, patrol: c.id, clock: 0, jobs, ups: { planes: more, payload, range: 0 } } : null;
   const g = { active: c.id, catching: false, dealt: {}, airDealt: {}, towns: { [c.id]: c }, shared: air ? { air } : {}, bus: { emit(type, e) {
     if (type === 'kill') run.ev.push([c.waves.age, 'k', e.kind]);
     else if (type === 'leak') run.ev.push([c.waves.age, 'l', e.hp, e.boss]);
@@ -683,7 +686,7 @@ export function skirmish(game, town, dt) {
     ws.timer = Math.max(0, ws.timer - use); left -= use;
     if (ws.timer > 1e-9 || ws.hold) return;
     if (!startWave(game, town)) return;
-    left -= playRun(game, town, waveRun(town, planesOver(game, town)));
+    { const n = planesOver(game, town); left -= playRun(game, town, waveRun(town, n, n ? upLevel(game, 'payload') : 0)); }
   }
   if (left < 0) ws.owe = -left;
 }

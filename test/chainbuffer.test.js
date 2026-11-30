@@ -9,7 +9,7 @@ import { newGame } from '../src/core/setup.js';
 import { foundTown } from '../src/core/empire.js';
 import { bufferOf, demand, produce, sellSurplus, KEEP_SECONDS, KEEP_CHAIN, BURST_SECONDS } from '../src/core/economy.js';
 import { spareNow } from '../src/core/capital.js';
-import { encode, decode, migrate } from '../src/core/save.js';
+import { encode, decode, migrate, SAVE_VERSION } from '../src/core/save.js';
 import { TOWNS } from '../src/data/towns/index.js';
 
 const F = TOWNS.mesa.found;
@@ -77,7 +77,7 @@ test('a save from before the burst memory loads with none (save v33)', () => {
   s.v = 32;
   for (const t of Object.values(s.game.towns)) delete t.burst;
   const out = migrate(s);
-  assert.equal(out.v, 33);
+  assert.equal(out.v, SAVE_VERSION);
   for (const t of Object.values(out.game.towns)) assert.deepEqual(t.burst, {});
   assert.ok(decode(JSON.stringify(out)));
 });

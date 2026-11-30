@@ -2000,9 +2000,36 @@ async function run() {
         const pa = jb.find(b => b.dataset.plane === '1' && b.dataset.job === 'patrol');
         if (pa) pa.click(); await wait(300);
         out.patrolBack = g.shared.air.jobs[1] === 'patrol' && !!line && line.getBoundingClientRect().height === 0 && CG.town.planesDrawn().shown === 2;
-        // the planes' rows and the Patrol over heading each in their own place: none sits over another (a pinned row did)
-        const rows = [...document.querySelectorAll('#sheet .airjob'), ...[...document.querySelectorAll('#sheet h3')].filter(h => h.textContent === 'Patrol over')].map(n => n.getBoundingClientRect());
+        // the planes' rows and the Where to patrol heading each in their own place: none sits over another (a pinned row did)
+        const rows = [...document.querySelectorAll('#sheet .airjob'), ...[...document.querySelectorAll('#sheet h3')].filter(h => h.textContent === 'Where to patrol')].map(n => n.getBoundingClientRect());
         out.overlap = rows.some((a, i) => rows.some((b, j) => j > i && a.bottom > b.top + 1 && b.bottom > a.top + 1));
+        // Auto patrol (the airfield, part 3): off, then a tap turns it on and another off
+        const au = document.getElementById('airAuto');
+        out.autoSmall = !au || au.getBoundingClientRect().height < 30;
+        out.autoOff = !!au && !g.shared.air.auto && au.getAttribute('aria-pressed') === 'false';
+        if (au) au.click(); await wait(300);
+        out.autoOn = !!au && g.shared.air.auto === true && au.getAttribute('aria-pressed') === 'true';
+        if (au) au.click(); await wait(300);
+        out.autoBack = !g.shared.air.auto;
+        // the upgrades: three cards, a tap on More planes starts it (coins paid), the sending line shows and the others
+        // wait; the Mesa's goods finish it and the sheet shows a third plane's row and three planes over the town
+        const cards = [...document.querySelectorAll('#sheet .airup')];
+        out.ups = cards.map(c => c.dataset.up).join();
+        const ur = cards.map(c => c.getBoundingClientRect());
+        out.upOverlap = ur.some((a, i) => ur.some((b, j) => j > i && a.bottom > b.top + 1 && b.bottom > a.top + 1));
+        out.upSmall = [...document.querySelectorAll('#sheet .airup .btn')].filter(b => b.getBoundingClientRect().height < 30).length;
+        g.shared.purse.coins = Math.max(g.shared.purse.coins, 5e6);
+        const coins0 = g.shared.purse.coins, up = document.querySelector('#sheet .airup .btn[data-up="planes"]');
+        t.sell = { ...(t.sell || {}), airships: false, motors: false }; t.goods.airships = 0; t.goods.motors = 0;
+        if (up) up.click(); await wait(400);
+        const sending = document.querySelector('#sheet .airup[data-up="planes"] .airsending');
+        out.started = !!g.shared.air.work && g.shared.air.work.id === 'planes' && coins0 - g.shared.purse.coins > 1000;
+        out.sending = !!sending && sending.getBoundingClientRect().height > 0;
+        out.othersWait = [...document.querySelectorAll('#sheet .airup .btn')].filter(b => b.dataset.up !== 'planes' && b.getBoundingClientRect().height > 0).every(b => b.disabled);
+        t.goods.airships = 40; t.goods.motors = 80; await wait(1500);
+        out.done = !g.shared.air.work && g.shared.air.ups.planes === 1;
+        out.jobsAfter = document.querySelectorAll('#sheet .airjobs .btn').length;
+        out.shownAfter = CG.town.planesDrawn().shown;
         CG.play.sheets.close(); await wait(200);
         out.litAfter = !!(CG.town.selection.target && CG.town.selection.target.air);
         out.planes = CG.town.planesDrawn().visible;
@@ -2026,9 +2053,12 @@ async function run() {
         if (!r.enabled || r.shortAfter) bad.push(name + ': the Airfield cannot be built with the coins and goods there ' + JSON.stringify(r));
         if (!r.built || r.picked !== 'mesa' || r.places < 1 || r.small) bad.push(name + ': the built Airfield sheet is wrong ' + JSON.stringify(r));
         if (r.litAfter) bad.push(name + ': the Airfield stays lit after its sheet closed');
-        if (r.overlap) bad.push(name + ': the planes\' rows sit over each other or over Patrol over');
+        if (r.overlap) bad.push(name + ': the planes\' rows sit over each other or over Where to patrol');
         if (r.jobs !== 4 || r.jobSmall) bad.push(name + ': each plane does not get a Patrol and a Freight button 30 px tall ' + JSON.stringify(r));
         if (!r.freightOn || !r.freightLine || !r.patrolBack || r.shownFreight !== 1) bad.push(name + ': a tap on Freight or Patrol does not set the plane\'s job and its line ' + JSON.stringify(r));
+        if (r.autoSmall || !r.autoOff || !r.autoOn || !r.autoBack) bad.push(name + ': Auto patrol is not off at first, or a tap does not turn it on and off ' + JSON.stringify(r));
+        if (r.ups !== 'planes,payload,range' || r.upOverlap || r.upSmall) bad.push(name + ': the Airfield upgrades are not three cards apart with buttons 30 px tall ' + JSON.stringify(r));
+        if (!r.started || !r.sending || !r.othersWait || !r.done || r.jobsAfter !== 6 || r.shownAfter !== 3) bad.push(name + ': More planes does not start, wait for its goods and add a third plane ' + JSON.stringify(r));
         if (!r.planes || !r.onScreen) bad.push(name + ': the planes are not drawn over the Mesa ' + JSON.stringify(r));
         if (!(r.shots > 0)) bad.push(name + ': no plane shot drawn when they fired (' + r.shots + ')');
       }

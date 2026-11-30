@@ -263,7 +263,7 @@ test('the price rows on the Goods sheet (clarity fix 8aa)', () => {
 test('the Airfield plane jobs and freight line (the airfield, part 2)', async () => {
   const { JOB_WORDS, PATROL_HEAD, freightWords } = await import('../src/ui/air.js');
   assert.deepEqual(JOB_WORDS, { patrol: ['Patrol', 'Shoots raiders over one town'], freight: ['Freight', 'Brings goods to buildings that run out'] });
-  assert.equal(PATROL_HEAD, 'Patrol over');
+  assert.equal(PATROL_HEAD, 'Where to patrol');
   for (const [a, b] of Object.values(JOB_WORDS)) { assert.deepEqual(textIssues(a), [], a); assert.deepEqual(textIssues(b), [], b); assert.ok(b.split(' ').length <= 8, b); }
   const g = air => ({ shared: { air: { built: true, jobs: ['patrol', 'freight'], ...air } } });
   assert.equal(freightWords({ shared: { air: { built: true, jobs: ['patrol', 'patrol'] } } }), '', 'no freight plane, no line');
@@ -271,4 +271,33 @@ test('the Airfield plane jobs and freight line (the airfield, part 2)', async ()
   assert.equal(freightWords(g({ last: { town: 'mesa', good: 'aluminum', n: 1200, coins: 32760, from: null } })), 'Last trip brought 1.2K aluminum to Thunder Mesa. It cost 32.8K coins.');
   assert.equal(freightWords(g({ last: { town: 'mesa', good: 'rubber', n: 300, coins: 0, from: 'tarseep' } })), 'Last trip brought 300 rubber to Thunder Mesa from Tar Seep.');
   for (const s of [freightWords(g({ last: null })), freightWords(g({ last: { town: 'mesa', good: 'rubber', n: 300, coins: 0, from: 'tarseep' } }))]) assert.deepEqual(textIssues(s), [], s);
+});
+
+test('the Airfield upgrades and Auto patrol (the airfield, part 3)', async () => {
+  const { AUTO_WORDS, UPS_HEAD, UP_GO, UP_SENDING, upLine } = await import('../src/ui/air.js');
+  const { AIR_UPS } = await import('../src/data/air.js');
+  assert.deepEqual(AUTO_WORDS, ['Auto patrol', 'Moves the patrol to whichever of your towns has its vault closest to falling.']);
+  assert.equal(UPS_HEAD, 'Upgrades'); assert.equal(UP_GO, 'Upgrade'); assert.equal(UP_SENDING, 'Thunder Mesa is sending the goods');
+  assert.deepEqual(Object.fromEntries(Object.entries(AIR_UPS).map(([k, u]) => [k, [u.name, u.about]])), {
+    planes: ['More planes', 'One more plane.'],
+    payload: ['Bigger loads', 'Patrol shots hit harder. Freight brings more.'],
+    range: ['More trips', 'Freight planes fly more often.'],
+  });
+  for (const u of Object.values(AIR_UPS)) for (const s of [u.name, u.about]) { assert.deepEqual(textIssues(s), [], s); assert.ok(s.split(' ').length <= 8, s); }
+  for (const s of [...AUTO_WORDS, UP_SENDING]) assert.deepEqual(textIssues(s), [], s);
+  const g = ups => ({ shared: { air: { built: true, jobs: ['patrol', 'patrol'], ups } } });
+  assert.equal(upLine(g({ planes: 0 }), 'planes'), 'Level 1');
+  assert.equal(upLine(g({ planes: 1 }), 'planes'), 'Level 2');
+  assert.equal(upLine(g({ planes: 2 }), 'planes'), 'Top level');
+});
+
+test('an Airfield upgrade under way says what was sent, not what you have (one name, one meaning)', async () => {
+  const { sentWords } = await import('../src/ui/air.js');
+  assert.equal(sentWords(1.6, 12), '1 of 12');
+  assert.equal(sentWords(0, 40), '0 of 40');
+  const { upLine } = await import('../src/ui/air.js');
+  const g = work => ({ shared: { air: { built: true, jobs: ['patrol', 'patrol'], ups: { planes: 0, payload: 0, range: 0 }, work } } });
+  assert.equal(upLine(g({ id: 'planes', level: 1, got: {} }), 'planes'), 'Building level 1');
+  assert.equal(upLine(g({ id: 'planes', level: 1, got: {} }), 'payload'), 'Level 1 after More planes');
+  assert.equal(upLine(g(null), 'payload'), 'Level 1');
 });

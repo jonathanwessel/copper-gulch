@@ -5,7 +5,7 @@
 
 import { GOALS } from '../data/goals.js';
 
-export const SAVE_VERSION = 33;
+export const SAVE_VERSION = 34;
 
 /* MIGRATIONS[n] turns a version-n save into version n+1. Version 0 is the bare game object with no wrapper. */
 export const MIGRATIONS = {
@@ -253,6 +253,15 @@ export const MIGRATIONS = {
     const g = s.game || {};
     for (const t of Object.values(g.towns || {})) if (t && typeof t === 'object') t.burst = t.burst || {};
     return { ...s, v: 33, game: g };
+  },
+  // v34: the Airfield's upgrades and Auto patrol (the airfield, part 3). An old Airfield has none of the upgrades, none
+  // under way, and Auto patrol off, so its planes stay where the player sent them.
+  33: s => {
+    const g = s.game || {};
+    g.shared = g.shared || {};
+    const a = g.shared.air = g.shared.air || { built: false, patrol: null, clock: 0, jobs: ['patrol', 'patrol'], trip: 0, flown: {}, last: null };
+    a.ups = a.ups || { planes: 0, payload: 0, range: 0 }; a.work = a.work || null; a.auto = !!a.auto; a.autoClock = a.autoClock || 0;
+    return { ...s, v: 34, game: g };
   },
 };
 

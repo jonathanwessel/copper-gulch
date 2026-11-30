@@ -504,6 +504,13 @@ export const EXPLAINERS = [
     when: h => h.airBuilt, at: () => ({ air: true }),
   },
   {
+    // the Airfield's upgrades and Auto patrol (the airfield, part 3): once the purse can start an upgrade
+    id: 'airup', town: 'mesa', now: true, covers: ['airup', 'autopatrol'],
+    title: 'Airfield upgrades',
+    text: 'You can upgrade the Airfield now. Tap it to add a plane or make the planes stronger. You pay the coins first. Thunder Mesa sends the goods it needs. Turn on Auto patrol to send the patrol to the town whose vault is closest to falling.',
+    when: h => h.airBuilt && h.airUp, at: () => ({ air: true }),
+  },
+  {
     id: 'mesa-boss', town: 'mesa', now: true, covers: ['boss:skypirate'],
     title: 'The pirate airship',
     text: 'Wave 20 brings a pirate airship. Only a Tesla Coil can hit it up high. At half health its crew slides down to the road. Then it flies low, and every tower can hit it.',

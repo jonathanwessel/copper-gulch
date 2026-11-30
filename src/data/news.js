@@ -3,6 +3,14 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.11.30-1',
+    lines: [
+      'Tap the Airfield to upgrade it. More planes adds a plane.',
+      'Bigger loads gives patrol shots more power and freight planes bigger loads. More trips sends freight planes out more often.',
+      'Auto patrol on the Airfield sends the patrol to the town whose vault is closest to falling.',
+    ],
+  },
+  {
     v: '2026.11.29-5',
     lines: [
       'When a building keeps stopping and starting, your town now saves what it makes for your other buildings instead of selling it.',

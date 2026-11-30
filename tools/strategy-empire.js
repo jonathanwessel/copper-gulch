@@ -28,6 +28,7 @@ if (argv.includes('--one')) {
     mW10: e.mesa ? e.mesa.w10 : null, mEarly: e.mesa ? e.mesa.breaches.filter(w => w <= 3) : [], fallsBest: g.towns.falls ? g.towns.falls.bestWave : null,
     mLog: (e.mLog || []).map(([hh, p, all, best]) => [hh, Math.round(p / 1e3), Math.round(all / 1e3), best]),
     mTowers: g.towns.mesa ? g.towns.mesa.towers.map(t => t.kind[0] + t.level).join(' ') : '',
+    airUps: e.mesa && e.mesa.air ? e.mesa.air.ups || [] : [],
   }));
   process.exit(0);
 }
@@ -83,6 +84,16 @@ for (const r of rows) {
     // (the long Mesa saves box, 2026.11.26-10: the Ridge's and Sandy Bend's foremen spent 52-87 minute saves)
     if (x.mPrice != null && x.mHeld / 60 > 2 * x.mPrice + 10) misses.push(`${r.w} ${x.seed}: the Mesa save held ${Math.round(x.mHeld / 60)} min for a price of ${Math.round(x.mPrice)} min of income (want at most twice, plus 10)`);
   }
+}
+// the Airfield's upgrades (the airfield, part 3): each one is the pick of some strategy's value rule (airUpPick in
+// tools/balance.js) on some seed in the Mesa's hour, and more than one kind is someone's first pick (the variety report)
+if (rows.some(r => r.mesaRun)) {
+  const { UP_ORDER } = await import('../src/data/air.js');
+  const by = Object.fromEntries(UP_ORDER.map(id => [id, new Set()])), first = {};
+  for (const r of runs) { for (const [id] of r.airUps || []) by[id].add(r.who); if ((r.airUps || []).length) first[r.airUps[0][0]] = (first[r.airUps[0][0]] || 0) + 1; }
+  console.log('Airfield upgrades bought by: ' + UP_ORDER.map(id => id + ' ' + ([...by[id]].join(',') || 'nobody')).join(' | ') + ' · first picks ' + JSON.stringify(first));
+  for (const id of UP_ORDER) if (!by[id].size) misses.push('the Airfield upgrade ' + id + ' was never bought by any strategy');
+  if (Object.keys(first).length < 2) misses.push('every strategy picks the same Airfield upgrade first: ' + JSON.stringify(first));
 }
 console.log(misses.length ? misses.map(m => 'FAIL ' + m).join('\n') : 'ok');
 process.exitCode = misses.length ? 1 : 0;

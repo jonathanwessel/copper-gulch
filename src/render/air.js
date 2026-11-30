@@ -1,10 +1,14 @@
 /* The Airfield in 3D (src/core/air.js): its model on Thunder Mesa's board and the two planes that fly over the place
-   they patrol. Before it is built the site is surveyed ground: a pale strip with stakes. Built, it is a packed runway
+   they patrol (up to four, with More planes). Before it is built the site is surveyed ground: a pale strip with stakes. Built, it is a packed runway
    with edge stones, a tin hangar and a windsock. The planes are biplanes made once and shared by both (cached), which
    circle over the middle of the board at their own height, one on each side, and bank into the turn; a plane's shot is
    a quick tracer from where it is drawn (src/render/battle.js). */
 import * as THREE from 'three';
 import { part, cached } from './kit.js';
+import { AIR, AIR_UPS } from '../data/air.js';
+
+// the most planes the Airfield can have (its More planes upgrade, the airfield part 3), each drawn evenly round the loop
+const MOST = AIR.planes + AIR_UPS.planes.levels.length;
 
 /* The site: { at: [x, z], ry } on a board (B.airfield); the runway runs along the site's own z. LEN and WIDE are its
    size, for the tap area, the flat ground and the scenery that keeps off it. */
@@ -55,7 +59,7 @@ export class Planes {
     const B = board ? board.def : { cols: 0, rows: 0 };
     this.c = new THREE.Vector3(B.cols / 2, 0, B.rows / 2); this.h = height; this.r = board ? Math.min(radius, Math.max(B.cols, B.rows) * .3) : radius;
     this.group = new THREE.Group(); this.group.name = 'planes';
-    this.list = [0, 1].map(() => { const g = plane().clone(); this.group.add(g); return g; });
+    this.list = Array.from({ length: MOST }, () => { const g = plane().clone(); this.group.add(g); return g; });
     for (const g of this.list) g.scale.setScalar(scale);
     this.group.visible = false; this.a = 0;
   }
@@ -70,8 +74,8 @@ export class Planes {
     if (!n) return;
     this.a += dt * .42;
     this.list.forEach((g, k) => {
-      const a = this.a + k * Math.PI, r = this.r * (k ? .8 : 1);
-      g.position.set(this.c.x + Math.cos(a) * r, this.h + (k ? .25 : 0) + Math.sin(this.a * 2 + k) * .08, this.c.z + Math.sin(a) * r);
+      const a = this.a + k * 2 * Math.PI / n, r = this.r * (k % 2 ? .8 : 1);
+      g.position.set(this.c.x + Math.cos(a) * r, this.h + (k % 2 ? .25 : 0) + Math.sin(this.a * 2 + k) * .08, this.c.z + Math.sin(a) * r);
       g.rotation.set(0, -a, 0); g.rotateZ(.35); // nose along the circle, banked into the turn
     });
   }
