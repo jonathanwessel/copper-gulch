@@ -622,6 +622,7 @@ html.flat .tag { position: static; transform: none !important; }
 .seg > .btn { white-space: nowrap; }
 .stockrow:has(> .stockseg) { flex-wrap: wrap; justify-content: flex-start; gap: 4px 10px; } /* the town's Save for towers: its name, then two choices that say what they keep (clarity fix 8d) */
 .seg.stockseg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; }
+.airjob { display: grid; gap: 4px; margin: 4px 0 8px; } .airjob > span { font-weight: 700; } /* one row a plane: its name, then Patrol and Freight (the airfield, part 2) */
 .seg.airseg { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } /* the Airfield's places: more to a row on a wide sheet */
 .explain.airprice { grid-template-columns: 1fr 1fr; column-gap: 18px; } /* its price in two columns, so a short part is never under the fold in landscape */
 .seg.stockseg > .btn { display: grid; justify-items: start; align-content: start; gap: 1px; margin-left: 0; padding: 5px 8px; text-align: left; white-space: normal; }

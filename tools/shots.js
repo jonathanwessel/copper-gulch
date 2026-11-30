@@ -415,8 +415,20 @@ const MESA = [
   }],
   ['airfield-sheet', () => { CG.coach.dismiss(); CG.coach.wake(false); const t = CG.game.town; t.sell = { ...(t.sell || {}), motors: false, fuel: false, aluminum: false }; t.goods.motors = 1; t.goods.fuel = Math.max(t.goods.fuel || 0, 600); t.goods.aluminum = Math.max(t.goods.aluminum || 0, 600); CG.play.openAirfield(); }],
   ['airfield-built', async () => { CG.game.town.goods.motors = 3; await new Promise(r => setTimeout(r, 400)); const b = document.getElementById('buildAir'); if (b) b.click(); }],
+  // the second plane on freight (the airfield, part 2): a tap on its Freight button, then one real trip for the Motor
+  // Works with no aluminum, so the card shows the load it bought
+  ['airfield-freight', async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms)), { flyFreight } = await import(new URL('src/core/air.js', location.href).href), t = CG.game.town;
+    const b = document.querySelector('#sheet .airjobs .btn[data-plane="1"][data-job="freight"]'); if (b) { b.scrollIntoView({ block: 'center' }); b.click(); }
+    t.goods.aluminum = 0; t.stall = { ...(t.stall || {}), motorworks: 30 }; flyFreight(CG.game); await wait(400);
+  }],
+  // the freight card (the airfield, part 2), the first time the Airfield stands, with its spotlight on the Airfield
+  ['freight-intro', async () => {
+    CG.play.sheets.close(); CG.coach.dismiss(); const seen = CG.game.shared.seen; delete seen.freight; CG.game.cardAt = null; CG.coach.wake();
+    for (let i = 0; i < 60 && CG.coach.current !== 'freight'; i++) await new Promise(r => setTimeout(r, 100));
+  }],
   ['mesa-fight', () => {
-    const t = CG.game.town; CG.play.close(); CG.play.sheets.close(); t.flags['open:mortar'] = true; t.flags['open:tesla'] = true; Object.assign(t.goods, { oil: 900, bauxite: 900, fuel: 900, aluminum: 900, rubber: 900 }); t.sell = { oil: false, bauxite: false, fuel: false, aluminum: false, rubber: false };
+    CG.coach.dismiss(); CG.coach.wake(false); const t = CG.game.town; CG.play.close(); CG.play.sheets.close(); t.flags['open:mortar'] = true; t.flags['open:tesla'] = true; Object.assign(t.goods, { oil: 900, bauxite: 900, fuel: 900, aluminum: 900, rubber: 900 }); t.sell = { oil: false, bauxite: false, fuel: false, aluminum: false, rubber: false };
     // the Tesla Coils (part 2a) by the first passes, one of each path, so their sparks show in the fight
     for (const [s, k] of [[0, 'crossbow'], [1, 'tesla'], [2, 'frost'], [3, 'still'], [4, 'crossbow'], [5, 'cannon'], [6, 'tesla'], [t.def.board.far, 'mortar']]) { CG.play.openSpot(s); const b = document.querySelector('#card .build[data-kind="' + k + '"]'); if (b) b.click(); }
     CG.play.close(); t.wave = Math.max(t.wave, 5); document.getElementById('callWave').click();

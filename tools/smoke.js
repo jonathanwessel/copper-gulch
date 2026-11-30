@@ -1987,6 +1987,22 @@ async function run() {
         const picks = [...document.querySelectorAll('#sheet .airseg .btn')];
         out.places = picks.length; out.picked = picks.filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.town).join();
         out.small = picks.filter(b => b.getBoundingClientRect().height < 30).length;
+        // each plane's job (the airfield, part 2): two buttons a plane, a tap on Freight sets it and shows the freight
+        // line, a tap on Patrol sets it back
+        const jb = [...document.querySelectorAll('#sheet .airjobs .btn')];
+        out.jobs = jb.length; out.jobSmall = jb.filter(b => b.getBoundingClientRect().height < 30).length;
+        const fr = jb.find(b => b.dataset.plane === '1' && b.dataset.job === 'freight');
+        if (fr) fr.click(); await wait(300);
+        const line = document.querySelector('#sheet .airfreight');
+        out.freightOn = !!fr && g.shared.air.jobs[1] === 'freight' && fr.getAttribute('aria-pressed') === 'true';
+        out.freightLine = !!(line && line.textContent && line.getBoundingClientRect().height > 0);
+        out.shownFreight = CG.town.planesDrawn().shown; // one plane on patrol: one drawn over the town
+        const pa = jb.find(b => b.dataset.plane === '1' && b.dataset.job === 'patrol');
+        if (pa) pa.click(); await wait(300);
+        out.patrolBack = g.shared.air.jobs[1] === 'patrol' && !!line && line.getBoundingClientRect().height === 0 && CG.town.planesDrawn().shown === 2;
+        // the planes' rows and the Patrol over heading each in their own place: none sits over another (a pinned row did)
+        const rows = [...document.querySelectorAll('#sheet .airjob'), ...[...document.querySelectorAll('#sheet h3')].filter(h => h.textContent === 'Patrol over')].map(n => n.getBoundingClientRect());
+        out.overlap = rows.some((a, i) => rows.some((b, j) => j > i && a.bottom > b.top + 1 && b.bottom > a.top + 1));
         CG.play.sheets.close(); await wait(200);
         out.litAfter = !!(CG.town.selection.target && CG.town.selection.target.air);
         out.planes = CG.town.planesDrawn().visible;
@@ -2010,6 +2026,9 @@ async function run() {
         if (!r.enabled || r.shortAfter) bad.push(name + ': the Airfield cannot be built with the coins and goods there ' + JSON.stringify(r));
         if (!r.built || r.picked !== 'mesa' || r.places < 1 || r.small) bad.push(name + ': the built Airfield sheet is wrong ' + JSON.stringify(r));
         if (r.litAfter) bad.push(name + ': the Airfield stays lit after its sheet closed');
+        if (r.overlap) bad.push(name + ': the planes\' rows sit over each other or over Patrol over');
+        if (r.jobs !== 4 || r.jobSmall) bad.push(name + ': each plane does not get a Patrol and a Freight button 30 px tall ' + JSON.stringify(r));
+        if (!r.freightOn || !r.freightLine || !r.patrolBack || r.shownFreight !== 1) bad.push(name + ': a tap on Freight or Patrol does not set the plane\'s job and its line ' + JSON.stringify(r));
         if (!r.planes || !r.onScreen) bad.push(name + ': the planes are not drawn over the Mesa ' + JSON.stringify(r));
         if (!(r.shots > 0)) bad.push(name + ': no plane shot drawn when they fired (' + r.shots + ')');
       }

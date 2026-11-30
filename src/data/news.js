@@ -3,6 +3,14 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.11.29-3',
+    lines: [
+      'Tap the Airfield to choose a job for each plane.',
+      'A freight plane brings goods to buildings that run out. If no town has them to spare, it buys them with coins.',
+      'Outposts and trains now send towns all the goods their buildings need. The Tire Works in Thunder Mesa gets its rubber again.',
+    ],
+  },
+  {
     v: '2026.11.29-2',
     lines: [
       'The game runs smoother on phones, most of all in big fights in Thunder Mesa and Silver Falls.',

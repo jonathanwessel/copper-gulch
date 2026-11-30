@@ -104,7 +104,7 @@ export function startTownView(canvas, game, { onTap = () => {}, onFrame = () => 
     /* Where the Airfield (Thunder Mesa) is on screen, or null on a board without one. */
     projectAir: () => { const A = town.def.board.airfield; return A ? project(v.cam, canvas, _a.set(A.at[0], .4, A.at[1]), size) : null; },
     /* The planes over this place: whether they are drawn and where each one is on screen (smoke). */
-    planesDrawn: () => ({ visible: planes.group.visible, at: planes.list.map(p => project(v.cam, canvas, _a.copy(p.position), size)) }),
+    planesDrawn: () => ({ visible: planes.group.visible, shown: planes.list.filter(p => p.visible).length, at: planes.list.map(p => project(v.cam, canvas, _a.copy(p.position), size)) }),
     projectSpot: i => { const [x, z] = town.def.board.spots[i], tw = town.towers.find(t => t.spot === i); return project(v.cam, canvas, new THREE.Vector3(x, tw ? 1.25 : .3, z), size); },
     /* Stop drawing and free the GPU memory; lose: also let go of the GPU context (the canvas is being replaced). */
     stop(lose = false) { cancelAnimationFrame(raf); planes.dispose(); selection.dispose(); battle.dispose(); board.dispose(); v.dispose(); if (lose) v.renderer.forceContextLoss(); },
@@ -130,7 +130,7 @@ export function startTownView(canvas, game, { onTap = () => {}, onFrame = () => 
     const towers = stepped || !lastTowers ? town.towers.map(x => x.spot + x.kind + x.level + x.path + (x.fork || '')).join() : lastTowers;
     if (towers !== lastTowers) { battle.sync(); lastTowers = towers; }
     if (stepped) board.setAir(airBuilt(game));
-    planes.update(dt, planesOver(game, town) > 0);
+    planes.update(dt, planesOver(game, town));
     rig.update(dt);
     battle.update(dt, t, v.cam, game.clock.alpha, game.stats.steps);
     selection.update(t);

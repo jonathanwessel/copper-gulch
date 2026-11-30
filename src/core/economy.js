@@ -143,11 +143,19 @@ export function feedTowns(game, town) {
   const all = Object.values(game.towns).filter(t => !isOutpost(t));
   return all.sort((a, b) => (b === game.town) - (a === game.town));
 }
-/* Move goods from an outpost into a town's yard, up to its workshops' buffer. Records them in to.drawn[good]. */
+/* How much of a good a town's yard is topped up to by routes and outposts: its workshops' KEEP_SECONDS buffer, on top
+   of what its towers hold of it (town.keepUse), since a workshop never uses that part (the airfield, part 2: with the
+   buffer alone, the Mesa held 5.5K rubber for its towers, so Tar Seep's rubber was all sold and the Tire Works stood
+   short 37 minutes of 38, tools/freight-probe.js). A good no workshop of the town uses is not topped up. */
+export function fillTo(to, g, need = demand(to)) {
+  const w = need[g] || 0;
+  return w > 0 ? w * KEEP_SECONDS + ((to.keepUse || {})[g] || 0) : 0;
+}
+/* Move goods from an outpost into a town's yard, up to fillTo. Records them in to.drawn[good]. */
 export function feed(game, from, to, extra) {
   const need = demand(to);
   for (const g of Object.keys(extra)) {
-    const n = Math.min(extra[g], (need[g] || 0) * KEEP_SECONDS - (to.goods[g] || 0));
+    const n = Math.min(extra[g], fillTo(to, g, need) - (to.goods[g] || 0));
     if (!(n > 1e-9)) continue;
     from.goods[g] -= n; extra[g] -= n; to.addGood(g, n);
     to.drawn = to.drawn || {}; to.drawn[g] = (to.drawn[g] || 0) + n;
@@ -156,7 +164,7 @@ export function feed(game, from, to, extra) {
 }
 
 /* Routes (GDD.md, Supply chains): a town ships the goods it makes to every later town that imports them, as much as
-   that town's workshops are short of (up to their KEEP_SECONDS buffer), from what it has above its own buffer and
+   that town's workshops are short of (up to fillTo: their KEEP_SECONDS buffer over what its towers hold), from what it has above its own buffer and
    tower reserve. No coins change hands: every town shares one purse, so a route only moves goods (from.sent counts
    them). Shipping goes on in every town, in play or not, and before the maker sells anything. to.shipped[good] counts what came in; the first load of a good emits 'route:open'.
    Routes ignore the Sell switch: it only stops sales on the market. */
@@ -172,7 +180,7 @@ export function ship(game, from, dt) {
     for (const g of to.def.imports) {
       if (GOODS[g].town !== from.id) continue;
       const spare = (from.goods[g] || 0) - (need[g] || 0) * KEEP_SECONDS - (keep[g] || 0);
-      const n = Math.min(spare, (want[g] || 0) * KEEP_SECONDS - (to.goods[g] || 0));
+      const n = Math.min(spare, fillTo(to, g, want) - (to.goods[g] || 0));
       if (!(n > 1e-9)) continue;
       from.goods[g] -= n; to.addGood(g, n);
       from.sent = from.sent || {}; from.sent[g] = (from.sent[g] || 0) + n;

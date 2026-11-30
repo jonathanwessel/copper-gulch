@@ -34,7 +34,8 @@ import { canFoundCapital, foundCapital, capitalOf, takeContract, spareRate as ca
 import { CAPITAL_DEF } from '../src/data/capital.js';
 import { foundCost, foundBlock, foundInstitution, nodeBlock, nodeCost, buyNode, founded } from '../src/core/tree.js';
 import { armsBlock, callToArms, armsOpen } from '../src/core/arms.js';
-import { airBlock, buildAirfield, setPatrol, patrolOf, airBuilt } from '../src/core/air.js';
+import { airBlock, buildAirfield, setPatrol, patrolOf, airBuilt, setJob } from '../src/core/air.js';
+import { AIR } from '../src/data/air.js';
 import { ordersOf, takeOrder } from '../src/core/orders.js';
 import { ORDERS } from '../src/data/orders.js';
 import { spareRate } from '../src/core/capital.js';
@@ -872,11 +873,18 @@ function toFalls(seed, g, strategy, out, now) {
 /* The Airfield (PLAN.md M6b, the airfield part 1), once a minute: a player who is not saving for a town builds it as
    soon as it can pay (checked every step), and the active player (every strategy but idle) sends the patrol to its weakest place, the one
    running waves (not held, not a won outpost) whose vault has the least left, the town in play on a tie. The idle
-   player leaves it where it is. Records out.air = { built: seconds, moves, where: { town: minutes } }. */
+   player leaves it where it is. The planes' jobs (the airfield, part 2): the economy player flies every plane on
+   freight, the others keep them on patrol; FREIGHT_PLANES (env CG_FREIGHT, for tools/freight-probe.js --ab) puts that
+   many of every strategy's planes on freight. Records out.air = { built: seconds, moves, where: { town: minutes } }. */
+export const FREIGHT_PLANES = process.env.CG_FREIGHT == null ? null : +process.env.CG_FREIGHT;
 export function airTick(g, t, r, strategy, out, now) {
   const a = out.air ||= { built: null, moves: 0, where: {} };
   // the build is checked every step (the purse is spent as it comes in), the patrol once a minute
-  if (!airBuilt(g) && !r.savingNow && !airBlock(g) && buildAirfield(g)) a.built = now();
+  if (!airBuilt(g) && !r.savingNow && !airBlock(g) && buildAirfield(g)) {
+    a.built = now();
+    const n = FREIGHT_PLANES ?? (strategy === 'economy' ? AIR.planes : 0);
+    for (let k = 0; k < AIR.planes; k++) setJob(g, k, k < n ? 'freight' : 'patrol');
+  }
   if (!airBuilt(g) || Math.round(t.t) % 60 !== 0) return;
   if (strategy !== 'idle') {
     const left = x => x.vault.hp / (x.vault.max || 1), run = Object.values(g.towns).filter(x => x.def && x.def.board && !x.won && !x.waves.hold);

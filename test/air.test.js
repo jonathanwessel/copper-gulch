@@ -7,7 +7,7 @@ import { newGame, loadGame } from '../src/core/setup.js';
 import { foundTown } from '../src/core/empire.js';
 import { startWave, waveRun, skirmish } from '../src/core/defense.js';
 import { airBlock, buildAirfield, setPatrol, patrolOf, planesOver, airOpen } from '../src/core/air.js';
-import { encode, decode, migrate } from '../src/core/save.js';
+import { encode, decode, migrate, SAVE_VERSION } from '../src/core/save.js';
 import { AIR } from '../src/data/air.js';
 import { TOWNS } from '../src/data/towns/index.js';
 import { FOES } from '../src/data/foes.js';
@@ -120,6 +120,6 @@ test('a save keeps the Airfield and where it patrols, and an old save gets none'
   assert.equal(patrolOf(back), 'falls');
   const old = JSON.parse(encode(mesa('air6'), 0)); old.v = 30; delete old.game.shared.air;
   const m = migrate(old);
-  assert.equal(m.v, 31); assert.deepEqual(m.game.shared.air, { built: false, patrol: null, clock: 0 });
+  assert.equal(m.v, SAVE_VERSION); assert.equal(m.game.shared.air.built, false); assert.equal(m.game.shared.air.patrol, null);
   assert.equal(patrolOf(loadGame(m.game)), null);
 });

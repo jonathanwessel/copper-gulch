@@ -19,12 +19,24 @@ import { loadGame } from '../src/core/setup.js';
 import { encode, decode } from '../src/core/save.js';
 import { TOWNS } from '../src/data/towns/index.js';
 import { GOALS } from '../src/data/goals.js';
+import { BUILDINGS } from '../src/data/buildings.js';
+import { stallOf } from '../src/core/stall.js';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const k = n => n >= 1e9 ? (n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : Math.round(n / 1e3) + 'K';
 export const MESA_AT = [9, 14], MESA_W10 = [7, 9], SEEDS = 6;
 /* The Tesla Coil (part 2a): the active player builds one in the Mesa's first hour on at least TESLA_SEEDS of the seeds. */
 export const TESLA_SEEDS = 4;
+/* No good is sold while a Mesa workshop waits for it (the airfield, part 2): in the Mesa's first hour no workshop the
+   player built stands stalled (stallOf, src/core/stall.js) in a minute the market sold the very good it waits for, in
+   over SOLD_MOST of the minutes since it was built, counted once it has stood STALL_FROM minutes. No gate saw the Tire
+   Works short of rubber while Tar Seep's rubber was sold, a route bug the freight probe found (tools/freight-probe.js;
+   routes filled a yard only to its workshops' buffer, under what its towers held). A stall alone is no bug: a chain
+   short of its maker stalls too (the Airship Works waits on motors 41-61% of its minutes, which the strip's stall step
+   names), and the old Tire Works stalled 64%, so the stall share could not tell them apart. Seen red on the old route
+   rule: the Tire Works waited 57-64% of its minutes for rubber sold meanwhile on every seed; this build's most is the
+   Airship Works' 13-31% (a box in PLAN.md traces it). */
+export const SOLD_MOST = .45, STALL_FROM = 10;
 /* The Airfield (the airfield part 1): the active player builds it in the Mesa's first hour on at least AIR_SEEDS seeds. */
 export const AIR_SEEDS = 4;
 // the Mesa's steps and its outpost's (Tar Seep, part 3), which the active player wins first, as it wins Sandy Bend
@@ -62,6 +74,7 @@ if (arg('seed') == null) {
       // Tar Seep, its outpost (part 3): won within Sandy Bend's limit of getting there, as every outpost before it
       if (r.ts == null || r.ts > SB_MAX * 60) misses.push(`seed ${seed}: Tar Seep won at ${r.ts == null ? 'never' : (r.ts / 60).toFixed(1) + ' min'} (want within ${SB_MAX} min)`);
       for (const x of MESA_GOALS) if (r.goals[x.id] == null || r.goals[x.id] > x.within * 60) misses.push(`seed ${seed}: goal ${x.id} not done within ${x.within} min`);
+      for (const [id, [, b, c]] of Object.entries(r.stalls || {})) if (b >= STALL_FROM && c / b > SOLD_MOST) misses.push(`seed ${seed}: the Mesa's ${id} waited ${c} of ${b} minutes for a good the market sold meanwhile (want at most ${Math.round(100 * SOLD_MOST)}%)`); else if (b >= STALL_FROM && c / b > SOLD_MOST * .8) close.push(`seed ${seed}: the Mesa's ${id} waited ${c} of ${b} minutes for a good sold meanwhile`);
     }
   }
   // the variety report for the Mesa's first hour (part 2a): what each kind did over every seed, and where the Tesla Coil
@@ -93,7 +106,25 @@ if (arg('seed') == null) {
   for (const x of ['deeds', 'wave', 'coins']) if (arg(x) != null) F[x] = +arg(x);
   const now = () => g.stats.steps * .25, out = { capital: now() };
   g.bus.on('goal:done', e => { goals[e.id] ??= now(); });
-  out.pick = capitalPick(g, out, now, t => Object.values(g.towns).filter(x => x !== t));
+  // the freight planes' loads (the airfield, part 2): how many, and the coins paid for the bought ones
+  const freight = { loads: 0, bought: 0, coins: 0, goods: {} };
+  g.bus.on('air:freight', e => { freight.loads++; if (!e.from) { freight.bought++; freight.coins += e.coins; } freight.goods[e.good] = (freight.goods[e.good] || 0) + 1; });
+  const pick0 = capitalPick(g, out, now, t => Object.values(g.towns).filter(x => x !== t)), stalls = {};
+  let lastMin = -1, sold0 = {};
+  // each minute in the Mesa: every workshop built there, and whether it stands stalled
+  out.pick = (g2, t, r) => {
+    pick0(g2, t, r);
+    const m = g2.towns.mesa, at = Math.floor(now() / 60);
+    if (!m || at === lastMin) return;
+    lastMin = at;
+    // [stalled, built, stalled while the market sold its good this minute]
+    const sold = { ...((g2.shared.market || {}).sold || {}) };
+    for (const id of TOWNS.mesa.buildings) if (m.level(id) > 0 && Object.keys(BUILDINGS[id].inputs).length) {
+      const x = stalls[id] ||= [0, 0, 0], st = stallOf(g2, m, id); x[1]++;
+      if (st) { x[0]++; if ((sold[st.good] || 0) - (sold0[st.good] ?? sold[st.good] ?? 0) > 1) x[2]++; }
+    }
+    sold0 = sold;
+  };
   console.log(`founding rule: Falls wave ${F.wave}, deeds ${F.deeds || 0}, coins ${k(F.coins)}, Rail Office ${F.nodes.transport}`);
   console.log(`seed ${SEED}: from ${(now() / 3600).toFixed(2)} h of play, purse ${k(g.town.coins)}`);
   toMesa(SEED, g, STRATEGY, out, now, { saveMinutes: arg('save') == null ? undefined : +arg('save'), log: ([h, purse, all, best, rail, deeds, pays]) => console.log(`  ${h} h: purse ${k(purse)}, ${k(all)} a minute, Falls best wave ${best}, Rail Office ${rail}, deeds ${deeds}, the Falls' charter pays ${pays}`) });
@@ -107,7 +138,9 @@ if (arg('seed') == null) {
     console.log(`  Mesa breaches ${out.mesa.breaches.join(',') || 'none'}, best wave ${m.bestWave}, towers ${m.towers.map(t => t.kind[0] + t.level).join(' ')}`);
     console.log(`  buildings ${TOWNS.mesa.buildings.filter(b => m.level(b)).map(b => b + ' ' + m.level(b)).join(', ')}`);
     const A = out.mesa.air;
+    console.log(`  stalled minutes of built: ${Object.entries(stalls).map(([id, [a, b, c]]) => id + ' ' + a + '/' + b + ' (' + c + ' with its good sold)').join(', ')}`);
+    console.log(`  freight: ${freight.loads} loads (${freight.bought} bought for ${k(freight.coins)} coins) ${JSON.stringify(freight.goods)}, Mesa made ${JSON.stringify(Object.fromEntries(Object.entries(m.made || {}).map(([x, n]) => [x, Math.round(n)])))}`);
     console.log(`  Airfield ${A && A.built != null ? 'built ' + Math.round((A.built - out.mesaFound) / 60) + ' min after the Mesa, patrol moved ' + A.moves + ' times, minutes over ' + Object.entries(A.where).map(([id, n]) => id + ' ' + n).join(', ') : 'not built'}`);
   }
-  console.log('result ' + JSON.stringify({ seed: SEED, falls: fallsAt, found: out.mesaFound, held: out.mHeld || 0, signed: out.mSigned, w10: out.mesa ? out.mesa.w10 : null, early: out.mesa ? out.mesa.breaches.filter(w => w <= 3) : [], ts: out.ts ? out.ts.won : null, tsBreaches: out.ts ? out.ts.breaches : [], log: out.mLog, goals, dealt: out.mesa ? { ...out.mesa.dealt, ...(out.mesa.airDealt.planes ? { planes: out.mesa.airDealt.planes } : {}) } : {}, bought: out.mesa ? out.mesa.bought : {}, air: out.mesa ? out.mesa.air : null }));
+  console.log('result ' + JSON.stringify({ seed: SEED, falls: fallsAt, found: out.mesaFound, held: out.mHeld || 0, signed: out.mSigned, w10: out.mesa ? out.mesa.w10 : null, early: out.mesa ? out.mesa.breaches.filter(w => w <= 3) : [], ts: out.ts ? out.ts.won : null, tsBreaches: out.ts ? out.ts.breaches : [], log: out.mLog, goals, dealt: out.mesa ? { ...out.mesa.dealt, ...(out.mesa.airDealt.planes ? { planes: out.mesa.airDealt.planes } : {}) } : {}, bought: out.mesa ? out.mesa.bought : {}, air: out.mesa ? out.mesa.air : null, freight, stalls }));
 }

@@ -497,6 +497,13 @@ export const EXPLAINERS = [
     when: h => h.level('motorworks') > 0, at: () => ({ air: true }),
   },
   {
+    // freight (the airfield, part 2): once the Airfield stands, also for one built before this card came
+    id: 'freight', town: 'mesa', now: true, covers: ['freight'],
+    title: 'Freight planes',
+    text: 'A plane can fly freight instead of patrolling. Tap the Airfield, then Freight. If no town has the goods to spare, the plane buys them with coins.',
+    when: h => h.airBuilt, at: () => ({ air: true }),
+  },
+  {
     id: 'mesa-boss', town: 'mesa', now: true, covers: ['boss:skypirate'],
     title: 'The pirate airship',
     text: 'Wave 20 brings a pirate airship. Only a Tesla Coil can hit it up high. At half health its crew slides down to the road. Then it flies low, and every tower can hit it.',

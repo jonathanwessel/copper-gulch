@@ -10,6 +10,7 @@ import { sayable } from '../audio/speech.js';
 import { EXPLAINERS } from '../data/explainers.js';
 import { FOES } from '../data/foes.js';
 import { militia } from '../core/arms.js';
+import { airBuilt } from '../core/air.js';
 import { lostBoss, autoOpen, autoOf } from '../core/automation.js';
 import { unlocked } from '../core/economy.js';
 import { BUILDINGS } from '../data/buildings.js';
@@ -62,6 +63,7 @@ export function helper(town, game = null) {
     workerOut: town.arms && town.arms.t > 1 ? (militia(town)[0] || {}).id || null : null,
     // a boss on the road, with its bar showing, for the boss bar's explainer
     bossUp: (ws.foes || []).some(f => FOES[f.kind] && FOES[f.kind].boss && f.hp > 0) && (typeof document === 'undefined' || !!(document.getElementById('bossBar') && !document.getElementById('bossBar').hidden)),
+    airBuilt: !!game && airBuilt(game), // the Airfield stands (its freight card)
     autoResearch: !!game && autoOpen(game, 'research'), // the University stands: Auto-research is open in every town (owner, 2026-11-20)
     bossLost: !!game && lostBoss(town) && autoOpen(game, 'retry') && !autoOf(game, town).retry,
     // another town (not a won outpost) with towers keeps fighting out of sight

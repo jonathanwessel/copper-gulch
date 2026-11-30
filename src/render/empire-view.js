@@ -23,7 +23,7 @@ import { GOODS } from '../data/goods.js';
 import { pathOf, trackOf, shedOf, fleet as timetable, startFleet, stepFleet, placeFleet, wantFor, busy, SHAPE, LANE } from './empire-trains.js';
 import { capitalOpen } from '../core/capital.js';
 import { Planes } from './air.js';
-import { patrolOf } from '../core/air.js';
+import { patrolOf, jobCount } from '../core/air.js';
 import { makeCity, makeInstitution, cityState } from '../assets/models/capital.js';
 import { CITY } from '../data/capital.js';
 import { rectDist, gateDist, polyDist, blockers, mesaPlan, flavor, camp, routeKind, duneHeight, turnOf, toMap, footprint, spokeLine, plazaArc, STATION_R, ROUTE_CLEAR } from './empire-plan.js';
@@ -464,7 +464,7 @@ export function startEmpireView(canvas, game, { onTap = () => {}, onFrame = () =
     }
     if ((sync -= dt) <= 0) { sync = 1; placeSites(); placeRoutes(); }
     rollWagons(api.paused ? 0 : dt, t);
-    { const p = patrolOf(game); if (p && at[p]) planes.at(at[p][0], at[p][1]); planes.update(api.paused ? 0 : dt, !!(p && at[p])); }
+    { const p = patrolOf(game); if (p && at[p]) planes.at(at[p][0], at[p][1]); planes.update(api.paused ? 0 : dt, p && at[p] ? jobCount(game, 'patrol') : 0); }
     if (dio.capital) placeCity(capSite); // a founding shows at once, not on the next sync
     riseCity(dt);
     ring.visible = !!selected;

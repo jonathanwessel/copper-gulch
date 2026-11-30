@@ -259,3 +259,16 @@ test('the price rows on the Goods sheet (clarity fix 8aa)', () => {
   assert.equal(paysLine('2 coins each'), 'Pays 2 coins each');
   assert.deepEqual([.9, .5, .1, 1.1, 1.5, 2].map(m => moveArrows(m).words), ['Pays a little less', 'Pays less', 'Pays much less', 'Pays a little more', 'Pays more', 'Pays much more']);
 });
+
+test('the Airfield plane jobs and freight line (the airfield, part 2)', async () => {
+  const { JOB_WORDS, PATROL_HEAD, freightWords } = await import('../src/ui/air.js');
+  assert.deepEqual(JOB_WORDS, { patrol: ['Patrol', 'Shoots raiders over one town'], freight: ['Freight', 'Brings goods to buildings that run out'] });
+  assert.equal(PATROL_HEAD, 'Patrol over');
+  for (const [a, b] of Object.values(JOB_WORDS)) { assert.deepEqual(textIssues(a), [], a); assert.deepEqual(textIssues(b), [], b); assert.ok(b.split(' ').length <= 8, b); }
+  const g = air => ({ shared: { air: { built: true, jobs: ['patrol', 'freight'], ...air } } });
+  assert.equal(freightWords({ shared: { air: { built: true, jobs: ['patrol', 'patrol'] } } }), '', 'no freight plane, no line');
+  assert.equal(freightWords(g({ last: null })), 'No building has run out yet.');
+  assert.equal(freightWords(g({ last: { town: 'mesa', good: 'aluminum', n: 1200, coins: 32760, from: null } })), 'Last trip brought 1.2K aluminum to Thunder Mesa. It cost 32.8K coins.');
+  assert.equal(freightWords(g({ last: { town: 'mesa', good: 'rubber', n: 300, coins: 0, from: 'tarseep' } })), 'Last trip brought 300 rubber to Thunder Mesa from Tar Seep.');
+  for (const s of [freightWords(g({ last: null })), freightWords(g({ last: { town: 'mesa', good: 'rubber', n: 300, coins: 0, from: 'tarseep' } }))]) assert.deepEqual(textIssues(s), [], s);
+});

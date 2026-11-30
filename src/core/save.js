@@ -5,7 +5,7 @@
 
 import { GOALS } from '../data/goals.js';
 
-export const SAVE_VERSION = 31;
+export const SAVE_VERSION = 32;
 
 /* MIGRATIONS[n] turns a version-n save into version n+1. Version 0 is the bare game object with no wrapper. */
 export const MIGRATIONS = {
@@ -237,6 +237,15 @@ export const MIGRATIONS = {
     g.shared = g.shared || {};
     g.shared.air = g.shared.air || { built: false, patrol: null, clock: 0 };
     return { ...s, v: 31, game: g };
+  },
+  // v32: each of the Airfield's planes has a job, patrol or freight (the airfield, part 2). A built Airfield from
+  // before keeps every plane on patrol, as it flew.
+  31: s => {
+    const g = s.game || {};
+    g.shared = g.shared || {};
+    const a = g.shared.air = g.shared.air || { built: false, patrol: null, clock: 0 };
+    a.jobs = Array.isArray(a.jobs) ? a.jobs : ['patrol', 'patrol']; a.trip = a.trip || 0; a.flown = a.flown || {}; a.last = a.last || null;
+    return { ...s, v: 32, game: g };
   },
 };
 

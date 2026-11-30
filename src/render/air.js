@@ -61,10 +61,13 @@ export class Planes {
   }
   /* Circle over this point (the map: the place they patrol). */
   at(x, z) { this.c.set(x, 0, z); }
-  /* Move them on: they circle at their own speed, one on each side of the loop. */
+  /* Move them on: they circle at their own speed, one on each side of the loop. on: how many to show (the planes on
+     patrol, the airfield part 2), or true for every one. */
   update(dt, on) {
-    if (this.group.visible !== on) this.group.visible = on;
-    if (!on) return;
+    const n = on === true ? this.list.length : Math.max(0, Math.min(this.list.length, +on || 0));
+    if (this.group.visible !== n > 0) this.group.visible = n > 0;
+    this.list.forEach((g, k) => { if (g.visible !== k < n) g.visible = k < n; });
+    if (!n) return;
     this.a += dt * .42;
     this.list.forEach((g, k) => {
       const a = this.a + k * Math.PI, r = this.r * (k ? .8 : 1);
