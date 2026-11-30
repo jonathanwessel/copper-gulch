@@ -509,6 +509,34 @@ async function shot(pg, f, size) {
   await pg.screenshot({ path: f }); wrote.push(f);
   const top = await pg.evaluate(() => { const w = document.getElementById('wave'), r = w && w.getBoundingClientRect(); return r && r.height > 0 && getComputedStyle(w).visibility !== 'hidden' ? Math.round(r.top) : null; });
   if (top !== null) (waveTops[size] ||= []).push([path.basename(f), top]);
+  // every red dot on a button or a map label sits whole on its corner and on the screen: the back button's dot sat inside
+  // it, since the button clipped its name (clarity fix 8aj). Read from the dot's own box, worked out from its style
+  const dots = await pg.evaluate(() => {
+    const out = [];
+    for (const n of document.querySelectorAll('.btn.dot, .mapbadge.dot')) {
+      const r = n.getBoundingClientRect(); if (!r.width || n.closest('[hidden]')) continue;
+      const cs = getComputedStyle(n), d = getComputedStyle(n, '::after');
+      if (d.content === 'none' || d.display === 'none') continue;
+      const w = parseFloat(d.width), h = parseFloat(d.height), pr = r.right - parseFloat(cs.borderRightWidth), pt = r.top + parseFloat(cs.borderTopWidth);
+      const box = { l: pr - parseFloat(d.right) - w, t: pt + parseFloat(d.top), r: pr - parseFloat(d.right), b: pt + parseFloat(d.top) + h };
+      const cx = (box.l + box.r) / 2, cy = (box.t + box.b) / 2, name = n.id || n.dataset.site || n.textContent.trim().slice(0, 12);
+      if (Math.abs(cx - r.right) > 4 || Math.abs(cy - r.top) > 4) out.push(name + ' dot off its corner (' + Math.round(cx - r.right) + ',' + Math.round(cy - r.top) + ')');
+      else if (cs.overflow !== 'visible') out.push(name + ' clips its dot');
+      else if (box.t < -.5 || box.r > innerWidth + .5) out.push(name + ' dot off the screen');
+    }
+    return out.join(', ');
+  });
+  if (dots) errs.push(size + ': ' + path.basename(f) + ' red dots: ' + dots);
+  // the map card stops at a line's edge above its pinned Play, and shades the bar while more lies below (clarity fix 8ai:
+  // in landscape the town card's last line sat half under Play with nothing to say there was more)
+  const foot = await pg.evaluate(() => {
+    const c = document.querySelector('#mapCard:not([hidden])'), pin = c && c.querySelector(':scope > .row:has(> #mapPlay, > #mapFound)');
+    if (!pin || c.scrollTop > 2 || c.scrollHeight - c.clientHeight <= 4) return '';
+    const p = pin.getBoundingClientRect(), cut = [...c.children].filter(n => n !== pin && n.getClientRects().length).find(n => { const r = n.getBoundingClientRect(); return r.top < p.top - 1 && r.bottom > p.top + 3; });
+    if (cut) return '"' + cut.textContent.slice(0, 30) + '" half under Play';
+    return c.classList.contains('morepin') ? '' : 'more below Play with no shade';
+  });
+  if (foot) errs.push(size + ': ' + path.basename(f) + ' the map card foot: ' + foot);
   // a goal's tag names a building the player can see: the building's point is never under a top bar button (clarity fix
   // 8p: in landscape the Mesa's Oil Derrick sat under the goal strip and its tag pointed at an empty plot)
   const hid = await pg.evaluate(() => {

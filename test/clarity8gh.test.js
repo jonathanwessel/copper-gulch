@@ -33,9 +33,9 @@ test('8h (4): the raiders card leads with where they are, never a total its rows
 
 test('8g (3): a town at its wall counts the upgrades it asks for, as the strip does', () => {
   const t = { lost: { ups: 0 } };
-  assert.equal(wallUpsWords(t), '8 times');
-  t.lost.ups = 5; assert.equal(wallUpsWords(t), '3 more times');
-  t.lost.ups = 7; assert.equal(wallUpsWords(t), '1 more time');
+  assert.equal(wallUpsWords(t), '8 tower upgrades');
+  t.lost.ups = 5; assert.equal(wallUpsWords(t), '3 more tower upgrades');
+  t.lost.ups = 7; assert.equal(wallUpsWords(t), '1 more tower upgrade');
   t.lost.ups = 9; assert.equal(wallUpsWords(t), '');
 });
 

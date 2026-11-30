@@ -8,7 +8,8 @@
           retry (seconds before an empty spot on the board looks again). */
 /* The Capital in one sentence, on its map card and its own card before it is built (review of 2026.11.23-9: two
    sentences there read as a manual). */
-export const CAPITAL_ABOUT = 'Send goods here for coins and Influence, which buys upgrades for every town.';
+// clarity fix 8ai: "Influence, which buys upgrades for every town" read as a manual
+export const CAPITAL_ABOUT = 'Goods sent here earn coins and Influence for upgrades in every town.';
 export const CAPITAL_DEF = {
   name: 'Capital',               // the map label's name too (review of 2026.11.20-10: "Capital" against "The Capital")
   short: 'Capital',

@@ -52,7 +52,7 @@ try {
     await page.setViewportSize({ width: w, height: h }); await sleep(700);
     const out = [];
     out.push(...(await check(page)), ...(await dotsSeen(page)), ...(await uncovered(page)));
-    const cut = await page.evaluate(() => [document.querySelector('#placeBar .townname'), document.getElementById('backBtn'), document.querySelector('#wave .winfo')]
+    const cut = await page.evaluate(() => [document.querySelector('#placeBar .townname'), document.querySelector('#backBtn .bname'), document.querySelector('#wave .winfo')]
       .filter(x => x && !x.hidden && x.scrollWidth > x.clientWidth + 1).map(x => x.textContent).join(' and '));
     if (cut) out.push('cut: ' + cut);
     const side = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1 ? 'sideways scroll ' + document.documentElement.scrollWidth : '');

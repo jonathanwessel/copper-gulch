@@ -3,6 +3,14 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.11.30-3',
+    lines: [
+      'On the map, a won outpost has a gold star before its name, in place of the word Won.',
+      'A long town card on the map stops at a whole line above Play, with a shadow when there is more to scroll.',
+      'The red dot on the back button sits on its corner, like the dots on every other button.',
+    ],
+  },
+  {
     v: '2026.11.30-2',
     lines: [
       'When timber runs short, a big Sawmill no longer takes it all. The Kiln and the Smelter get their share and keep working.',

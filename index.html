@@ -140,9 +140,10 @@ html.no3d body { background: var(--bg); }
 .place > * { pointer-events: auto; }
 .place .townname { pointer-events: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
 .place .btn { flex: none; min-height: 34px; padding: 4px 10px; white-space: nowrap; }
-.place .backbtn { flex: 0 1 auto; min-width: 0; max-width: 11em; overflow: hidden; text-overflow: ellipsis; }
-.place .backbtn.dot { padding-right: 16px; } /* its dot sits inside, since the name clips (it was cut off unseen until clarity fix 5 gave it more to say) */
-.place .backbtn.dot::after { top: 3px; right: 3px; width: 8px; height: 8px; border-width: 1px; }
+/* its name clips in its own span, so its dot sits on its corner as on every button (clarity fix 8aj: it sat inside) */
+.place .backbtn { flex: 0 1 auto; min-width: 0; max-width: 11em; display: inline-flex; align-items: center; justify-content: center; }
+.place .backbtn::before { flex: none; }
+.place .backbtn .bname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .backbtn::before { content: ""; display: inline-block; width: 6px; height: 10px; margin-right: 6px; background: currentColor; clip-path: polygon(100% 0, 100% 100%, 0 50%); vertical-align: -1px; }
 .place .btn[hidden], .townname[hidden] { display: none; }
 /* a phone: tighter boxes so "Copper Gulch", Map and "Dry Creek" fit beside the coins */
@@ -153,7 +154,6 @@ html.no3d body { background: var(--bg); }
   .place .backbtn::before { margin-right: 4px; }
   .place.tight .townname, .place.tight .btn { font-size: .76rem; } /* two long names: smaller type before any name is cut (src/ui/play.js, fitPlace) */
   .place.tight .btn { padding: 4px 6px; }
-  .place.tight .backbtn.dot { padding-right: 14px; }
 }
 .hudrow .btn { min-height: 34px; padding: 4px 10px; white-space: nowrap; }
 .hudrow .btn.on { background: var(--gold); color: #1d120c; box-shadow: inset 2px 2px 0 #ffe08a, inset -2px -2px 0 #a8801a, 2px 2px 0 var(--line); }
@@ -398,7 +398,7 @@ html.flat .tag { position: static; transform: none !important; }
    cut at the bottom in landscape; clarity fix 8v: Sell spare came above Upgrade in landscape and below it elsewhere) */
 .card > .buybar:not(.pathbar) { order: 99; margin-bottom: -12px; } /* it takes the card's foot padding, as it does when pinned, so a few px of padding never count as more below (8v) */
 .card.more::after { content: ''; position: sticky; bottom: -12px; z-index: 2; height: 18px; margin: -26px -12px 0; pointer-events: none; background: linear-gradient(rgba(14, 9, 6, 0), rgba(14, 9, 6, .55)); }
-.card.morepin > .row:has(> #buy), .card.morepin > .buybar { box-shadow: 0 -3px 0 rgba(22, 15, 11, .35), 0 -24px 16px -8px rgba(14, 9, 6, .8); }
+.card.morepin > .row:has(> #buy), .card.morepin > .buybar, #mapCard.morepin > .row:has(> #mapPlay, > #mapFound) { box-shadow: 0 -3px 0 rgba(22, 15, 11, .35), 0 -24px 16px -8px rgba(14, 9, 6, .8); }
 .card > .buybar { display: grid; gap: 6px; }
 .card > .buybar.pathbar { position: static; margin: 0; padding: 0; border-top: 0; box-shadow: none; }
 .card > .buybar .costrow { margin-top: 0; }
@@ -550,11 +550,15 @@ html.flat .tag { position: static; transform: none !important; }
 .mapbadge .minc { color: var(--good); display: inline-block; min-width: 9ch; text-align: left; font-variant-numeric: tabular-nums; } /* "· +29/s" to "· +3.9K/s" in one width */
 .mapbadge .mline .minc::before { content: "· "; color: var(--ink); } /* "Wave 10 · +29/s" */
 .mapbadge .minc:empty { display: none; }
+/* a won outpost's line has no wave word, so it starts with its vault or coins, with no dot before them (clarity fix 8ai) */
+.mapbadge .mline.nowave > span:empty { display: none; }
+.mapbadge .mline.nowave .mvault > span:first-child, .mapbadge .mline.nowave .mvault[hidden] + .minc::before { display: none; }
 /* the waves' state (src/ui/state.js): a mark, one fixed-width word with tabular digits, and a thin bar along the bottom */
 .mapbadge .mstate { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; color: var(--muted); }
 .mapbadge .mstate[hidden], .mapbadge .sbar[hidden] { display: none; }
 .mapbadge .smark { display: inline-block; width: 9px; height: 9px; flex: none; }
 .mapbadge .smark svg { display: block; width: 100%; height: 100%; fill: currentColor; }
+.mapbadge b .mwon { display: inline-block; vertical-align: 0; margin-right: 4px; color: var(--gold); } .mapbadge b .mwon[hidden] { display: none; } /* a won outpost's star (clarity fix 8ai) */
 .mapbadge .sword { display: inline-block; width: 12ch; text-align: left; font-variant-numeric: tabular-nums; }
 .mapbadge .mstate[data-state="fight"] { color: var(--copper-hi); }
 .mapbadge .mstate[data-state="fight"] .smark { animation: markPulse 1.6s ease-in-out infinite; }

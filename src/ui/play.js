@@ -79,13 +79,16 @@ export function mountPlay(root, game, viewApi, shell = {}) {
   // no 3D view: no map to fly over, so Map lists the places instead
   mapBtn.addEventListener('click', () => { if (shell.map && shell.view) shell.map(); else openPlaces(); });
   const backBtn = el('button', 'btn small backbtn'); backBtn.id = 'backBtn'; backBtn.hidden = true;
+  // its name clips in a span of its own, so the button can show its dot on its corner as every button does (clarity fix
+  // 8aj: the dot sat inside the button, since the whole button clipped its name)
+  const backName = el('span', 'bname'); backBtn.append(backName);
   backBtn.addEventListener('click', () => { const b = game.back; if (b && shell.go) shell.go(b); });
   place.append(name, mapBtn, backBtn);
   const paintPlace = () => {
     const b = game.back, next = nextTowns(game);
     if (backBtn.hidden !== !b) backBtn.hidden = !b;
     setText(name, town.def.short || town.def.name); // the short name, as the map and the back button say it (review of 2026.11.19-4), so all three fit on a phone
-    if (b) { const s = TOWNS[b].short || TOWNS[b].name; setText(backBtn, s); if (backBtn.dataset.town !== b) { backBtn.dataset.town = b; backBtn.setAttribute('aria-label', 'Back to ' + s); } backBtn.classList.toggle('dot', !!needsYou(game, b)); }
+    if (b) { const s = TOWNS[b].short || TOWNS[b].name; setText(backName, s); if (backBtn.dataset.town !== b) { backBtn.dataset.town = b; backBtn.setAttribute('aria-label', 'Back to ' + s); } backBtn.classList.toggle('dot', !!needsYou(game, b)); }
     const show = mapOpen(game); if (mapBtn.hidden !== !show) mapBtn.hidden = !show;
     // one source with the map's labels and the goal strip (needsYou, clarity fix 5)
     mapBtn.classList.toggle('dot', mapDot(game, town.id));
@@ -98,7 +101,7 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     const sig = name.textContent + '|' + (backBtn.hidden ? '' : backBtn.textContent + backBtn.className) + '|' + mapBtn.hidden + '|' + left.clientWidth;
     if (sig === placeSig) return; placeSig = sig;
     place.classList.remove('tight');
-    if ([name, backBtn].some(n => !n.hidden && n.scrollWidth > n.clientWidth + 1)) place.classList.add('tight');
+    if ((!name.hidden && name.scrollWidth > name.clientWidth + 1) || (!backBtn.hidden && backName.scrollWidth > backName.clientWidth + 1)) place.classList.add('tight');
   };
   const store = town.def.store || 'vault'; // what raiders ride for here: the vault, or an outpost's stockpile
   // the wave: its number, the vault's strength, and the countdown with a button to call it early

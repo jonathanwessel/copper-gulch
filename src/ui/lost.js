@@ -7,11 +7,12 @@ import { willRetry, retryState, autoOf } from '../core/automation.js';
 import { bossWave, atWall, nextBoss } from '../core/defense.js';
 import { WALL_UPS } from '../core/goals.js';
 
-/* The upgrades a town at its wall still asks for, as the strip counts them (RESUME_WALL): "8 times", "3 more times"
+/* The upgrades a town at its wall still asks for, as the strip counts them (RESUME_WALL): "8 tower upgrades", "3 more
+   tower upgrades" (clarity fix 8ai: "upgrade its towers 8 times" read as 8 upgrades or 8 each)
    (clarity fix 8g: the card said "Tap towers and upgrade them" while the strip right under it counted 0 / 8 upgrades). */
 export function wallUpsWords(town) {
   const done = Math.min(WALL_UPS, (town.lost && town.lost.ups) || 0), n = WALL_UPS - done;
-  return n <= 0 ? '' : n + (done ? ' more' : '') + (n === 1 ? ' time' : ' times');
+  return n <= 0 ? '' : n + (done ? ' more' : '') + (n === 1 ? ' tower upgrade' : ' tower upgrades');
 }
 
 /* Keep trying the boss never holds: it climbs back to the wave before the one lost and plays there until a tower goes
@@ -64,7 +65,8 @@ export function retryLine(game, town) {
   // it names Auto, whose switch does this, so a town beside it On hold after the same loss reads as the switch off,
   // not a second rule (review of 2026.11.23-10)
   // and that it went back, so Fighting a lower wave beside it reads right (review of 2026.11.23-13)
-  return here + ' lost wave ' + w + ' and went back. Auto tries it again after a tower goes up a level.';
+  // what happens next, not how Auto works (clarity fix 8ai: "Auto tries it again after a tower goes up a level" read as a manual)
+  return here + ' lost wave ' + w + ' and went back. It tries again after the next tower upgrade.';
 }
 /* The warning line on the town's map card while its waves are on hold: what happened and the wave it went back to
    (review of 2026.11.20-4: "got through. The vault is full again." read as a contradiction). */
@@ -73,6 +75,6 @@ export function lostLine(town) {
   const l = town.lost || { why: 'vault' };
   // at its wall (lost twice with no new best wave between) it asks for upgrades first, as the strip there does
   // clarity fix 8f: "Back to wave 18 again" said back twice, and "Tap Play Copper Gulch" sat right above that button, so "Play it" points at it
-  if (atWall(town)) { const n = wallUpsWords(town); return whatHappened(town) + (l.back ? ' Back to wave ' + l.back + '.' : '') + (n ? ' Play it, upgrade its towers ' + n + ', then tap Resume waves.' : ' Play it and tap Resume waves.'); }
+  if (atWall(town)) { const n = wallUpsWords(town); return whatHappened(town) + (l.back ? ' Back to wave ' + l.back + '.' : '') + (n ? ' Play it, make ' + n + ', then tap Resume waves.' : ' Play it and tap Resume waves.'); }
   return whatHappened(town) + (l.back ? ' Back to wave ' + l.back + '.' : '') + ' Tap Play ' + (town.def.short || town.def.name) + ', then Resume waves.'; // the button under it names the town (review of 2026.11.20-15)
 }

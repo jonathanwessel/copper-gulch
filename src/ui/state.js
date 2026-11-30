@@ -68,6 +68,8 @@ const PIX = {
   clock: ['.#####.', '#..#..#', '#..#..#', '#..##.#', '#.....#', '#.....#', '.#####.'],
   pause: ['.##.##.', '.##.##.', '.##.##.', '.##.##.', '.##.##.', '.##.##.', '.##.##.'],
   flag: ['#####..', '######.', '#####..', '#......', '#......', '#......', '#......'],
+  // a won outpost's star before its name on the map (clarity fix 8ai)
+  star: ['...#...', '..###..', '#######', '.#####.', '..###..', '.##.##.', '##...##'],
 };
 const PATHS = Object.fromEntries(Object.entries(PIX).map(([k, rows]) => [k, rows.map((row, y) => [...row].map((c, x) => (c === '#' ? `M${x} ${y}h1v1h-1z` : '')).join('')).join('')]));
 /* An <i> holding the mark's svg; setMark swaps it in place. */

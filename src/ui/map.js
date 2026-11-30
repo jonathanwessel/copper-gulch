@@ -18,6 +18,7 @@ import { treeCalls, influence, nodeCost, founded as instFounded } from '../core/
 import { capitalAsk } from '../core/goals.js';
 import { retryState } from '../core/automation.js';
 import { atWall } from '../core/defense.js';
+import { cardFoot } from './cardfoot.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const setText = (n, s) => { if (n.textContent !== s) n.textContent = s; };
@@ -26,6 +27,8 @@ const shortOf = id => id === 'capital' ? 'Capital' : TOWNS[id].short || TOWNS[id
 /* A won outpost out of play sends its goods to the town in play and earns next to nothing itself (review 2026-11-18:
    Dry Creek's label read +0/s once won). */
 const sendsOnly = info => !!(info.won && !info.inPlay && info.income < .1);
+/* A won outpost's label line starts with its vault or its coins, with no wave word (clarity fix 8ai). */
+export const wonLabel = info => !!(info && info.won);
 /* A place's card says what it is, before and after it opens, so the word outpost is known wherever it shows
    (review of 2026.11.19-6: "Outposts" on the Capital meant nothing next to open outposts that never said it). */
 const whatIs = id => (TOWNS[id].kind === 'outpost' ? 'An outpost that makes ' : 'Makes '); // a town: its name is the heading (review of 2026.11.20-3: "A town that makes")
@@ -312,6 +315,8 @@ export function mountMap(root, game, view, shell) {
   // the capitol's place on screen, for toasts to keep off (placeToast in src/ui/play.js); never takes a touch
   const keep = el('div', 'mapkeep'); keep.setAttribute('aria-hidden', 'true');
   ui.append(badges, hud, card, banner, keep);
+  // more below the pinned Play: a shade above it, and the card stops at a row's edge (clarity fix 8ai)
+  const foot = cardFoot(card, ':scope > .row:has(> #mapPlay, > #mapFound)');
   root.append(ui);
 
   back.addEventListener('click', () => shell.back());
@@ -322,7 +327,7 @@ export function mountMap(root, game, view, shell) {
   const badge = {};
   for (const s of view.sites) {
     const b = el('button', 'mapbadge'); b.dataset.site = s.id;
-    const nm = el('b', '', shortOf(s.id)), line = el('span', 'mline'), vault = el('span', 'mvault'), fill = el('span', 'vnum'), extra = el('span', 'minc');
+    const nm = el('b', '', shortOf(s.id)), won = markEl('smark mwon'), line = el('span', 'mline'), vault = el('span', 'mvault'), fill = el('span', 'vnum'), extra = el('span', 'minc');
     vault.append(el('span', '', '·'), heart(), fill); // the wave bar's heart and count, "♥ 12" (review of 2026.11.20-14; review of 2026.11.20-13: a bar with no word)
     // the waves' state on its own row: a mark, a word in a fixed cell and a thin bar (owner, 2026-11-20: "In map view it's
     // hard to see the status of the waves in each city"); a crowded label keeps the mark beside its name
@@ -333,7 +338,10 @@ export function mountMap(root, game, view, shell) {
     badges.append(b);
     // the Capital's contract: the good's picture before its count (clarity fix 8x)
     const gpic = el('i', 'gicon mgood'); gpic.hidden = true;
-    badge[s.id] = { b, line, vault, fill, extra, wave: el('span'), st, mark, word, bar, barFill, gpic };
+    // a won outpost's gold star before its name: the word Won beside Raid now was flagged twice, and with no word the
+    // label read as a town under attack (clarity fix 8ai), so a picture says it
+    setMark(won, 'star'); won.hidden = true; nm.prepend(won);
+    badge[s.id] = { won, b, line, vault, fill, extra, wave: el('span'), st, mark, word, bar, barFill, gpic };
     badge[s.id].line.prepend(gpic, badge[s.id].wave, vault);
   }
 
@@ -347,7 +355,7 @@ export function mountMap(root, game, view, shell) {
     openId = id; card.hidden = false; card.dataset.site = id; paintCard();
     view.select(id === 'income' ? null : id); acc = 1;
   }
-  function close() { cardBox = null; view.select(null); openId = null; cap = null; card.hidden = true; card.replaceChildren(); delete card.dataset.site; delete card.dataset.sig; }
+  function close() { foot.reset(); cardBox = null; view.select(null); openId = null; cap = null; card.hidden = true; card.replaceChildren(); delete card.dataset.site; delete card.dataset.sig; }
   const head = (text, sub) => { const h = el('div', 'cardhead'), x = el('button', 'btn small', 'Close'); x.id = 'mapClose'; x.addEventListener('click', close); h.append(el('h2', '', text)); if (sub) h.append(el('span', 'lv', sub)); h.append(x); return h; };
   const stat = (label, value, cls = '') => { const r = el('div', 'stat static ' + cls); r.append(el('span', '', label), el('b', '', value)); return r; };
   function paintCard() {
@@ -491,7 +499,9 @@ export function mountMap(root, game, view, shell) {
       B.b.classList.toggle('locked', !info && !(s.id === 'capital' && capitalOpen(game)) && !lockedRules(game, s.id).ready);
       if (info) {
         const ss = siteState(game, s.id), st = !!ss && ss.state === 'hold'; // the state row says On hold (owner, 2026-11-20)
-        setText(B.wave, info.won ? 'Won' : 'Wave ' + info.wave);
+        // a won outpost's label has no word for it: its flag and "Raid in" say it, and "Won" beside "Raid now" was flagged
+        // twice (clarity fix 8ai, after 8ab and 8af), so by the twice-flagged rule the word went; its card still says Won
+        setText(B.wave, wonLabel(info) ? '' : 'Wave ' + info.wave); B.line.classList.toggle('nowave', wonLabel(info)); if (B.won.hidden !== !wonLabel(info)) B.won.hidden = !wonLabel(info);
         paintState(s.id, B, ss);
         // a town on hold shows its status in place of the vault bar, which refilled when it dropped back (review of
         // 2026.11.20-9: the bar poked out of "Wave 18 · Tries again soon")
@@ -714,7 +724,7 @@ export function mountMap(root, game, view, shell) {
         // the play screen's minute of income keeps counting on the map (clarity fix 10), and the top bar reads it as the town's does
         setText(coinNum, fmtLive(game.town.coins)); setText(inc, '+' + fmtLive(coins1().total) + '/s');
       }
-      if (openId && acc === 0) paintCard(); // with the badges, so a card and its label read the same rate (review of 2026.11.19-5: 2.5 beside +1.9/s)
+      if (openId && acc === 0) { paintCard(); foot.tick(openId); } // with the badges, so a card and its label read the same rate (review of 2026.11.19-5: 2.5 beside +1.9/s)
     },
     destroy() { offLost(); offDone(); offMiss(); ui.remove(); },
   };

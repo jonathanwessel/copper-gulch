@@ -209,7 +209,7 @@ const placeBar = page => page.evaluate(() => {
   const kids = [...bar.children].filter(n => !n.hidden).map(n => n.getBoundingClientRect());
   return { name: bar.querySelector('.townname').textContent, map: !mp.hidden, back: bk.hidden ? '' : bk.textContent, label: bk.getAttribute('aria-label'), dot: bk.classList.contains('dot'),
     oneRow: kids.every(k => Math.abs(k.top + k.height / 2 - kids[0].top - kids[0].height / 2) < 3), inside: r.left >= 0 && r.right <= innerWidth + .5, big: [bk, mp].every(b => b.hidden || b.getBoundingClientRect().height >= 30),
-    whole: [bar.querySelector('.townname'), bk].every(n => n.hidden || n.scrollWidth <= n.clientWidth + 1), // no name cut short
+    whole: [bar.querySelector('.townname'), bk.querySelector('.bname')].every(n => n.hidden || n.scrollWidth <= n.clientWidth + 1), // no name cut short
     canvases: document.querySelectorAll('canvas#view').length, active: CG.game.active };
 });
 async function run() {
@@ -1428,7 +1428,7 @@ async function run() {
           const wait = ms => new Promise(r => setTimeout(r, ms)), { TOWNS } = await import('./src/data/towns/index.js');
           const names = Object.values(TOWNS).map(d => d.short || d.name).sort((a, b) => b.length - a.length), me = CG.game.town.def, bk = TOWNS[CG.game.back], keep = [me.short, bk.short];
           me.short = names[0]; bk.short = names[1]; await wait(700);
-          const n = document.querySelector('#placeBar .townname'), b = document.getElementById('backBtn');
+          const n = document.querySelector('#placeBar .townname'), b = document.querySelector('#backBtn .bname');
           const out = [n, b].filter(x => !x.hidden && x.scrollWidth > x.clientWidth + 1).map(x => x.textContent).join(' and ');
           me.short = keep[0]; bk.short = keep[1]; return out ? out + ' (' + names[0] + ', ' + names[1] + ')' : '';
         });
@@ -1438,7 +1438,7 @@ async function run() {
           const wait = ms => new Promise(r => setTimeout(r, ms)), { TOWNS } = await import('./src/data/towns/index.js');
           const names = Object.values(TOWNS).map(d => d.short || d.name).sort((a, b) => b.length - a.length), me = CG.game.town.def, bk = TOWNS[CG.game.back], keep = [me.short, bk.short];
           me.short = names[0]; bk.short = names[1]; await wait(700);
-          const n = document.querySelector('#placeBar .townname'), b = document.getElementById('backBtn');
+          const n = document.querySelector('#placeBar .townname'), b = document.querySelector('#backBtn .bname');
           const out = [n, b].filter(x => !x.hidden && x.scrollWidth > x.clientWidth + 1).map(x => x.textContent).join(' and ');
           me.short = keep[0]; bk.short = keep[1]; return out;
         });
@@ -1450,7 +1450,7 @@ async function run() {
           const names = Object.values(TOWNS).map(d => d.short || d.name).sort((a, b) => b.length - a.length), me = CG.game.town.def, bk = TOWNS[CG.game.back], keep = [me.short, bk.short];
           me.short = names[0]; bk.short = names[1]; document.getElementById('backBtn').classList.add('dot'); await wait(700);
           const n = document.querySelector('#placeBar .townname'), b = document.getElementById('backBtn'), c = document.querySelector('.hudright .coins');
-          const out = [n, b].filter(x => !x.hidden && x.scrollWidth > x.clientWidth + 1).map(x => x.textContent);
+          const out = [n, b.querySelector('.bname')].filter(x => !x.hidden && x.scrollWidth > x.clientWidth + 1).map(x => x.textContent);
           if (c && b && !b.hidden && b.getBoundingClientRect().right > c.getBoundingClientRect().left - 2) out.push('the back button runs into the coins');
           me.short = keep[0]; bk.short = keep[1]; return out.join(' and ');
         });
