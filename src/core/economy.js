@@ -114,6 +114,10 @@ export const RAN_SECONDS = 3;
    that way is marked town.starved[id] = 'towers' (its card says so). WORKSHOP.spare false is the rule before
    2026.11.19-15 (tools/reserve.js compares them). */
 export const WORKSHOP = { spare: true };
+/* A short good is shared out among the workshops that use it by what each wants (produce). false: first come, first
+   served, the rule before 2026.11.30-2 (for A/B runs: setShareFair). */
+export let SHARE_FAIR = true;
+export const setShareFair = on => { SHARE_FAIR = !!on; };
 /* town.stall[id]: seconds a built workshop has run under STALL_SHARE of its rate for want of a good, held for towers or not (src/core/stall.js). */
 export const STALL_SHARE = .5, STALL_SECONDS = 20, STALL_MAX = 60;
 /* town.burst[id]: seconds left in which a workshop that ran short counts as running in bursts (bufferOf). Set on each short step, counted down while it runs. */
@@ -125,16 +129,32 @@ export function produce(town, dt) {
   // the workers are out fighting (Call to arms, src/core/arms.js): nothing is made
   if (town.arms && town.arms.t > 1e-9) { for (const id of Object.keys(ran)) ran[id] -= ran[id] * k; return; }
   const grid = buildingsOf(town).some(onGrid) ? gridOf(town).share : 1, keep = WORKSHOP.spare ? town.keepUse || {} : {};
+  // a good short for every workshop that uses it is shared out by what each one wants, never first come first served
+  // (2026.11.30-2: idle seed 4's Gulch held its timber at the towers' line for hours, and the Sawmill, first in line
+  // and raised by its foreman, took all that came in above it, so the Kiln and the Smelter stood and Iron Ridge's
+  // Boiler Shop and Locomotive Works starved after them)
+  const ask = {};
+  for (const id of buildingsOf(town)) {
+    const b = BUILDINGS[id], want = output(town, id) * dt;
+    if (!(want > 0) || isGrid(b.makes)) continue;
+    for (const g of Object.keys(b.inputs)) if (!isGrid(g)) ask[g] = (ask[g] || 0) + (onGrid(id) ? want * grid : want) * uses(town, id, g);
+  }
+  // each workshop in turn takes its part of what is there now, by its want against what every workshop still to come
+  // wants (ask counts down), so a good made earlier in the step still reaches the ones after it
+  const part = (g, mine, there) => (!SHARE_FAIR || !(ask[g] > there) ? Infinity : there * mine / ask[g]);
   for (const id of buildingsOf(town)) {
     const b = BUILDINGS[id], want = output(town, id) * dt;
     if (!(want > 0) || isGrid(b.makes)) { delete ran[id]; continue; } // power goes straight onto the grid
     let made = onGrid(id) ? want * grid : want;
     const need = Object.keys(b.inputs).filter(g => !isGrid(g)).map(g => [g, uses(town, id, g)]);
     let all = made;
+    const full = made;
     for (const [g, n] of need) {
-      all = Math.min(all, (town.goods[g] || 0) / n);
-      made = Math.min(made, Math.max(0, (town.goods[g] || 0) - (keep[g] || 0)) / n);
+      const have = town.goods[g] || 0, free = Math.max(0, have - (keep[g] || 0));
+      all = Math.min(all, have / n, part(g, full * n, have) / n);
+      made = Math.min(made, free / n, part(g, full * n, free) / n);
     }
+    for (const [g, n] of need) ask[g] -= full * n;
     if (made < want * .999) town.starved[id] = all >= want * .999 ? 'towers' : true;
     ran[id] = id in ran ? ran[id] + (made / dt - ran[id]) * k : made / dt;
     // short of a good, or held back for the towers (its maker is too small for both): climbs while short, falls twice as fast once it runs

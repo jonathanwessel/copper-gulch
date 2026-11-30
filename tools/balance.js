@@ -81,11 +81,17 @@ export function skyLeak(town) { const a = AIR_SEEN.get(town); return a && a.flew
 /* Road units inside a ring [lo, hi] around a spot (memoized per board: spot numbers repeat across towns, and a run
    that played Iron Ridge first used to read the Ridge's numbers for the Gulch's pads). A river town counts the river
    too, each lane weighted by the share of raiders that ride it (every boatEvery-th raider comes by boat), and a town
-   with a sky counts the sky lane only for a tower that reaches it (air), AIR_NEED times. */
+   with a sky counts the sky lane only for a tower that reaches it (air), AIR_NEED times.
+   Each memo works from the rounded numbers it is kept under (snap), never the exact ones: a memo kept under 3.46 that
+   held whatever reach in 3.455-3.465 came first gave a seed other numbers after another seed had run in the same
+   process (the climb probe's shared state box, PLAN.md M6b: seed 3 read Silver Falls never after seeds 1 and 2 and
+   at 463 minutes alone, from Iron Ridge's charter on). */
+export const snap = (x, d) => Math.round(x * 10 ** d) / 10 ** d;
 const COVER = new WeakMap();
 export function cover(town, spot, lo, hi, air = false) {
-  const b = town.def.board, shares = laneShares(town), need = air && b.sky ? AIR_NEED * (1 + AIR_LEAK * skyLeak(town)) : 0;
-  const key = spot + ':' + lo.toFixed(2) + ':' + hi.toFixed(2) + ':' + (air ? 1 : 0) + ':' + shares.map(x => x.toFixed(3)).join(',') + ':' + need.toFixed(2);
+  const b = town.def.board, shares = laneShares(town).map(x => snap(x, 3)), need = air && b.sky ? snap(AIR_NEED * (1 + AIR_LEAK * skyLeak(town)), 2) : 0;
+  lo = snap(lo, 2); hi = snap(hi, 2);
+  const key = spot + ':' + lo + ':' + hi + ':' + (air ? 1 : 0) + ':' + shares.join(',') + ':' + need;
   if (!COVER.has(b)) COVER.set(b, new Map());
   const m = COVER.get(b);
   if (!m.has(key)) {
@@ -103,7 +109,8 @@ export function cover(town, spot, lo, hi, air = false) {
    vault): the first point in reach and the middle of the stretch in reach (memoized like cover). */
 const ALONG = new WeakMap();
 export function along(town, spot, lo, hi) {
-  const b = town.def.board, key = spot + ':' + lo.toFixed(2) + ':' + hi.toFixed(2);
+  lo = snap(lo, 2); hi = snap(hi, 2);
+  const b = town.def.board, key = spot + ':' + lo + ':' + hi;
   if (!ALONG.has(b)) ALONG.set(b, new Map());
   const m = ALONG.get(b);
   if (!m.has(key)) {
@@ -208,7 +215,8 @@ export let PIERCE_LINE = 1;
 export let SHARP_BOSS = 2, SHARP_COVER = .03, SHARP_FROM = 6;
 const LINE = new WeakMap();
 export function lineShare(town, spot, hi) {
-  const b = town.def.board, key = spot + ':' + hi.toFixed(2);
+  hi = snap(hi, 2);
+  const b = town.def.board, key = spot + ':' + hi;
   if (!LINE.has(b)) LINE.set(b, new Map());
   const m = LINE.get(b);
   if (!m.has(key)) {

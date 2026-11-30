@@ -116,8 +116,23 @@ export function audit() {
   const manifest = JSON.parse(read('manifest.webmanifest'));
   for (const i of manifest.icons) if (!fs.existsSync(path.join(root, i.src))) problems.push('manifest icon missing: ' + i.src);
   for (const m of read('index.html').matchAll(/(?:href|src)="([^"#:]+)"/g)) if (!fs.existsSync(path.join(root, m[1]))) problems.push('index.html links a missing file: ' + m[1]);
-  problems.push(...chainRules(), ...explainerRules(), ...mapRules(), ...textRules(), ...tapRules(), ...nameRules(), ...capRules(), ...modelRules(), ...swallowRules(), ...meterRules(), ...articleRules(), ...bufferRules());
+  problems.push(...chainRules(), ...explainerRules(), ...mapRules(), ...textRules(), ...tapRules(), ...nameRules(), ...capRules(), ...modelRules(), ...swallowRules(), ...meterRules(), ...articleRules(), ...bufferRules(), ...memoRules());
   return { problems, unlisted };
+}
+
+/* A memo works from the numbers it is kept under (2026.11.30-2): the bots' road memos kept a number under a reach
+   rounded with toFixed and worked it out from whichever exact reach came first, so one seed read what another had left
+   in the same process (the climb probe's seed 3: Silver Falls never after seeds 1 and 2, 463 minutes alone). The core
+   shows nothing, so a rounded number there is only ever a key: it uses no toFixed. The bots' shared files build no
+   key with it (snap the number first and work from the snapped one). */
+export const MEMO_FILES = ['tools/balance.js', 'tools/firstplay.js', 'tools/idle.js'];
+export function memoRules(files = null) {
+  const out = [];
+  const core = files ? files.core : walk('src/core').filter(f => f.endsWith('.js')).map(f => [f, read(f)]);
+  for (const [f, text] of core) if (stripComments(text).includes('.toFixed(')) out.push(f + ' uses toFixed in the core, which shows nothing (a rounded key keeps whatever number came first)');
+  const bots = files ? files.bots : MEMO_FILES.map(f => [f, read(f)]);
+  for (const [f, text] of bots) text.split('\n').forEach((line, i) => { if (/\bkey\s*=(?!=)[^;]*\.toFixed\(/.test(stripComments(line))) out.push(f + ':' + (i + 1) + ' builds a key with toFixed, snap the number and work from the snapped one'); });
+  return out;
 }
 
 /* One number, one meter (clarity fix 8c): the coins a second on screen come from the income window (windowRates and

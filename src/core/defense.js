@@ -620,19 +620,22 @@ function waveEnd(game, town) {
 // --- the background battle -------------------------------------------------------------------------------------------
 /* A wave played out on a copy of the town, step by step, with a vault that never falls: what died and what got
    through, in order, with the time of each (seconds from the wave's start). The same wave against the same towers
-   always plays out the same way, so runs are kept per town data and reused (a won outpost's raids repeat all day). */
+   always plays out the same way, so runs are kept per town and reused (a won outpost's raids repeat all day). Kept per
+   town, never per town data, and keyed by the exact numbers: a run kept per town data under factors rounded to six
+   places served one game's run to the next game in the same process (the climb probe's shared state box, 2026.11.30-2;
+   tools/audit.js, memoRules). */
 const RUNS = new WeakMap();
 const RUN_KEEP = 48;
 const runKey = (town, planes = 0, payload = 0) => {
   const ws = town.waves, m = town.mods;
-  return [town.wave, planes, payload, ws.type, ws.gap, ws.queue.join(','), ...['towerDmg', 'towerRate', 'towerRange', 'blast', 'foeHp'].map(k => m.factor(k).toFixed(6)),
+  return [town.wave, planes, payload, ws.type, ws.gap, ws.queue.join(','), ...['towerDmg', 'towerRate', 'towerRange', 'blast', 'foeHp'].map(k => m.factor(k)),
     town.towers.map(t => t.spot + t.kind + t.level + (t.path || '') + (t.fork || '')).join(',')].join('|');
 };
 /* planes: the Airfield's planes over the town (planesOver), which play the run with the towers; payload: the level of
    their Bigger loads (upLevel), so a harder hit is a run of its own. */
 export function waveRun(town, planes = 0, payload = 0) {
-  const runs = RUNS.get(town.def) || new Map(), key = runKey(town, planes, payload);
-  RUNS.set(town.def, runs);
+  const runs = RUNS.get(town) || new Map(), key = runKey(town, planes, payload);
+  RUNS.set(town, runs);
   if (runs.has(key)) return runs.get(key);
   const c = Town.fromJSON(town.toJSON(), town.def);
   c.vault = { hp: 1e15, max: 1e15 };

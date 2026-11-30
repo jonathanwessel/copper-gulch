@@ -3,6 +3,12 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.11.30-2',
+    lines: [
+      'When timber runs short, a big Sawmill no longer takes it all. The Kiln and the Smelter get their share and keep working.',
+    ],
+  },
+  {
     v: '2026.11.30-1',
     lines: [
       'Tap the Airfield to upgrade it. More planes adds a plane.',
