@@ -116,7 +116,7 @@ export function audit() {
   const manifest = JSON.parse(read('manifest.webmanifest'));
   for (const i of manifest.icons) if (!fs.existsSync(path.join(root, i.src))) problems.push('manifest icon missing: ' + i.src);
   for (const m of read('index.html').matchAll(/(?:href|src)="([^"#:]+)"/g)) if (!fs.existsSync(path.join(root, m[1]))) problems.push('index.html links a missing file: ' + m[1]);
-  problems.push(...chainRules(), ...explainerRules(), ...mapRules(), ...textRules(), ...tapRules(), ...nameRules(), ...capRules(), ...modelRules(), ...swallowRules(), ...meterRules(), ...articleRules());
+  problems.push(...chainRules(), ...explainerRules(), ...mapRules(), ...textRules(), ...tapRules(), ...nameRules(), ...capRules(), ...modelRules(), ...swallowRules(), ...meterRules(), ...articleRules(), ...bufferRules());
   return { problems, unlisted };
 }
 
@@ -127,6 +127,15 @@ export function audit() {
 export function meterRules() {
   const out = [];
   for (const f of walk('src/ui').filter(f => f.endsWith('.js'))) read(f).split('\n').forEach((line, i) => { if (/meter\.(income|total)\b/.test(line)) out.push(f + ':' + (i + 1) + ' reads the coins of the map meter, read windowRates (one meter for coins on screen)'); });
+  return out;
+}
+/* One buffer (2026.11.29-5): what a town keeps for its own workshops is bufferOf in src/core/economy.js, and sales,
+   routes, contracts and freight read it. Four places each wrote the 10 seconds out, so when the Mesa's motors needed a
+   longer one only the market would have got it. No game code outside economy.js reads KEEP_SECONDS. */
+export function bufferRules() {
+  const out = [];
+  const slash = String.fromCharCode(92);
+  for (const f of walk('src').filter(f => f.endsWith('.js') && !f.split(slash).join('/').endsWith('core/economy.js'))) if (stripComments(read(f)).includes('KEEP_SECONDS')) out.push(f + ' reads KEEP_SECONDS, read bufferOf (one buffer for sales, routes, contracts and freight)');
   return out;
 }
 /* Code after a line comment never runs. A trailing comment followed by statements ("// why ; this.x = 1") is a bug

@@ -5,7 +5,7 @@
 
 import { GOALS } from '../data/goals.js';
 
-export const SAVE_VERSION = 32;
+export const SAVE_VERSION = 33;
 
 /* MIGRATIONS[n] turns a version-n save into version n+1. Version 0 is the bare game object with no wrapper. */
 export const MIGRATIONS = {
@@ -246,6 +246,13 @@ export const MIGRATIONS = {
     const a = g.shared.air = g.shared.air || { built: false, patrol: null, clock: 0 };
     a.jobs = Array.isArray(a.jobs) ? a.jobs : ['patrol', 'patrol']; a.trip = a.trip || 0; a.flown = a.flown || {}; a.last = a.last || null;
     return { ...s, v: 32, game: g };
+  },
+  // v33: town.burst, the seconds left in which a workshop that ran short counts as running in bursts, so the part it
+  // makes keeps two minutes of use (bufferOf, src/core/economy.js; the Airship Works box). An old save starts with none.
+  32: s => {
+    const g = s.game || {};
+    for (const t of Object.values(g.towns || {})) if (t && typeof t === 'object') t.burst = t.burst || {};
+    return { ...s, v: 33, game: g };
   },
 };
 

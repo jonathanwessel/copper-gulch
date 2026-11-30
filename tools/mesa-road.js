@@ -34,9 +34,14 @@ export const TESLA_SEEDS = 4;
    routes filled a yard only to its workshops' buffer, under what its towers held). A stall alone is no bug: a chain
    short of its maker stalls too (the Airship Works waits on motors 41-61% of its minutes, which the strip's stall step
    names), and the old Tire Works stalled 64%, so the stall share could not tell them apart. Seen red on the old route
-   rule: the Tire Works waited 57-64% of its minutes for rubber sold meanwhile on every seed; this build's most is the
-   Airship Works' 13-31% (a box in PLAN.md traces it). */
-export const SOLD_MOST = .45, STALL_FROM = 10;
+   rule: the Tire Works waited 57-64% of its minutes for rubber sold meanwhile on every seed. Then the Airship Works
+   waited 13-31%: the Mesa sold each short run of its Motor Works' motors down to 10 seconds of use (tools/airship-trace.js,
+   2026.11.29-5), fixed by KEEP_CHAIN while the maker runs in bursts (bufferOf, src/core/economy.js). A minute when the workshop is held back for the
+   towers (stallOf's held) is a wait for the towers, not the market, and is not counted: the market never sells under the
+   tower reserve, so its sales came at a moment the workshop ran, before a tower buy raised the reserve (the trace's
+   aluminum). Counted that way, this build's most is 7% (the Airship Works, 2 of 27 minutes); the last release, from the
+   same six Falls-era games, read 10-23% and fails .15 on 4 of 6 seeds. */
+export const SOLD_MOST = .15, STALL_FROM = 10;
 /* The Airfield (the airfield part 1): the active player builds it in the Mesa's first hour on at least AIR_SEEDS seeds. */
 export const AIR_SEEDS = 4;
 // the Mesa's steps and its outpost's (Tar Seep, part 3), which the active player wins first, as it wins Sandy Bend
@@ -121,7 +126,7 @@ if (arg('seed') == null) {
     const sold = { ...((g2.shared.market || {}).sold || {}) };
     for (const id of TOWNS.mesa.buildings) if (m.level(id) > 0 && Object.keys(BUILDINGS[id].inputs).length) {
       const x = stalls[id] ||= [0, 0, 0], st = stallOf(g2, m, id); x[1]++;
-      if (st) { x[0]++; if ((sold[st.good] || 0) - (sold0[st.good] ?? sold[st.good] ?? 0) > 1) x[2]++; }
+      if (st) { x[0]++; if (!st.held && (sold[st.good] || 0) - (sold0[st.good] ?? sold[st.good] ?? 0) > 1) x[2]++; }
     }
     sold0 = sold;
   };

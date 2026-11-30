@@ -19,7 +19,7 @@
 import { AIR } from '../data/air.js';
 import { GOODS } from '../data/goods.js';
 import { BUILDINGS } from '../data/buildings.js';
-import { buildingsOf, demand, output, uses, KEEP_SECONDS } from './economy.js';
+import { buildingsOf, demand, output, uses, bufferOf } from './economy.js';
 import { stallOf } from './stall.js';
 import { eventFactor } from './market.js';
 
@@ -102,7 +102,7 @@ export function freightNeed(game) {
   return { town: best.town, id: best.id, good: best.good, need: output(t, best.id) * uses(t, best.id, best.good) * AIR.load };
 }
 /* What a place could give of a good without its own workshops or towers going short (a route's spare). */
-const spareOf = (t, g) => (t.goods[g] || 0) - (demand(t)[g] || 0) * KEEP_SECONDS - ((t.keep || {})[g] || 0);
+const spareOf = (t, g) => (t.goods[g] || 0) - bufferOf(t, g) - ((t.keep || {})[g] || 0);
 /* What buying n of a good far away costs: AIR.markup times its base price, with a boom or a bust. */
 export const freightPrice = (game, good, n) => n * GOODS[good].price * AIR.markup * eventFactor(game, good);
 /* One freight plane's trip: the load it would fly now, { town, good, n, coins, from } (from: a place, or null when

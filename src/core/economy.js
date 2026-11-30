@@ -6,6 +6,11 @@ import { GOODS } from '../data/goods.js';
 import { sell, sellMode, sellsNow, eventFactor, held } from './market.js';
 
 export const KEEP_SECONDS = 10; // a workshop's inputs are kept for this many seconds of its use, never sold
+/* A part the town makes in a workshop of its own for another of its own workshops (the Mesa's motors for its Airship
+   Works) keeps KEEP_CHAIN seconds of their use instead while that maker runs in bursts (bufferOf: a Motor Works held back while the
+   towers' aluminum comes first, src/core/defense.js, reserves), and with 10 seconds kept the market sold each burst's
+   motors while the Airship Works then waited minutes for the next (tools/airship-trace.js, 2026.11.29-5). */
+export const KEEP_CHAIN = 120;
 
 /* The buildings this town can have, in production order (suppliers before their consumers). */
 export function buildingsOf(town) {
@@ -60,6 +65,20 @@ export function build(game, town, id) {
   return true;
 }
 
+/* How much of a good the town keeps for its own workshops, never sold, shipped or flown away: KEEP_SECONDS of their
+   use, or KEEP_CHAIN for a part one of its own workshops makes while that maker runs in bursts: it ran short in the
+   last BURST_SECONDS (town.burst). Only then: a steady chain keeps 10 seconds, since its buffer grows with every level,
+   and two minutes of the Ridge's pig iron, steel, rails and boilers held from the market cost the newcomer the coins of
+   its towers (Silver Falls never opened on 3 of 12 seeds of tools/climb-probe.js, against 0 of 12). The stall counter
+   is no memory for it: it falls to 0 within 30 seconds of a run, and the market then sold the run's motors. Sales,
+   routes, contracts and freight all read it. */
+export function bufferOf(town, g, need = demand(town)) {
+  const w = need[g] || 0;
+  if (!(w > 0)) return 0;
+  const burst = town.burst || {};
+  const own = buildingsOf(town).some(id => BUILDINGS[id].makes === g && town.level(id) > 0 && Object.keys(BUILDINGS[id].inputs).length && (burst[id] || 0) > 0);
+  return w * (own ? KEEP_CHAIN : KEEP_SECONDS);
+}
 /* Units per second each good is used by the town's workshops at full supply. */
 export function demand(town) {
   const d = {};
@@ -97,9 +116,11 @@ export const RAN_SECONDS = 3;
 export const WORKSHOP = { spare: true };
 /* town.stall[id]: seconds a built workshop has run under STALL_SHARE of its rate for want of a good, held for towers or not (src/core/stall.js). */
 export const STALL_SHARE = .5, STALL_SECONDS = 20, STALL_MAX = 60;
+/* town.burst[id]: seconds left in which a workshop that ran short counts as running in bursts (bufferOf). Set on each short step, counted down while it runs. */
+export const BURST_SECONDS = 300;
 export function produce(town, dt) {
   town.starved = {};
-  const stall = town.stall ||= {};
+  const stall = town.stall ||= {}, burst = town.burst ||= {};
   const ran = town.ran ||= {}, k = 1 - Math.exp(-dt / RAN_SECONDS);
   // the workers are out fighting (Call to arms, src/core/arms.js): nothing is made
   if (town.arms && town.arms.t > 1e-9) { for (const id of Object.keys(ran)) ran[id] -= ran[id] * k; return; }
@@ -120,6 +141,7 @@ export function produce(town, dt) {
     if (Object.keys(b.inputs).length) {
       const short = !!town.starved[id] && ran[id] < want / dt * STALL_SHARE;
       stall[id] = Math.max(0, Math.min(STALL_MAX, (stall[id] || 0) + (short ? dt : -2 * dt)));
+      if (short) burst[id] = BURST_SECONDS; else if (burst[id]) { burst[id] = Math.max(0, burst[id] - dt); if (!burst[id]) delete burst[id]; }
     }
     if (made <= 0) continue;
     for (const [g, n] of need) town.goods[g] -= made * n;
@@ -179,7 +201,7 @@ export function ship(game, from, dt) {
     const want = demand(to);
     for (const g of to.def.imports) {
       if (GOODS[g].town !== from.id) continue;
-      const spare = (from.goods[g] || 0) - (need[g] || 0) * KEEP_SECONDS - (keep[g] || 0);
+      const spare = (from.goods[g] || 0) - bufferOf(from, g, need) - (keep[g] || 0);
       const n = Math.min(spare, fillTo(to, g, want) - (to.goods[g] || 0));
       if (!(n > 1e-9)) continue;
       from.goods[g] -= n; to.addGood(g, n);
@@ -200,7 +222,7 @@ export function sellSurplus(game, town, dt) {
   const need = demand(town), keep = town.keep || {}, extra = {}, imports = (town.def && town.def.imports) || [];
   for (const g of Object.keys(town.goods)) {
     if (town.sell[g] === false || imports.includes(g)) continue;
-    const n = town.goods[g] - (need[g] || 0) * KEEP_SECONDS - (keep[g] || 0);
+    const n = town.goods[g] - bufferOf(town, g, need) - (keep[g] || 0);
     if (n > 1e-9) extra[g] = n;
   }
   for (const to of feedTowns(game, town)) feed(game, town, to, extra);
@@ -218,10 +240,10 @@ export const economy = {
   id: 'economy',
   init(town) {
     const s = town.def && town.def.start;
-    town.made = {}; town.sell = {}; town.starved = {}; town.drawn = {}; town.shipped = {}; town.stall = {};
+    town.made = {}; town.sell = {}; town.starved = {}; town.drawn = {}; town.shipped = {}; town.stall = {}; town.burst = {};
     // a new town's start coins go into the purse once; a charter starts the town over but never touches the purse
     if (s) { if (!town.charters) town.coins += s.coins || 0; Object.assign(town.buildings, s.buildings || {}); }
   },
-  load(town) { town.made ||= {}; town.sell ||= {}; town.starved ||= {}; town.drawn ||= {}; town.shipped ||= {}; town.stall ||= {}; },
+  load(town) { town.made ||= {}; town.sell ||= {}; town.starved ||= {}; town.drawn ||= {}; town.shipped ||= {}; town.stall ||= {}; town.burst ||= {}; },
   step(town, dt, game) { produce(town, dt); sellSurplus(game, town, dt); town.recent = (town.recent || 0) * Math.exp(-dt / RECENT_SECONDS); },
 };

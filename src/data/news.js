@@ -3,6 +3,13 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.11.29-5',
+    lines: [
+      'When a building keeps stopping and starting, your town now saves what it makes for your other buildings instead of selling it.',
+      'The Airship Works and the Automobile Plant in Thunder Mesa stop to wait for motors less often.',
+    ],
+  },
+  {
     v: '2026.11.29-4',
     lines: [
       'When a building needs goods that no town makes, the Goal at the top sends you to build what makes them.',

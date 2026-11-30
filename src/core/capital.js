@@ -20,7 +20,7 @@ import { CAPITAL_DEF } from '../data/capital.js';
 import { GOODS } from '../data/goods.js';
 import { BUILDINGS } from '../data/buildings.js';
 import { Rng } from './rng.js';
-import { demand, output, isOutpost, importers, KEEP_SECONDS } from './economy.js';
+import { demand, output, isOutpost, importers, bufferOf } from './economy.js';
 
 const C = CAPITAL_DEF.contracts, KINDS = C.kinds;
 export const capitalOf = game => game.shared.capital;
@@ -68,7 +68,7 @@ export function spareRate(game, town, good) {
 }
 /* What a town can send right now: its stock above its workshops' buffer and its tower reserve. */
 export function spareNow(town, good) {
-  return Math.max(0, (town.goods[good] || 0) - (demand(town)[good] || 0) * KEEP_SECONDS - ((town.keep || {})[good] || 0));
+  return Math.max(0, (town.goods[good] || 0) - bufferOf(town, good) - ((town.keep || {})[good] || 0));
 }
 
 /* Goods a contract can ask for now: made goods (not raw) of an open town (not an outpost) that it has to spare. */

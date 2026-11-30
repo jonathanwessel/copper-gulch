@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, loadGame } from '../src/core/setup.js';
 import { encode, decode, migrate, SAVE_VERSION } from '../src/core/save.js';
-import { KEEP_SECONDS, demand } from '../src/core/economy.js';
+import { KEEP_SECONDS, demand, bufferOf } from '../src/core/economy.js';
 import { foundTown } from '../src/core/empire.js';
 import { capitalOf, capitalOpen, capitalNext, canFoundCapital, foundCapital, takeContract, dropContract, contractGoods, spareRate, spareNow, claim, nice } from '../src/core/capital.js';
 import { mapSites, lockedRules, mapCalls } from '../src/core/map.js';
@@ -102,7 +102,7 @@ test('the tower reserve is kept, and a good with nothing to spare is never asked
   takeContract(g, o.id);
   // what it can send is its stock above the workshops' buffer and the tower reserve (the defense sets town.keep each step)
   t.goods[o.good] = 500; t.keep = { [o.good]: 120 };
-  assert.ok(Math.abs(spareNow(t, o.good) - (500 - 120 - (demand(t)[o.good] || 0) * KEEP_SECONDS)) < 1e-6);
+  assert.ok(Math.abs(spareNow(t, o.good) - (500 - 120 - bufferOf(t, o.good))) < 1e-6);
   t.keep = { [o.good]: 1e9 };
   assert.equal(spareNow(t, o.good), 0, 'nothing below the reserve');
   claim(g, t);
