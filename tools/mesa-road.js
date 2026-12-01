@@ -10,6 +10,9 @@
 // the last minute, the Falls' best wave, the Rail Office's upgrades, the deeds held and what the Falls' charter would pay.
 // --snap starts from the game an hour into the Falls kept in .checks/mesa-snap-<seed>.json (tools/mesa-probe.js writes
 // it), for trying numbers; --deeds, --wave and --coins try another founding rule in this process only.
+// --nudge K (with --snap) draws K numbers from every town's random stream first: a change that should not touch the Mesa,
+// so three nudges of one build show how much the gates move by luck alone (the sold-meanwhile gate's luck box). A nudged
+// or --tag run writes .checks/mesa-road-<tag>-<seed>.txt and keeps no Radium snap. --first F plays seeds F to F+N-1.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -21,6 +24,7 @@ import { TOWNS } from '../src/data/towns/index.js';
 import { GOALS } from '../src/data/goals.js';
 import { BUILDINGS } from '../src/data/buildings.js';
 import { stallOf } from '../src/core/stall.js';
+import { soldVerdict } from './sold-gate.js';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const k = n => n >= 1e9 ? (n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : Math.round(n / 1e3) + 'K';
@@ -40,8 +44,11 @@ export const TESLA_SEEDS = 4;
    towers (stallOf's held) is a wait for the towers, not the market, and is not counted: the market never sells under the
    tower reserve, so its sales came at a moment the workshop ran, before a tower buy raised the reserve (the trace's
    aluminum). Counted that way, this build's most is 7% (the Airship Works, 2 of 27 minutes); the last release, from the
-   same six Falls-era games, read 10-23% and fails .15 on 4 of 6 seeds. */
-export const SOLD_MOST = .15, STALL_FROM = 10;
+   same six Falls-era games, read 10-23% and fails .15 on 4 of 6 seeds. Since the gate's luck box the line is judged on
+   the pool of every seed's minutes, and one seed alone only over twice the line (tools/sold-gate.js, which says why),
+   and a held minute counts when another place sold the good that minute: the Mesa's own market never sells under its
+   reserve, but the old route rule left its yard under what its towers hold while Tar Seep sold the rest, and with every
+   held minute left out the gate read its Tire Works at 1 of 58 minutes (seen green on the bug it was built for). */
 /* The Airfield (the airfield part 1): the active player builds it in the Mesa's first hour on at least AIR_SEEDS seeds. */
 export const AIR_SEEDS = 4, PLANES_MAX = .25;
 // the Mesa's steps and its outpost's (Tar Seep, part 3), which the active player wins first, as it wins Sandy Bend
@@ -51,9 +58,10 @@ if (arg('seed') == null) {
   // the parent: six seeds side by side, then the gates
   const me = fileURLToPath(import.meta.url), t0 = Date.now(), pass = process.argv.slice(2);
   fs.mkdirSync('.checks', { recursive: true });
+  const tag = arg('tag', arg('nudge') != null ? 'n' + arg('nudge') : null), first = +arg('first', 1);
   const runs = await Promise.all(Array.from({ length: +arg('seeds', SEEDS) }, (_, i) => new Promise(done => {
-    const s = i + 1, file = path.join('.checks', 'mesa-road-' + s + '.txt'), out = fs.openSync(file, 'w');
-    const p = spawn(process.execPath, [me, '--seed', String(s), ...pass], { stdio: ['ignore', out, out] });
+    const s = first + i, file = path.join('.checks', 'mesa-road-' + (tag ? tag + '-' : '') + s + '.txt'), out = fs.openSync(file, 'w');
+    const p = spawn(process.execPath, [me, '--seed', String(s), ...pass.filter((x, j, a) => x !== '--first' && a[j - 1] !== '--first')], { stdio: ['ignore', out, out] });
     p.on('exit', code => {
       fs.closeSync(out);
       const txt = fs.readFileSync(file, 'utf8'), line = txt.split(/\r?\n/).find(l => l.startsWith('result '));
@@ -79,9 +87,12 @@ if (arg('seed') == null) {
       // Tar Seep, its outpost (part 3): won within Sandy Bend's limit of getting there, as every outpost before it
       if (r.ts == null || r.ts > SB_MAX * 60) misses.push(`seed ${seed}: Tar Seep won at ${r.ts == null ? 'never' : (r.ts / 60).toFixed(1) + ' min'} (want within ${SB_MAX} min)`);
       for (const x of MESA_GOALS) if (r.goals[x.id] == null || r.goals[x.id] > x.within * 60) misses.push(`seed ${seed}: goal ${x.id} not done within ${x.within} min`);
-      for (const [id, [, b, c]] of Object.entries(r.stalls || {})) if (b >= STALL_FROM && c / b > SOLD_MOST) misses.push(`seed ${seed}: the Mesa's ${id} waited ${c} of ${b} minutes for a good the market sold meanwhile (want at most ${Math.round(100 * SOLD_MOST)}%)`); else if (b >= STALL_FROM && c / b > SOLD_MOST * .8) close.push(`seed ${seed}: the Mesa's ${id} waited ${c} of ${b} minutes for a good sold meanwhile`);
     }
   }
+  // no workshop waits for a good the market sold meanwhile, judged on the pool of every seed's minutes (tools/sold-gate.js)
+  { const v = soldVerdict(runs.filter(x => x.r).map(({ seed, r }) => ({ seed, stalls: r.stalls })));
+    console.log('Mesa first hour, minutes a workshop waited for a good sold meanwhile, over every seed: ' + Object.entries(v.pooled).map(([id, [c, b]]) => id + ' ' + c + '/' + b).join(', '));
+    misses.push(...v.misses); close.push(...v.close); }
   // the variety report for the Mesa's first hour (part 2a): what each kind did over every seed, and where the Tesla Coil
   // was built; no kind does more than SHARE_MAX of the damage (the town gate of tools/balance.js)
   const dealt = {}, built = {};
@@ -103,7 +114,10 @@ if (arg('seed') == null) {
   const SEED = +arg('seed'), STRATEGY = arg('strategy', 'active'), t0 = Date.now();
   const snapFile = path.join('.checks', 'mesa-snap-' + SEED + '.json');
   let g, goals = {}, fallsAt = null;
-  if (process.argv.includes('--snap') && fs.existsSync(snapFile)) g = loadGame(decode(fs.readFileSync(snapFile, 'utf8')).game);
+  if (process.argv.includes('--snap') && fs.existsSync(snapFile)) {
+    g = loadGame(decode(fs.readFileSync(snapFile, 'utf8')).game);
+    for (const t of Object.values(g.towns)) for (let i = 0; i < +arg('nudge', 0); i++) t.rng.u32();
+  }
   else {
     const e = empire(SEED, 'active', { capital: true, falls: true });
     if (!e.game.towns.falls) { console.log(`seed ${SEED}: Silver Falls never opened`); process.exit(1); }
@@ -118,26 +132,36 @@ if (arg('seed') == null) {
   const freight = { loads: 0, bought: 0, coins: 0, goods: {} };
   g.bus.on('air:freight', e => { freight.loads++; if (!e.from) { freight.bought++; freight.coins += e.coins; } freight.goods[e.good] = (freight.goods[e.good] || 0) + 1; });
   const pick0 = capitalPick(g, out, now, t => Object.values(g.towns).filter(x => x !== t)), stalls = {};
-  let lastMin = -1, sold0 = {};
+  let lastMin = -1, sold0 = {}, else0 = {};
+  // sale coins of a good by every place but the Mesa, since load (town.tally, src/core/town.js)
+  const soldElse = (g2, good) => Object.values(g2.towns).reduce((a, x) => a + (x.id === 'mesa' ? 0 : (x.tally || {})['sale:' + good] || 0), 0);
   // each minute in the Mesa: every workshop built there, and whether it stands stalled
   out.pick = (g2, t, r) => {
     pick0(g2, t, r);
     const m = g2.towns.mesa, at = Math.floor(now() / 60);
     if (!m || at === lastMin) return;
     lastMin = at;
-    // [stalled, built, stalled while the market sold its good this minute]
-    const sold = { ...((g2.shared.market || {}).sold || {}) };
+    // [stalled, built, stalled while the market sold its good this minute]. A minute held for the towers counts only
+    // when another place sold the good: the Mesa's own market never sells under its tower reserve, but a route that
+    // leaves the Mesa's yard under what its towers hold while the maker sells the rest is the bug this gate is for (the
+    // sold-meanwhile gate's luck box: with held minutes left out, the old route rule's Tire Works read 1 of 58 minutes)
+    const sold = { ...((g2.shared.market || {}).sold || {}) }, els = {};
     for (const id of TOWNS.mesa.buildings) if (m.level(id) > 0 && Object.keys(BUILDINGS[id].inputs).length) {
       const x = stalls[id] ||= [0, 0, 0], st = stallOf(g2, m, id); x[1]++;
-      if (st) { x[0]++; if (!st.held && (sold[st.good] || 0) - (sold0[st.good] ?? sold[st.good] ?? 0) > 1) x[2]++; }
+      if (!st) continue;
+      x[0]++;
+      if (st.held) { const e = els[st.good] ??= soldElse(g2, st.good); if (e - (else0[st.good] ?? e) > 0) x[2]++; }
+      else if ((sold[st.good] || 0) - (sold0[st.good] ?? sold[st.good] ?? 0) > 1) x[2]++;
     }
     sold0 = sold;
+    else0 = {};
+    for (const good of Object.keys(sold)) else0[good] = soldElse(g2, good);
   };
   console.log(`founding rule: Falls wave ${F.wave}, deeds ${F.deeds || 0}, coins ${k(F.coins)}, Rail Office ${F.nodes.transport}`);
   console.log(`seed ${SEED}: from ${(now() / 3600).toFixed(2)} h of play, purse ${k(g.town.coins)}`);
   toMesa(SEED, g, STRATEGY, out, now, { saveMinutes: arg('save') == null ? undefined : +arg('save'), log: ([h, purse, all, best, rail, deeds, pays]) => console.log(`  ${h} h: purse ${k(purse)}, ${k(all)} a minute, Falls best wave ${best}, Rail Office ${rail}, deeds ${deeds}, the Falls' charter pays ${pays}`) });
   // the game an hour into the Mesa, which tools/radium-road.js plays on from (Radium Springs part 1b)
-  if (out.mesa && STRATEGY === 'active') fs.writeFileSync(path.join('.checks', 'radium-snap-' + SEED + '.json'), encode(g, 0));
+  if (out.mesa && STRATEGY === 'active' && arg('nudge') == null && arg('tag') == null) fs.writeFileSync(path.join('.checks', 'radium-snap-' + SEED + '.json'), encode(g, 0));
   const found = out.mesaFound == null ? 'never' : (out.mesaFound / 3600).toFixed(2) + ' h';
   const w10 = out.mesa && out.mesa.w10 != null ? (out.mesa.w10 / 60).toFixed(1) + ' min' : 'never';
   console.log(`seed ${SEED} ${STRATEGY}: Thunder Mesa founded at ${found} (want ${MESA_AT[0]}-${MESA_AT[1]} h), held ${Math.round((out.mHeld || 0) / 60)} min to save, Mesa wave 10 at ${w10} (want ${MESA_W10[0]}-${MESA_W10[1]}) after ${MESA_PLAY} min there, took ${((Date.now() - t0) / 60000).toFixed(1)} min`);
