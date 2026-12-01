@@ -575,10 +575,11 @@ async function shot(pg, f, size) {
     const c = document.querySelector('#card:not([hidden])');
     if (!c || c.scrollTop > 2 || c.scrollHeight - c.clientHeight <= 4) return '';
     const pin = c.querySelector(':scope > .buybar:not(.pathbar), :scope > .row:has(> #buy)'), cr = c.getBoundingClientRect();
-    // the foot of a card with no pinned bar (an upgrade pick) is box 8an's: its trim still misses in five shots
-    if (!pin) return '';
+    // the foot of a card with no pinned bar (an upgrade pick) too, since clarity fix 8an found why its trim missed: a
+    // tappable stat row is a button whose label and number are lines of their own that fit, while its box ran under
+    // the foot, so a button counts as one line here and in lineBoxes
     const edge = pin ? pin.getBoundingClientRect().top : cr.bottom - parseFloat(getComputedStyle(c).borderBottomWidth), out = []; // and its 10 px shade (SHADE)
-    const walk = n => { for (const k of n.children) { if (k === pin || !k.getClientRects().length) continue; const cs = getComputedStyle(k); if (cs.visibility === 'hidden' || cs.position === 'absolute') continue; const kids = [...k.children]; if (!kids.length || kids.every(x => getComputedStyle(x).display.startsWith('inline'))) { const r = k.getBoundingClientRect(); const act = !pin && k.closest('.option, .row'); if ((k.textContent.trim() || k.matches('button, .switch')) && r.top < edge - 3 && r.bottom > edge - 10 + 3 && !(act && act.querySelector('button.btn'))) out.push(k.textContent.trim().slice(0, 30)); } else walk(k); } };
+    const walk = n => { for (const k of n.children) { if (k === pin) continue; const cs = getComputedStyle(k); if (cs.display === 'contents') { walk(k); continue; } if (!k.getClientRects().length) continue; if (cs.visibility === 'hidden' || cs.position === 'absolute') continue; const kids = [...k.children]; if (!kids.length || (!pin && k.matches('button, .switch')) || kids.every(x => getComputedStyle(x).display.startsWith('inline'))) { const r = k.getBoundingClientRect(); const act = !pin && k.closest('.option, .row'); if ((k.textContent.trim() || k.matches('button, .switch')) && r.top < edge - 3 && r.bottom > edge - 10 + 3 && !(act && act.querySelector('button.btn'))) out.push(k.textContent.trim().slice(0, 30)); } else walk(k); } };
     walk(c);
     return out.length ? '"' + out[0] + '" half under its ' + (pin ? 'price bar' : 'foot') + ' or its shade' : '';
   });

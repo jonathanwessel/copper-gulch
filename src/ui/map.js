@@ -13,9 +13,9 @@ import { heart } from './heart.js';
 import { lostLine, lostToast, retryLine } from './lost.js';
 import { capitalOpen, capitalOf, foundCapital } from '../core/capital.js';
 import { CAPITAL_DEF, CAPITAL_ABOUT } from '../data/capital.js';
-import { capitalPanel, contractDone, contractMissed, sentShare, influenceWords, capitalWord } from './capital.js';
+import { capitalPanel, contractDone, contractMissed, sentShare, influenceWords, capitalWord, intoCapital } from './capital.js';
 import { treeCalls, influence, nodeCost, founded as instFounded } from '../core/tree.js';
-import { capitalAsk } from '../core/goals.js';
+import { capitalAsk, charterAsk } from '../core/goals.js';
 import { retryState } from '../core/automation.js';
 import { atWall } from '../core/defense.js';
 import { cardFoot } from './cardfoot.js';
@@ -75,6 +75,29 @@ function ruleText(game, r, short = false) {
   if (r.kind === 'win') return short ? 'Win ' + shortOf(r.town) : 'It opens when you win ' + nameOf(r.town) + '.';
   return short ? 'Coming later' : 'The Capital will be built here.';
 }
+
+/* A locked town's deeds line, under its deeds row while short: the town whose charter the strip asks for
+   (charterAsk, the strip's own charter step), so the card and the strip name one town (clarity fix 8ao: Radium's "22
+   deeds" said nothing of a charter in Thunder Mesa while What's new said to sign one). */
+export function deedsLine(game, id) {
+  const f = id === 'capital' ? CAPITAL_DEF.found : TOWNS[id].found, p = f ? charterAsk(game, { f, name: nameOf(id) }) : null;
+  if (!p) return 'Tap Perks in a town to sign a charter. That town starts over at wave 1 and you get deeds.'; // says what a charter does (review of 2026.11.20-14)
+  const nm = TOWNS[p.town.id].name; // the button's own name, and the town that starts over named (fresh-eyes read of 2026.12.01-3: "sign its charter" and "It starts over")
+  return 'Tap Perks in ' + nm + ', then tap Sign the charter. ' + nm + ' starts over at wave 1 and you get deeds.';
+}
+/* A Capital building's upgrades row says where that building stands and, once it is built, what the next upgrade
+   takes, inside the row (clarity fix 8ao: "University upgrades 2 / 4" never said the Capital, and "Next upgrade 239 /
+   25 Influence" in a row of its own read as one more thing the town needs). next: { have, need } or null. */
+export function nodesRow(game, r) {
+  const nc = !r.done && capitalOpen(game) && instFounded(game, r.inst) ? nodeCost(game, r.inst) : null;
+  return { where: 'In the Capital', next: nc === null ? null : { have: Math.floor(influence(game)), need: nc, ok: influence(game) + 1e-9 >= nc } };
+}
+/* The Start button of a place that can be founded, there from the first look (clarity fix 8ao: a card with only Close
+   never said a Start button comes). One state, one source, lockedRules' ready: until then a small gray Start (short)
+   sits in the card's head beside Close, where "Not open yet" was, so the card is no taller than before (a pinned gray
+   bar made the phone's card 60 px taller, and the map's view moved up and hid every other label in falls-sight); once
+   ready, the big Start pinned at the card's foot, as before. */
+export const foundButton = (id, ready) => ({ text: id === 'capital' ? 'Build the Capital' : 'Start ' + TOWNS[id].name, short: id === 'capital' ? 'Build' : 'Start', on: !!ready });
 
 /* Badges as { x (center), y (bottom), w, h }: the lowest keeps its place (or `first`, the open card's site, so its
    label stays over its own town), and each one after it that would cover a badge already placed moves the least it can:
@@ -353,14 +376,16 @@ export function mountMap(root, game, view, shell) {
     b.addEventListener('click', () => openSite(s.id));
     badges.append(b);
     // the Capital's contract: the good's picture before its count (clarity fix 8x)
-    const gpic = el('i', 'gicon mgood'); gpic.hidden = true;
+    // (clarity fix 8an: with an arrow, before the Capital's name, goods going in)
+    const gpic = el('i', 'gicon mgood'), into = markEl('smark minto'); setMark(into, 'into'); gpic.hidden = into.hidden = true;
     // a won outpost's gold star before its name: the word Won beside Raid now was flagged twice, and with no word the
     // label read as a town under attack (clarity fix 8ai), so a picture says it
     setMark(won, 'star'); won.hidden = true; nm.prepend(won);
     // a plane after the name of the place the Airfield's planes patrol (clarity fix 8ag)
     const plane = markEl('smark mplane'); setMark(plane, 'plane'); plane.hidden = true; nm.append(plane);
-    badge[s.id] = { plane, won, b, line, vault, fill, extra, wave: el('span'), st, mark, word, bar, barFill, gpic };
-    badge[s.id].line.prepend(gpic, badge[s.id].wave, vault);
+    if (s.id === 'capital') nm.prepend(gpic, into);
+    badge[s.id] = { plane, won, b, line, vault, fill, extra, wave: el('span'), st, mark, word, bar, barFill, gpic, into };
+    badge[s.id].line.prepend(badge[s.id].wave, vault);
   }
 
   let openId = null, acc = 1, lastTap = { id: null, t: 0 }, cap = null;
@@ -433,19 +458,26 @@ export function mountMap(root, game, view, shell) {
       row.append(go); kids.push(row);
     } else {
       const lr = lockedRules(game, id);
-      kids.push(head(nameOf(id), lr.ready ? '' : LOCKED_WORD)); // ready: the Start button says it
+      // a place that can be founded shows its Start button from the first look, gray until every row is Done, and the
+      // button says it is not open yet (clarity fix 8ao); an outpost that opens by itself keeps the word
+      const founds = id === 'capital' || !!TOWNS[id].found, fb = foundButton(id, lr.ready), h = head(nameOf(id), lr.ready || founds ? '' : LOCKED_WORD);
+      if (founds && !fb.on) { const g = el('button', 'btn small', fb.short); g.id = 'mapFoundLater'; g.disabled = true; g.setAttribute('aria-label', fb.text); h.insertBefore(g, h.lastChild); }
+      kids.push(h);
       if (id === 'capital') kids.push(el('p', 'uses', CAPITAL_ABOUT));
       else kids.push(el('p', 'uses', whatIs(id) + makesWords(id) + '.'));
       for (const r of lr.rules) {
         if (r.kind === 'deeds') {
           kids.push(stat(ruleText(game, r), r.done ? 'Done' : r.have + ' / ' + r.deeds, r.done ? 'done' : 'short'));
-          if (!r.done) kids.push(el('p', 'uses', 'Tap Perks in a town to sign a charter. That town starts over at wave 1 and you get deeds.')); // says what a charter does (review of 2026.11.20-14)
+          if (!r.done) kids.push(el('p', 'uses', deedsLine(game, id)));
         }
         else if (r.kind === 'nodes') {
-          kids.push(stat(ruleText(game, r), r.done ? 'Done' : r.have + ' / ' + r.nodes, r.done ? 'done' : 'short'));
-          // what the next one costs, as have / need (clarity fix 8q: nothing said an upgrade takes Influence)
-          const nc = !r.done && capitalOpen(game) && instFounded(game, r.inst) ? nodeCost(game, r.inst) : null;
-          if (nc !== null) { const inf = influence(game); kids.push(stat('Next upgrade', fmt(Math.floor(inf)) + ' / ' + fmt(nc) + ' Influence', inf + 1e-9 >= nc ? 'done' : 'short')); }
+          const s = stat(ruleText(game, r), r.done ? 'Done' : r.have + ' / ' + r.nodes, r.done ? 'done' : 'short'), nr = nodesRow(game, r);
+          // where the building is and what its next upgrade costs, as have / need, inside the row (clarity fix 8q
+          // said an upgrade takes Influence; 8ao folded its own row in here)
+          const sub = el('small', 'sub', nr.where);
+          if (nr.next) sub.append(' · Next upgrade ', el('span', nr.next.ok ? 'have ok' : 'have low', fmt(nr.next.have) + ' / ' + fmt(nr.next.need) + ' Influence'));
+          s.firstChild.append(sub); s.classList.add('two');
+          kids.push(s);
           // no line of how-to here: the Capital's own label on this map says "Upgrade the Rail Office" while the strip asks for
           // it (fresh-eyes read of 2026.11.26-8: the line read as a manual and repeated the strip)
         }
@@ -457,8 +489,8 @@ export function mountMap(root, game, view, shell) {
           kids.push(stat(ruleText(game, r), r.done ? 'Done' : have, r.done ? 'done' : 'short'));
         } else kids.push(el('p', 'uses', ruleText(game, r)));
       }
-      if (lr.ready) {
-        const row = el('div', 'row'), go = el('button', 'btn primary buy', id === 'capital' ? 'Build the Capital' : 'Start ' + TOWNS[id].name); go.id = 'mapFound';
+      if (founds && fb.on) {
+        const row = el('div', 'row'), go = el('button', 'btn primary buy', fb.text); go.id = 'mapFound';
         go.addEventListener('click', () => {
           if (id === 'capital') { if (foundCapital(game)) paintCard(); return; } // the card itself shows it is built, no toast
           const from = game.towns[TOWNS[id].found.from], held = !!(from && from.waves && from.waves.hold && !from.waves.autoHold);
@@ -540,15 +572,15 @@ export function mountMap(root, game, view, shell) {
         B.b.classList.remove('gold');
       } else if (s.id === 'capital' && capitalOpen(game)) {
         const c = capitalOf(game), a = c.active;
-        const ask = capitalAsk(game), sent = !ask && !!a;
+        const ask = capitalAsk(game), sent = intoCapital(ask, a);
         // a running contract: its good's picture, the word and a bar; its count is on its card (clarity fix 8ab: "2.51K / 8.2K"
         // with no word for what it counts, after 8x gave it the picture)
         setText(B.wave, capitalWord(ask, a));
         // the good's picture shows while it runs (clarity fix 8x)
-        B.gpic.hidden = !sent;
+        B.gpic.hidden = B.into.hidden = !sent;
         if (sent && B.gpic.dataset.good !== a.good) { B.gpic.dataset.good = a.good; B.gpic.style.background = GOODS[a.good].color; B.gpic.classList.toggle('dark', darkGood(GOODS[a.good].color)); B.gpic.setAttribute('aria-label', GOODS[a.good].name); B.gpic.title = GOODS[a.good].name; }
         B.vault.hidden = true; B.st.hidden = true; B.bar.hidden = !sent || openId === 'capital'; // with its card open the card says it, as the line
-        if (sent) { const w = (100 * sentShare(a)).toFixed(1) + '%'; if (B.barFill.style.width !== w) B.barFill.style.width = w; B.bar.dataset.state = 'contract'; } B.line.hidden = openId === 'capital'; setText(B.extra, ''); // the Influence is under the coins (review of 2026.11.20-10), and its open card says the contract (review of 2026.11.20-4: the figure three times on one screen)
+        if (sent) { const w = (100 * sentShare(a)).toFixed(1) + '%'; if (B.barFill.style.width !== w) B.barFill.style.width = w; B.bar.dataset.state = 'contract'; } B.line.hidden = sent || openId === 'capital'; setText(B.extra, ''); // the Influence is under the coins (review of 2026.11.20-10), and its open card says the contract (review of 2026.11.20-4: the figure three times on one screen)
         B.b.classList.toggle('dot', !a || treeCalls(game)); B.b.classList.add('gold'); // gold: something ready to take, not a problem
         B.rank = labelRank({ ready: !a || treeCalls(game) }); B.locked = false;
       } else {

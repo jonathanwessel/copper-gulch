@@ -74,6 +74,8 @@ const lostBossAway = town => !!(town.waves && town.waves.autoHold && town.lost &
 export const RESUME = { id: 'resume', text: 'Tap Resume waves', resume: true, at: () => ({ el: '#holdWaves' }), done: () => false };
 /* After a loss the lost card says to build more towers first (review of 2026.11.19-1), so the strip says the same. */
 export const RESUME_LOST = { ...RESUME, text: 'Build more towers, then tap Resume waves' };
+/* A won outpost's button reads Resume raids (holdWords in src/ui/state.js, clarity fix 8an); the same step for the bots. */
+export const RESUME_RAIDS = { ...RESUME, text: 'Tap Resume raids' };
 /* A town at its wall (atWall in src/core/defense.js: it lost twice with no new best wave between) asks for upgrades:
    its pads are full by then, and more of the same towers at level 1 lost twice already. */
 /* It counts the upgrades made there since it held (town.lost.ups, src/core/defense.js upgradeTower) up to WALL_UPS
@@ -196,7 +198,7 @@ function ownTower(game, town) {
 export function goalNow(game, held = true) {
   const sh = game.shared.goals, town = game.town;
   if (!sh || sh.off || !town) return null;
-  if (held && heldHere(game, town)) return town.waves.autoHold ? (atWall(town) ? RESUME_WALL : RESUME_LOST) : RESUME;
+  if (held && heldHere(game, town)) return town.waves.autoHold ? (atWall(town) ? RESUME_WALL : RESUME_LOST) : town.won ? RESUME_RAIDS : RESUME;
   if (held && bossFight(game, town)) return fightStep(town, ownTower(game, town));
   // the Capital comes first once only its coins are missing (clarity fix 3): the newcomer of seed 1 reached the Ridge's
   // wave 30 at 93 min and then followed the Ridge's own goals (a Rolling Mill to level 5 for 23 minutes), which spend

@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame } from '../src/core/setup.js';
 import { signCharter } from '../src/core/charter.js';
-import { explainTower, oldWavesWords } from '../src/core/explain.js';
+import { explainTower, oldWavesWords, oldWavesLine, oldWavesLabel, oldWavesUntil } from '../src/core/explain.js';
 import { OLD_GROUND } from '../src/core/defense.js';
 import { waveInfo } from '../src/ui/wave.js';
 
@@ -22,8 +22,12 @@ const oldTown = () => {
 test('the old-waves row carries one short line of what it does', () => {
   const { t } = oldTown(), row = explainTower(t, t.towers[0]).dmg.rows.find(r => r.old);
   assert.ok(row, 'the row is there');
-  assert.equal(row.words, oldWavesWords(t));
-  assert.equal(row.words, 'Towers hit ' + OLD_GROUND.dmg + ' times harder until you pass wave ' + t.record + '.');
+  // clarity fix 8an: the label names the bonus, and the open line says only how long it lasts, from the wave card's source
+  assert.equal(row.words, oldWavesLine(t));
+  assert.equal(row.label, oldWavesLabel(t));
+  assert.match(row.label, new RegExp(OLD_GROUND.dmg + ' times harder'));
+  assert.ok(oldWavesWords(t).includes(oldWavesUntil(t)) && row.words.includes(oldWavesUntil(t)), 'one source for how long');
+  assert.doesNotMatch(row.words, /times harder/, 'the line never says the label again');
   assert.ok(row.words.split(' ').length <= 12, 'short');
   assert.doesNotMatch(row.words, /[;:]/);
 });

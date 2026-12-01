@@ -7,7 +7,7 @@ import { TOWERS } from '../data/towers.js';
 import { bossWave, wavesOf, towerOpen, airWave, bossKind, oldGround } from '../core/defense.js';
 import { oldWavesWords } from '../core/explain.js';
 import { drawFoe } from '../art/foes.js';
-import { WON_LINE, clock } from './state.js';
+import { WON_LINE, clock, holdWords } from './state.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 // a kind's plural: its own (Horsemen), or the name with an s (review of 2026.11.20-6: "Riders" read as "raiders")
@@ -27,7 +27,7 @@ export const barTitle = town => (town.won ? 'Raid' : 'Wave ' + town.wave);
 /* call: Call now shows only in a break that is not held, so a held town shows one control, Resume waves (review of
    2026.11.23-7: Call now beside Resume waves). It keeps its place while hidden, so the bar keeps one width. */
 /* won: a won outpost, whose bar reads the map label's words, "Raid in 1:59" and "Raid now" (clarity fix 8af). */
-export const waveBar = (ws, won = false) => ({ hold: !!ws.hold, word: waveTimer(ws, won), button: ws.hold ? 'Resume waves' : 'Hold waves', call: !ws.hold && ws.phase === 'break' });
+export const waveBar = (ws, won = false) => ({ hold: !!ws.hold, word: waveTimer(ws, won), button: holdWords(won)[ws.hold ? 'resume' : 'hold'], call: !ws.hold && ws.phase === 'break' });
 /* A running countdown reads as a clock on every screen, "in 1:57" here as "Raid in 1:57" on the map (clarity fix 8j:
    "in 2m", "in 28s" and "Raid in 1:57" were three forms for one timer). */
 export const waveTimer = (ws, won = false) => (ws.hold ? 'On hold' : ws.phase !== 'break' ? (won ? 'now' : 'Fighting') : 'in ' + clock(ws.timer));
@@ -89,7 +89,7 @@ export function waveInfo(town) {
     return { lines, kinds: kinds.map(([kind, c]) => ({ kind, n: c })) };
   }
   if (town.won) lines.push(WON_LINE); // the map card's words (state.js)
-  lines.push(ws.hold ? 'On hold. It comes when you tap Resume waves.' : (town.won ? 'The next raid comes in ' : 'It comes in ') + clock(ws.timer) + '.'); // the bar's clock (clarity fix 8j)
+  lines.push(ws.hold ? 'On hold. It comes when you tap ' + holdWords(town.won).resume + '.' : (town.won ? 'The next raid comes in ' : 'It comes in ') + clock(ws.timer) + '.'); // the bar's clock (clarity fix 8j)
   // clarity fix 8ae: the gold wave number's own card says what the gold means
   if (oldGround(town)) lines.push(oldWavesWords(town));
   if (bossWave(town, w)) lines.push('A boss wave. The ' + FOES[boss].name.toLowerCase() + ' comes last. Stop it to pass.');

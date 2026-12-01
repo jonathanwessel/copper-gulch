@@ -115,7 +115,9 @@ export function mountPlay(root, game, viewApi, shell = {}) {
   vaultBtn.setAttribute('aria-label', 'Hits the ' + store + ' can take');
   const call = el('button', 'btn small call', 'Call now'); call.id = 'callWave';
   call.addEventListener('click', () => { const b = callEarly(game, town); if (b > 0) toast('Wave called early. You got ' + fmt(b) + ' bonus coins.', 2500); });
-  wave.append(waveBtn, vaultBtn, waveInfo, call);
+  // the vault's heart first at every place, so the timer sits right after the wave it counts down to (clarity fix 8an:
+  // "Wave 4 ♥ 25 in 0:49" read as 25 raiders in 49 seconds; 8af did this for a won outpost)
+  wave.append(vaultBtn, waveBtn, waveInfo, call);
   // Pause stops the whole game; Hold waves keeps the town working but the next wave waits
   const ctl = el('div', 'hudrow');
   const pause = el('button', 'btn small', 'Pause'); pause.id = 'pauseBtn';
@@ -124,7 +126,7 @@ export function mountPlay(root, game, viewApi, shell = {}) {
   const setText = (n, s) => { if (n.textContent !== s) n.textContent = s; };
   let ctlSig = '';
   const paintCtl = () => {
-    const p = viewApi.paused(), bar = waveBar(town.waves), h = bar.hold, sig = p + ',' + h;
+    const p = viewApi.paused(), bar = waveBar(town.waves, town.won), h = bar.hold, sig = p + ',' + h + ',' + !!town.won;
     if (sig === ctlSig) return; ctlSig = sig;
     setText(pause, p ? 'Resume' : 'Pause'); pause.setAttribute('aria-pressed', String(p)); banner.hidden = !p;
     setText(hold, bar.button); hold.setAttribute('aria-pressed', String(h)); hold.classList.toggle('on', h);
@@ -252,7 +254,8 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     // with no pinned bar (a tower's upgrade pick) the card stops at a line's edge at its own foot (clarity fix 8af)
     const c = card.getBoundingClientRect(), line = pin ? pin.getBoundingClientRect().top : c.bottom - parseFloat(getComputedStyle(card).borderBottomWidth);
     // the lines shift down by the cut, so the bar's top lands in the gap between the line it cut and the one before
-    const cut = trimBy(card, pin, line, !pin);
+    // at a card's own foot a tappable row or switch is one line, box and all (clarity fix 8an)
+    const cut = trimBy(card, pin, line, !pin, pin ? null : 'button, .switch');
     if (cut > 0 && c.height - cut >= 140) card.style.maxHeight = Math.round(c.height - cut) + 'px';
   };
   ui.append(tags, hud, strip, card, mark, banner);
@@ -1015,7 +1018,7 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     const ws = town.waves;
     // a won outpost says Raid, not a wave number that never moves (owner, 2026-11-20), after its vault (clarity fix 8af)
     setText(waveNum, barTitle(town));
-    if (town.won && wave.firstChild !== vaultBtn) { wave.prepend(vaultBtn); wave.classList.add('won'); }
+    if (wave.classList.contains('won') !== !!town.won) wave.classList.toggle('won', !!town.won);
     wave.classList.toggle('old', oldGround(town)); // gold while the towers hit harder on waves beaten before (review of 2026.11.19-12)
     setText(vault, vaultCount(town.vault)); const vlow = town.vault.hp < .5 * town.vault.max; if (vault.classList.contains('low') !== vlow) vault.classList.toggle('low', vlow);
     paintCtl();

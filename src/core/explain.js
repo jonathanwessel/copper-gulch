@@ -99,7 +99,7 @@ export function explainTower(town, t) {
     if (k && forkMul !== 1) rows.push({ label: k.name, mul: forkMul });
     // the old-waves bonus names the wave it lasts to (review of 2026.11.19-10: "Until you beat your best wave" was unclear)
     // clarity fix 8ae: the row folds behind a tap that opens one short line of what it does (words)
-    rows.push(...modRows(town.mods, stat).map(r => (r.label === OLD_LABEL ? { ...r, label: oldWavesLabel(town), old: true, words: oldWavesWords(town) } : r)));
+    rows.push(...modRows(town.mods, stat).map(r => (r.label === OLD_LABEL ? { ...r, label: oldWavesLabel(town), old: true, words: oldWavesLine(town) } : r)));
     return done(unit, rows);
   };
   // the first row is the tower when new (review of 2026.11.23-7: "Base damage" was a word a new player had not learned)
@@ -128,10 +128,15 @@ export function explainTower(town, t) {
 /* (review of 2026.11.23-9: "Won last time" was flagged again, after six rewordings, so by the twice-flagged rule the
    words gave way to a picture: the row's label is the wave number in gold, drawn like the wave bar's own gold number,
    which is gold while this bonus lasts. The row carries old: true so the box draws it as that badge.) */
-export const oldWavesLabel = town => (town && town.wave ? 'Wave ' + town.wave : 'Wave');
+/* (clarity fix 8an: the gold "Wave 4" read as "wave 4 gives damage" beside its line, so the label names the bonus
+   itself, and the line under it says only how long it lasts: one source, oldWavesUntil, for the line and the wave card.) */
+export const oldWavesLabel = () => 'Hits ' + OLD_GROUND.dmg + ' times harder';
+export const oldWavesUntil = town => 'until you pass wave ' + ((town && town.record) || 0);
+/* The row's open line, under its label. */
+export const oldWavesLine = town => 'Lasts ' + oldWavesUntil(town) + '.';
 /* Clarity fix 8ae: the gold number alone was still read as nothing a player knows, so the row opens on a tap to this
    line, and the wave card (the gold wave number's own card) says it too, from here. */
-export const oldWavesWords = town => 'Towers hit ' + OLD_GROUND.dmg + ' times harder until you pass wave ' + (town.record || 0) + '.';
+export const oldWavesWords = town => 'Towers hit ' + OLD_GROUND.dmg + ' times harder ' + oldWavesUntil(town) + '.';
 
 /* The vault's strength in hits (a stockpile's too), and how many hits each raider that gets there takes. */
 export function explainVault(town) {

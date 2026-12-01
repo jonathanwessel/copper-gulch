@@ -17,7 +17,7 @@ import { moreWord } from '../src/ui/explain.js';
 import { sayable } from '../src/audio/speech.js';
 
 test('the words on screen today', async () => {
-  assert.equal(oldWavesLabel(), 'Wave'); assert.equal(oldWavesLabel({ wave: 7 }), 'Wave 7');
+  assert.equal(oldWavesLabel(), 'Hits 3 times harder'); assert.equal(oldWavesLabel({ wave: 7 }), 'Hits 3 times harder');
   assert.equal(STOCK_LABEL, 'Stock for towers');
   assert.deepEqual(STOCK_CHOICES.map(c => c[1]), ['Normal', 'Lots']);
   assert.equal(stockWords({ stock: 'lots' }), '4 upgrades');

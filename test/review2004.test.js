@@ -39,7 +39,7 @@ test('the map card says what the vault takes, and the Capital shows its figure o
   assert.equal(vaultHits({ vault: { hp: 20, max: 20 } }), '20');
   assert.equal(vaultHits({ vault: { hp: 1, max: 20 } }), '1');
   const map = read('src/ui/map.js');
-  assert.match(map, /B\.line\.hidden = openId === 'capital'/); // the label is just its name while its card is open
+  assert.match(map, /B\.line\.hidden = sent \|\| openId === 'capital'/); // clarity fix 8an: a running contract's line is hidden too, its picture sits before the name // the label is just its name while its card is open
   const cap = read('src/ui/capital.js');
   assert.match(cap, /'You have'/);
   assert.match(cap, /'Sent ' \+ fmt\(Math\.floor\(a\.got\)\) \+ ' so far'/);

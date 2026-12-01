@@ -8,14 +8,22 @@
 /* The lines of a card, each a box of text or a control, never a block that holds several of them (clarity fix 8af: the
    tower card's stats are one block of rows, so a trim that read the card's own children found no row's edge and left
    Blast cut at a fork card's foot, and a building card's last line half under its Upgrade bar in landscape). */
-export function lineBoxes(card, pin) {
+/* whole: a selector for rows the eye reads as one line, box and all (a pick card's tappable stat rows and switches at
+   its own foot, the map card's .stat rows); null reads only text and controls, as the pinned bars' trim always has. */
+export function lineBoxes(card, pin, whole = null) {
   const out = [];
   const walk = n => {
     for (const k of n.children) {
-      if (k === pin || !k.getClientRects().length) continue;
-      const cs = getComputedStyle(k); if (cs.visibility === 'hidden' || cs.position === 'absolute' || cs.position === 'fixed') continue;
+      if (k === pin) continue;
+      // a wrapper drawn as its children only (display contents) has no box of its own: its lines are read inside it
+      // (clarity fix 8an: a pick card's option name and text sit in one, and the trim never saw them)
+      const cs = getComputedStyle(k); if (cs.display === 'contents') { walk(k); continue; }
+      if (!k.getClientRects().length) continue;
+      if (cs.visibility === 'hidden' || cs.position === 'absolute' || cs.position === 'fixed') continue;
       const kids = [...k.children];
-      if (!kids.length || kids.every(x => getComputedStyle(x).display.startsWith('inline'))) { if (k.textContent.trim() || k.matches('button, .switch')) out.push(k.getBoundingClientRect()); }
+      // a row matching whole is one line, box and all (clarity fix 8an: a tappable stat row's label and number each fit
+      // while its box ran under a pick card's foot)
+      if (!kids.length || (whole && k.matches(whole)) || kids.every(x => getComputedStyle(x).display.startsWith('inline'))) { if (k.textContent.trim() || k.matches('button, .switch')) out.push(k.getBoundingClientRect()); }
       else walk(k);
     }
   };
@@ -36,8 +44,8 @@ export const cutBy = (r, edge) => r.top < edge - 1 && r.bottom > edge - SHADE + 
    lies on that row, which the shots' card check allows. */
 /* An action on a card (Choose, Build), never a stat row that opens its breakdown. */
 export const ACTION = 'button.btn';
-export function trimBy(card, pin, edge, keepButtons = false) {
-  const rows = lineBoxes(card, pin), top = card.getBoundingClientRect().top;
+export function trimBy(card, pin, edge, keepButtons = false, whole = null) {
+  const rows = lineBoxes(card, pin, whole), top = card.getBoundingClientRect().top;
   const gapAbove = T => rows.filter(r => r.bottom <= T + 1).reduce((m, r) => Math.max(m, r.bottom), top);
   const first = rows.filter(r => cutBy(r, edge));
   if (!first.length) return 0;
@@ -46,6 +54,18 @@ export function trimBy(card, pin, edge, keepButtons = false) {
     const cut = rows.filter(r => r.top < E - 1 && r.bottom > E + 1);
     if (!cut.length) break;
     T = Math.min(...cut.map(r => r.top)); E = (gapAbove(T) + T) / 2;
+  }
+  // the shade lies on the line above the new edge when their gap had no room for it: the edge moves on up over that
+  // line's stack of close lines (a pick card's stat rows, 2 px apart) to the first gap with room for the shade (clarity
+  // fix 8an: a pick card's Damage or Range row ended under the foot's shade). It never takes an action with it and
+  // never leaves the card under 140 px; else the shade stays on the line, as before.
+  const shaded = rows.filter(r => r.top < E - 1 && r.bottom > E - SHADE + 1);
+  if (whole && shaded.length) {
+    let T2 = Math.min(...shaded.map(r => r.top));
+    for (let n = 0; n < 8 && gapAbove(T2) + SHADE > T2 && gapAbove(T2) > top; n++) { const g = gapAbove(T2); T2 = Math.min(...rows.filter(r => r.bottom <= g + 1 && r.bottom >= g - 1).map(r => r.top)); }
+    const a2 = gapAbove(T2), E2 = (a2 + SHADE + T2) / 2;
+    const takes = keepButtons && [...card.querySelectorAll(ACTION)].some(b => { const r = b.getBoundingClientRect(); return r.height && r.top < edge - 1 && r.bottom > E2 + 1; });
+    if (a2 + SHADE <= T2 && !takes && E2 - top >= 140) E = E2;
   }
   if (keepButtons && [...card.querySelectorAll(ACTION)].some(b => { const r = b.getBoundingClientRect(); return r.height && r.top < edge - 1 && r.bottom > E + 1; })) return 0;
   return Math.ceil(edge - E);
@@ -68,7 +88,7 @@ export function cardFoot(card, pinSel) {
     if (card.style.maxHeight) card.style.maxHeight = '';
     trimKey = sig;
     if (!pin || card.scrollTop > 2 || card.scrollHeight - card.clientHeight <= 4) return;
-    const c = card.getBoundingClientRect(), cut = trimBy(card, pin, pin.getBoundingClientRect().top);
+    const c = card.getBoundingClientRect(), cut = trimBy(card, pin, pin.getBoundingClientRect().top, false, '.stat'); // the map card's rows are bordered boxes, each one line (clarity fix 8an)
     // the rows shift down by the cut, so the bar's top lands in the gap between the line it cut and the one before
     if (cut > 0 && c.height - cut >= 140) card.style.maxHeight = Math.round(c.height - cut) + 'px';
   };

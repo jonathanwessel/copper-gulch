@@ -4,6 +4,9 @@ import { GAME_VERSION } from '../version.js';
 import { APP, checkUpdates } from './update.js';
 import { installButton } from './install.js';
 import { fmt, ago } from './format.js';
+/* The title's footer: the version, the update check's state and Free, no ads. A dot holds to the word before it, so no
+   line starts with one (clarity fix 8an), and "ads" never stands alone on a line (review of 2026.11.23-6). */
+export const footWords = (version, status) => 'Version ' + version + (status ? '\u00a0· ' + status.replace(/\.$/, '') : '') + '\u00a0· Free,\u00a0no\u00a0ads';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 
@@ -27,7 +30,7 @@ export function mountTitle(root, { onPlay = () => {}, slot = null, slotNo = 1 } 
   row.append(installButton(), check);
   sign.append(play, saved, row);
   const foot = el('p', 'foot'); foot.id = 'version';
-  const paint = () => { foot.textContent = 'Version ' + GAME_VERSION + (APP.status ? ' · ' + APP.status.replace(/\.$/, '') : '') + ' · Free,\u00a0no\u00a0ads'; }; // "ads" never alone on a line (review of 2026.11.23-6)
+  const paint = () => { foot.textContent = footWords(GAME_VERSION, APP.status); }; // "ads" never alone on a line (review of 2026.11.23-6), and a dot never starts one (clarity fix 8an: "· Free, no ads")
   APP.onChange = paint; paint();
   const head = el('div', 'head'); head.append(logo, tag);
   t.append(head, sign, foot);

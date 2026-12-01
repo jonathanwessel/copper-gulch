@@ -1413,7 +1413,7 @@ async function run() {
       if (!await waitFor(page, () => CG.map && CG.map.frames > 5 && CG.mapui, 8000)) { bad.push('Map did not open the map'); await page.evaluate(() => CG.play.openPlaces()); }
       else await page.evaluate(() => CG.mapui.openSite('ridge'));
       await sleep(400);
-      const mc = await page.evaluate(() => ({ start: !!document.getElementById('mapFound'), dot: !!document.querySelector('.mapbadge[data-site="ridge"].dot') }));
+      const mc = await page.evaluate(() => ({ start: !!document.getElementById('mapFound') && !document.getElementById('mapFoundLater'), dot: !!document.querySelector('.mapbadge[data-site="ridge"].dot') }));
       if (!mc.start || !mc.dot) bad.push('the Iron Ridge map card is wrong (' + JSON.stringify(mc) + ')');
       await page.evaluate(() => (document.getElementById('mapFound') || document.getElementById('place-ridge')).click());
       if (!await waitFor(page, () => CG.game.active === 'ridge' && CG.town && CG.town.frames > 5 && CG.town.board.group.name === 'board:ridge', 10000)) bad.push('Start did not open Iron Ridge');
@@ -1696,8 +1696,8 @@ async function run() {
         // the label shows the good's picture, the word Contract and a bar, and its count is on the card (clarity fix 8x, then
         // 8ac: the count read as nothing a player knows; its card is open, so the line waits hidden: the picture is checked
         // by its state, not its size)
-        const run = await page.evaluate(() => { const b = document.querySelector('.mapbadge[data-site="capital"]'), pic = b.querySelector('.mgood'), bar = b.querySelector('.sbar'); return { active: !!CG.game.shared.capital.active, drop: !!document.getElementById('contractDrop'), badge: b.textContent, pic: !!pic && !pic.hidden && pic.dataset.good === CG.game.shared.capital.active.good, bar: !!bar }; });
-        if (!run.active || !run.drop || !run.pic || !run.bar || !/Delivering/.test(run.badge) || /Take a contract/.test(run.badge) || /[0-9.]+[KMB]? [/] [0-9]/.test(run.badge)) bad.push('taking a contract did not show it (' + JSON.stringify(run) + ')');
+        const run = await page.evaluate(() => { const b = document.querySelector('.mapbadge[data-site="capital"]'), pic = b.querySelector('.mgood'), bar = b.querySelector('.sbar'); return { active: !!CG.game.shared.capital.active, drop: !!document.getElementById('contractDrop'), badge: b.textContent, pic: !!pic && !pic.hidden && pic.dataset.good === CG.game.shared.capital.active.good && !!pic.closest('b'), into: (m => !!m && !m.hidden)(b.querySelector('.minto')), bar: !!bar }; });
+        if (!run.active || !run.drop || !run.pic || !run.bar || !run.into || /Delivering/.test(run.badge) || /Take a contract/.test(run.badge) || /[0-9.]+[KMB]? [/] [0-9]/.test(run.badge)) bad.push('taking a contract did not show it (' + JSON.stringify(run) + ')');
         await page.evaluate(() => { const a = CG.game.shared.capital.active; a.got = a.need; });
         if (!await waitFor(page, () => CG.game.shared.capital.filled === 1 && CG.game.shared.capital.influence > 0 && [...document.querySelectorAll('.toast')].some(n => /delivered. You got/.test(n.textContent)), 4000)) bad.push('a full contract did not pay or say so');
         bad.push(...(await check(page)).map(b => 'capital contract: ' + b));

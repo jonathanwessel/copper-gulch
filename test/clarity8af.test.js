@@ -31,7 +31,7 @@ test('a locked place reads one word, and a running contract reads as goods on th
   const { LOCKED_WORD } = await import('../src/ui/state.js');
   const { capitalWord, contractDone } = await import('../src/ui/capital.js');
   assert.equal(LOCKED_WORD, 'Not open yet');
-  assert.equal(capitalWord('', { good: 'timber' }), 'Delivering');
+  assert.equal(capitalWord('', { good: 'timber' }), '', 'no word since clarity fix 8an, the picture and its arrow say it');
   assert.equal(capitalWord('', null), 'Take a contract');
   assert.equal(capitalWord('Ready', null), 'Ready');
   assert.match(contractDone({ good: 'timber', coins: 10, influence: 2 }), /delivered/);

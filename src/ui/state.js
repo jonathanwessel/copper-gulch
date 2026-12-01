@@ -36,6 +36,10 @@ export const stateMark = s => (!s ? null : s.state === 'fight' ? 'swords' : s.st
 /* A place the player cannot open or build yet: one word wherever its lock shows, on its card and in the places list
    (clarity fix 8af: a lock on the Capital's label beside "Not built yet" on its card). */
 export const LOCKED_WORD = 'Not open yet';
+/* The hold button's two words: a won outpost holds its raids, as its bar and map label call them (clarity fix 8an: Hold
+   waves beside "Raid in 1:59"). Every line that names the button takes its word from here. */
+const HOLD_WORDS = { waves: { hold: 'Hold waves', resume: 'Resume waves' }, raids: { hold: 'Hold raids', resume: 'Resume raids' } };
+export const holdWords = won => HOLD_WORDS[won ? 'raids' : 'waves'];
 export const stateNeeds = s => !!s && (s.state === 'hold' || s.state === 'wait') && !!s.needs;
 
 /* The thin bar under a label, 0 to 1: raiders beaten in a fight, or the time gone in a countdown of span seconds.
@@ -61,7 +65,7 @@ export function stateLines(s, { lost = false } = {}) {
   // a town away with no tower: its clock waits until the player goes there, then counts down as in play (waitsAway;
   // clarity fix 8z: "until you build a tower" was untrue, since the clock runs once the town is in play)
   else if (s.state === 'wait') out.push('Wave ' + s.wave + ' waits until you go there.');
-  else if (s.state === 'hold' && !lost) out.push('Wave ' + s.wave + ' is on hold. Tap Play, then tap Resume waves.'); // the card has Play, the town has Resume waves (clarity fix 8a)
+  else if (s.state === 'hold' && !lost) out.push((s.won ? 'Raids are' : 'Wave ' + s.wave + ' is') + ' on hold. Tap Play, then tap ' + holdWords(s.won).resume + '.'); // the card has Play, the town has Resume waves (clarity fix 8a)
   return out;
 }
 
@@ -77,6 +81,8 @@ const PIX = {
   up: ['.......', '...#...', '..###..', '.##.##.', '##...##', '#.....#', '.......'],
   // a plane over a place the Airfield's patrol flies over, after its name on the map (clarity fix 8ag)
   plane: ['...#...', '...#...', '#######', '.#####.', '...#...', '..###..', '.......'],
+  // a running contract's goods going into the Capital, between the good's picture and the name (clarity fix 8an)
+  into: ['.......', '....#..', '.....#.', '#######', '.....#.', '....#..', '.......'],
   up2: ['...#...', '..###..', '.##.##.', '...#...', '..###..', '.##.##.', '##...##'],
 };
 const PATHS = Object.fromEntries(Object.entries(PIX).map(([k, rows]) => [k, rows.map((row, y) => [...row].map((c, x) => (c === '#' ? `M${x} ${y}h1v1h-1z` : '')).join('')).join('')]));

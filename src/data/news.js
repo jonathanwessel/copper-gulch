@@ -3,6 +3,16 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.01-3',
+    lines: [
+      'A new town card on the map shows a gray Start button from the first look. Once every row says Done, you can tap it.',
+      'The deeds row names the town to sign a charter in. The University row says it is in the Capital and what its next upgrade costs.',
+      'The wave bar shows your hearts first, then the wave and its timer. In a won outpost the buttons say Hold raids and Resume raids.',
+      'On the map, a Capital delivery shows the good and an arrow into the Capital.',
+      'On a tower card, the bonus on waves you beat before says Hits 3 times harder. Upgrade picks no longer end on a half-cut row.',
+    ],
+  },
+  {
     v: '2026.12.01-2',
     lines: [
       'Big towns run smoother on phones. Thunder Mesa gains the most when it is full of towers.',

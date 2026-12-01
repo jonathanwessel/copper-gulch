@@ -43,7 +43,11 @@ function eta(game, o, running = false) {
 export const sentWords = a => fmt(Math.floor(a.got)) + ' / ' + fmt(a.need);
 /* The Capital's map label word: what it asks for, a running contract as goods on their way ("Timber delivered." when it
    is full, contractDone), or an offer to take (clarity fix 8af: "Contract" said nothing of what a contract is). */
-export const capitalWord = (ask, a) => ask || (a ? 'Delivering' : 'Take a contract');
+/* (clarity fix 8an: "Delivering", the third wording after Sent and Contract, read as the Capital sending goods out, so by
+   the twice-flagged rule the control changed: a running contract has no word, and its good's picture with an arrow sits
+   before the Capital's name, goods going in, over the bar that fills. intoCapital says whether that shows.) */
+export const capitalWord = (ask, a) => ask || (a ? '' : 'Take a contract');
+export const intoCapital = (ask, a) => !ask && !!a;
 export const sentShare = a => (a.need > 0 ? Math.max(0, Math.min(1, a.got / a.need)) : 0);
 /* The toast when the Capital's town first beats its wave (clarity fix 3b part 2b). */
 // what the toast says once only the coins are left (clarity fix 8t: "Iron Ridge's best wave is 30. The Capital costs 25K

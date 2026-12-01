@@ -56,7 +56,7 @@ test('the price bar starts with the price in one form, and its end word is only 
 
 test('the old-wave damage row says why the wave is easier, short beside × 3', () => {
   const s = oldWavesLabel({ record: 22 });
-  assert.match(s, /^[A-Z][a-z ]{2,19}$/); // short beside × 3 (the words are pinned in test/words.test.js)
+  assert.match(s, /^[A-Z][a-z0-9 ]{2,19}$/); // short beside × 3 (a digit since clarity fix 8an: "Hits 3 times harder") (the words are pinned in test/words.test.js)
   assert.ok(s.length <= 20);
   assert.deepEqual(textIssues(s), []);
 });
