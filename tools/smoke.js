@@ -5,6 +5,7 @@
 // Prints one line per size ("phone ok") and exits non-zero on any failure.
 import { start } from './serve.js';
 import { chromium } from './cdp.js';
+import { mergeCheck, towerCheck } from './merge-check.js';
 import { NODE_COST } from '../src/data/institutions.js';
 
 const SIZES = { phone: [400, 860], land: [860, 400], desk: [1366, 800] };
@@ -237,6 +238,8 @@ async function run() {
         return { picked: B.pickables.some(o => own.has(o)) || (B.hits || []).some(o => own.has(o)), folk, wagon: L.wagon.obj.visible };
       });
       if (life.picked || (!life.folk && !life.wagon)) bad.push('the town life is missing or can be tapped: ' + JSON.stringify(life));
+      // the buildings' still parts draw as one merged mesh, rebuilt at a level mark, and every building still taps (part 3b)
+      bad.push(...(await mergeCheck(page)).map(x => 'merged buildings: ' + x));
       // buildings that grow (M5b part 3): every building at every level mark builds, stands taller from level 50, and
       // no building has its windows lit before level 25 that are dark after it; some light up at 25
       const grow = await page.evaluate(async () => {
@@ -720,6 +723,8 @@ async function run() {
       });
       if (!fx.made) bad.push('no cannon or still shots to check');
       if (fx.showing) bad.push(fx.showing + ' blasts or clouds still showing 2 s after the shooting stopped');
+      // the towers just built: their bases draw as one merged mesh, the open tower's on its own (part 3b)
+      bad.push(...(await towerCheck(page)).map(x => 'merged tower bases: ' + x));
       // the selected thing is highlighted on the board while its card is open, and only then
       const sel = await page.evaluate(async () => {
         const g = CG.town.selection.group; CG.play.openSpot(4); await new Promise(r => setTimeout(r, 100));

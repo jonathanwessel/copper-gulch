@@ -3,6 +3,12 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.01-2',
+    lines: [
+      'Big towns run smoother on phones. Thunder Mesa gains the most when it is full of towers.',
+    ],
+  },
+  {
     v: '2026.12.01-1',
     lines: [
       'In Thunder Mesa, Tesla Coils take less aluminum to build and upgrade. More is left for your Airship Works to use.',

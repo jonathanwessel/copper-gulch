@@ -4,7 +4,7 @@
    The board reads the town; it never changes it. */
 import * as THREE from 'three';
 import { makeGround, makeMesas, polyDist, fbm, sstep, lerp } from './terrain.js';
-import { rng, mergeStatic, Kit } from './kit.js';
+import { rng, mergeStatic, mergeMeshes, relMatrix, Kit, MAT } from './kit.js';
 import { makeBuilding, makeVault, makeStockpile, PROPS } from '../assets/models/gulch.js';
 import { BUILDINGS } from '../data/buildings.js';
 import { unlocked } from '../core/economy.js';
@@ -34,6 +34,9 @@ export class Board {
     this.town = town; this.def = town.def.board; this.lod = lod;
     this.group = new THREE.Group(); this.group.name = 'board:' + town.id;
     this.bld = {}; this.pickables = [];
+    // every building's still parts, merged into one mesh per material (Perf headroom part 3b): see mergeBuildings
+    this.built = new THREE.Group(); this.built.name = 'buildings'; this.group.add(this.built);
+    this.mergeOn = true; this.mergeDirty = true; this.merges = 0;
     const B = this.def, look = B.look, RIV = B.river ? B.river.path.concat([B.vault]) : null;
     const riverD = (x, z) => RIV ? polyDist(x, z, RIV).d : Infinity, RW = B.river ? B.river.width || 1.1 : 0;
     const gates = [B.entrance, B.river && B.river.entrance].filter(Boolean);
@@ -136,7 +139,25 @@ export class Board {
   }
 
   /* Make each plot's model match the town: rebuilt only when a plot's tier (or built/locked state) changes. */
-  sync() { const built = id => this.town.level(id) > 0; for (const id of Object.keys(this.def.plots)) this.place(id); this.blobs.sync(built); this.life.sync(built); }
+  sync() { const built = id => this.town.level(id) > 0; for (const id of Object.keys(this.def.plots)) this.place(id); this.blobs.sync(built); this.life.sync(built); if (this.mergeDirty) this.mergeBuildings(); }
+  /* Draw every building's still parts as one mesh per material (about 3 draw calls for the whole town instead of 2 or 3
+     a building, and the same again in the shadow map). Each building keeps its own model for taps (three's raycaster
+     reads hidden meshes too) and for its moving parts, which stay their own meshes; only its still meshes stop drawing.
+     Rebuilt when a model changes (a tier, a building built, a plot opened). mergeOn false draws the separate models
+     (perf.js --ab). */
+  mergeBuildings() {
+    this.mergeDirty = false; this.merges++;
+    for (const m of this.built.children.slice()) { this.built.remove(m); m.geometry.dispose(); }
+    const list = [];
+    for (const b of Object.values(this.bld)) for (const o of b.still) if (MERGED.has(o.material)) list.push([o, relMatrix(o, this.group)]);
+    if (list.length) for (const m of mergeMeshes(list).children.slice()) { m.receiveShadow = true; this.built.add(m); }
+    this.setMerged(this.mergeOn);
+  }
+  /* Draw the merged mesh (true) or each building's own still meshes (false). */
+  setMerged(on) {
+    this.mergeOn = !!on; this.built.visible = this.mergeOn;
+    for (const b of Object.values(this.bld)) for (const o of b.still) o.visible = !this.mergeOn || !MERGED.has(o.material);
+  }
   place(id) {
     const level = this.town.level(id), key = level > 0 ? 'b' + tierOf(level) : unlocked(this.town, id) ? 'lot' : 'lock';
     const cur = this.bld[id];
@@ -151,9 +172,13 @@ export class Board {
     if (key === 'lock') b.obj.scale.setScalar(.85);
     b.obj.traverse(o => { o.userData.plot = id; if (o.isMesh) this.pickables.push(o); });
     // moving parts cast no sun shadow, so the shadow map is drawn only when something still changes (town-view.js)
-    for (const m of b.movers) m.node.traverse(o => { if (o.isMesh) o.castShadow = false; });
+    const moving = new Set();
+    for (const m of b.movers) m.node.traverse(o => { moving.add(o); if (o.isMesh) o.castShadow = false; });
     this.group.add(b.obj);
-    this.bld[id] = { ...b, key, level, born: cur ? 0 : 1 };
+    // its still meshes, drawn in the board's merged mesh (mergeBuildings)
+    const still = []; b.obj.traverse(o => { if (o.isMesh && !moving.has(o)) still.push(o); });
+    this.bld[id] = { ...b, key, level, born: cur ? 0 : 1, still };
+    this.mergeDirty = true;
   }
   /* What the camera frames at home: the town's frame from its data, or else every plot that is built or can be built. */
   focus() {
@@ -304,6 +329,8 @@ export function roadRibbon(pts, [dirt, rut, edge], w = 1, y = .015, cross = null
   return m;
 }
 
+/* The shared kit materials a building's still meshes are merged by (a mesh with its own material keeps drawing alone). */
+export const MERGED = new Set(Object.values(MAT));
 export function disposeTree(o) {
   o.traverse(n => { if (n.geometry) n.geometry.dispose(); if (n.material && n.material.userData && n.material.userData.own) n.material.dispose(); });
 }

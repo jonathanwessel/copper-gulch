@@ -100,16 +100,29 @@ export function part(make, opt) { const k = new Kit(opt); make(k); return k.buil
 /* Merge many static objects (already placed) into one mesh per material: the scenery of a board becomes a handful of
    draw calls instead of hundreds. The objects themselves are left untouched; dispose of them if they are not used. */
 export function mergeStatic(objects, { cast = true } = {}) {
-  const byMat = new Map();
+  const meshes = [];
   for (const root of objects) {
     root.updateMatrixWorld(true);
-    root.traverse(o => {
-      if (!o.isMesh || o.isInstancedMesh) return;
-      const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrixWorld);
-      if (g.attributes.uv) g.deleteAttribute('uv');
-      if (!byMat.has(o.material)) byMat.set(o.material, []);
-      byMat.get(o.material).push(g);
-    });
+    root.traverse(o => { if (o.isMesh && !o.isInstancedMesh) meshes.push([o, o.matrixWorld]); });
+  }
+  return mergeMeshes(meshes, { cast });
+}
+/* A mesh's matrix in a root's space (the product of the local matrices up to it), so a merged mesh placed in the root
+   lines up whatever the root's own place in the scene. */
+export function relMatrix(o, root) {
+  const m = new THREE.Matrix4();
+  for (let n = o; n && n !== root; n = n.parent) { n.updateMatrix(); m.premultiply(n.matrix); }
+  return m;
+}
+/* Merge [mesh, matrix] pairs into one mesh per material (each geometry placed by its matrix). The meshes are left as
+   they are. */
+export function mergeMeshes(meshes, { cast = true } = {}) {
+  const byMat = new Map();
+  for (const [o, mx] of meshes) {
+    const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(mx);
+    if (g.attributes.uv) g.deleteAttribute('uv');
+    if (!byMat.has(o.material)) byMat.set(o.material, []);
+    byMat.get(o.material).push(g);
   }
   const grp = new THREE.Group();
   for (const [mat, list] of byMat) {

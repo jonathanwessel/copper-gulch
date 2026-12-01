@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { makeTower } from '../assets/models/units.js';
 import { FoeBatches } from './foe-batch.js';
-import { part, mergeStatic } from './kit.js';
+import { part, mergeStatic, mergeMeshes, relMatrix } from './kit.js';
 import { lanesOf, speedOf } from '../core/defense.js';
 import { isPitSpot, laneDefs, laneHides } from '../data/towns/index.js';
 import { polyDist } from './terrain.js';
@@ -18,7 +18,7 @@ import { bridgeLift } from './board.js';
 import { pointAt } from '../core/path.js';
 import { FOES } from '../data/foes.js';
 import { FIRE } from '../data/towers.js';
-import { disposeTree } from './board.js';
+import { disposeTree, MERGED } from './board.js';
 import { padFooting, blobMesh } from './dress.js';
 import { barPlan } from './bar-plan.js';
 const _up = new THREE.Vector3(0, 1, 0), FOE_BLOBS = 96, _bm = new THREE.Matrix4(), _bp = new THREE.Vector3(), _bs = new THREE.Vector3(), _bq = new THREE.Quaternion();
@@ -71,6 +71,9 @@ export class Battle {
     // what each lane is (road, river, sky): boats bob on the water, airships fly at the sky lane's height (part 2b)
     this.laneKeys = laneDefs(B0).map(l => l.key); this.skyY = (B0.sky && B0.sky.height) || 1.7;
     this.pads = []; this.towers = new Map(); this.foes = new Map(); this.fx = []; this.pool = {}; this.steps = -1;
+    // every tower's base (all but its turning head) merged into one mesh per material (Perf headroom part 3b): see mergeBases
+    this.bases = new THREE.Group(); this.bases.name = 'towerBases'; this.group.add(this.bases);
+    this.baseKey = null; this.baseMerges = 0; this.mergeOn = true; this.towerSet = 0;
     // a soft shadow under each raider, drawn over the road (which pulls itself toward the camera too)
     this.blobs = blobMesh(FOE_BLOBS, .8); this.blobs.material.polygonOffsetFactor = -6; this.blobs.renderOrder = 1;
     this.blobs.count = 0; this.blobs.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.group.add(this.blobs);
@@ -120,10 +123,33 @@ export class Battle {
       obj.position.set(x, .06, z);
       obj.traverse(o => { o.userData.spot = t.spot; if (o.isMesh) this.board.pickables.push(o); });
       if (cur) obj.userData.head.rotation.y = cur.obj.userData.head.rotation.y;
-      this.group.add(obj); this.towers.set(t.spot, { obj, key, aim: cur ? cur.aim : Math.PI / 2 });
+      // its still meshes: everything but the head, drawn in the merged bases while the tower stands still
+      const head = new Set(); obj.userData.head.traverse(o => head.add(o));
+      const still = []; obj.traverse(o => { if (o.isMesh && !head.has(o)) still.push(o); });
+      this.group.add(obj); this.towers.set(t.spot, { obj, key, aim: cur ? cur.aim : Math.PI / 2, still });
+      if (cur) obj.position.y = cur.obj.position.y;
+      this.towerSet++;
     }
-    for (const [spot, cur] of this.towers) if (!seen.has(spot)) { this.group.remove(cur.obj); this.unpick(cur.obj); disposeTree(cur.obj); this.towers.delete(spot); }
+    for (const [spot, cur] of this.towers) if (!seen.has(spot)) { this.group.remove(cur.obj); this.unpick(cur.obj); disposeTree(cur.obj); this.towers.delete(spot); this.towerSet++; }
   }
+  /* Draw every still tower's base as one mesh per material: 2 to 4 draw calls for all the towers' bases instead of 2 to 4
+     a tower, and the same again in the shadow map. A tower that is lifted (its card is open) or still settling draws its
+     own base, so it can rise; its head always draws on its own, since it turns. Rebuilt when the towers or the loose set
+     change (a build, an upgrade, a tap). mergeOn false draws each tower's own base (perf.js --ab). */
+  mergeBases(loose) {
+    this.baseMerges++;
+    for (const m of this.bases.children.slice()) { this.bases.remove(m); m.geometry.dispose(); }
+    const list = [];
+    if (this.mergeOn) for (const [spot, tw] of this.towers) {
+      if (loose.has(spot)) continue;
+      tw.obj.position.y = .06; // settled: the merged base and the head share one height
+      for (const o of tw.still) if (MERGED.has(o.material)) list.push([o, relMatrix(o, this.group)]);
+    }
+    if (list.length) for (const m of mergeMeshes(list).children.slice()) this.bases.add(m);
+    for (const [spot, tw] of this.towers) { const own = !this.mergeOn || loose.has(spot); for (const o of tw.still) o.visible = own || !MERGED.has(o.material); }
+  }
+  /* Draw the merged bases (true) or each tower's own (false). */
+  setMerged(on) { this.mergeOn = !!on; this.baseKey = null; }
   unpick(obj) { const s = new Set(); obj.traverse(o => s.add(o)); this.board.pickables = this.board.pickables.filter(o => !s.has(o)); }
 
   shot(e) {
@@ -317,8 +343,13 @@ export class Battle {
     this.blobs.count = nb; this.blobs.visible = nb > 0; if (nb) this.blobs.instanceMatrix.needsUpdate = true;
     // towers turn toward their last target; shadowMoved: a tower head turned or a tower rose, so its shadow moved
     this.shadowMoved = false;
+    // the towers that draw their own base this frame: the lifted one and any still moving up or down
+    const loose = new Set();
+    for (const [spot, tw] of this.towers) if (spot === this.lift || Math.abs(tw.obj.position.y - .06) > 1e-3) loose.add(spot);
+    let bk = this.towerSet + (this.mergeOn ? '|' : '|off|'); for (const s of loose) bk += s + ',';
+    if (bk !== this.baseKey) { this.baseKey = bk; this.mergeBases(loose); }
     for (const [spot, tw] of this.towers) {
-      const up = spot === this.lift ? .14 : 0, dy = (.06 + up - tw.obj.position.y) * Math.min(1, dt * 14); tw.obj.position.y += dy;
+      const up = spot === this.lift ? .14 : 0, dy = loose.has(spot) ? (.06 + up - tw.obj.position.y) * Math.min(1, dt * 14) : 0; tw.obj.position.y += dy;
       const h = tw.obj.userData.head; let da = tw.aim - h.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da));
       h.rotation.y += da * Math.min(1, dt * 12);
       if (Math.abs(dy) > 1e-4 || Math.abs(da) > 2e-3) this.shadowMoved = true;
