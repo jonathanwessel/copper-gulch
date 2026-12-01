@@ -18,7 +18,7 @@ import { checkUpdates } from './update.js';
 import { GAME_VERSION } from '../version.js';
 import { setStock, RESERVE } from '../core/defense.js';
 import { setSwitch } from './switch.js';
-import { fmt, fmtLive, ago, goodsLine, levelsDone, priceNote, priceLabel, haveWords, priceOver, MODE_LINES, MODE_WORDS, modePic, modeState, boomClock } from './format.js';
+import { fmt, fmtLive, ago, goodsLine, levelsDone, priceNote, priceLabel, haveWords, priceOver, MODE_LINES, MODE_WORDS, modePic, modeState, boomClock, each } from './format.js';
 import { RESEARCH } from '../data/research.js';
 import { itemsOf, researchLevel, researchCost, researchTime, researchBlock, startResearch, queueResearch, researchOpen, labsRunning } from '../core/research.js';
 import { PERKS, DEEDS } from '../data/perks.js';
@@ -81,11 +81,13 @@ function paysBox(ex, words, s, unfolded, toggle) {
   if (unfolded) for (const x of ex.rows) {
     const row = el('div', 'paycause'), name = el('span', null, x.label);
     if (x.clock) name.append(' ', el('small', 'payclock', x.clock));
-    row.append(name, x.base !== undefined ? el('b', null, unitText(ex.unit, x.base)) : arrowsEl(x.mul)); box.append(row);
+    // the usual price in the form the sum at the foot takes, "1 coin each" over "Pays under 1 coin each" (clarity fix 8ap:
+    // "Usual price 1 coin" over it read as two kinds of number)
+    row.append(name, x.base !== undefined ? el('b', null, x.base >= .95 ? each(x.base) : unitText(ex.unit, x.base)) : arrowsEl(x.mul)); box.append(row);
   }
   const r = el('button', 'total paysrow');
   r.type = 'button'; r.setAttribute('aria-expanded', String(!!unfolded));
-  r.append(el('span', null, paysLine(words)), arrowsEl(s, true)); box.append(r);
+  r.append(el('span', null, paysLine(words)), arrowsEl(s, !unfolded)); box.append(r);
   box.classList.add('paysbox'); if (!unfolded) box.classList.add('folded');
   r.addEventListener('click', e => { e.stopPropagation(); toggle(); });
   return box;
@@ -105,11 +107,14 @@ export function createSheets(root, { onOpen = () => {} } = {}) {
        "Wave 3" while the bar beside it read "Wave 4", since its title was set once as it opened). */
     open(id, name, build) {
       onOpen();
+      body.classList.remove('picking');
       cur = { id, tick: null, name: typeof name === 'function' ? name : null }; sheet.dataset.id = id; title.textContent = cur.name ? cur.name() : name; body.replaceChildren(); body.scrollTop = 0;
       cur.tick = build(body) || null;
       back.hidden = false; sheet.hidden = false;
     },
-    close() { cur = null; sheet.hidden = true; back.hidden = true; body.replaceChildren(); },
+    // the body is shared by every sheet: a Goods sheet closed with a picker open leaves no picking state behind, which
+    // since clarity fix 8ap hides all but the picked good
+    close() { cur = null; sheet.hidden = true; back.hidden = true; body.replaceChildren(); body.classList.remove('picking'); },
     frame(dt) {
       if (cur && cur.tick) cur.tick(dt);
       if (cur && cur.name) { const n = cur.name(); if (title.textContent !== n) title.textContent = n; }
@@ -268,23 +273,22 @@ export function goodsSheet(game, town, focus = null) {
       for (const g of goods) {
         const row = el('div', 'option good'), txt = el('div', 'tapwhy'), name = el('b', null, GOODS[g].name), line = el('span'), line2 = el('span'), why = el('div');
         // the bar says what it is (review of 2026.11.19-12) and where it stands in a word (review of 2026.11.20-2: no scale)
-        const level = el('small', 'pword'), plabel = el('small', 'plabel', 'Price'), barRow = el('span', 'depthrow'), ev = el('small', 'evword'); ev.hidden = true; barRow.append(plabel, level); const head = el('div', 'gnamerow'); head.append(name, ev); // ev: a boom or bust and its time left, beside the name so the price row keeps its width on a phone // no bar: it had no label and said what the word says (review of 2026.11.20-15)
+        const level = el('small', 'pword'), plabel = el('small', 'plabel', 'Price'), barRow = el('span', 'depthrow'); barRow.append(plabel, level); const head = el('div', 'gnamerow'); head.append(name); // no bar: it had no label and said what the word says (review of 2026.11.20-15)
         // a stalled workshop's good says what it waits for (clarity fix 6)
         const wait = el('small', 'warn waitline'); wait.hidden = true;
-        // a boom or bust's time in words under the price, and only its arrow beside the name (clarity fix 8b: "1:11 left"
-        // beside the name was flagged twice, so the control changed)
-        const evLine = el('small', 'evline'); evLine.hidden = true;
-        txt.append(head, line, line2, wait, barRow, evLine, why); txt.dataset.why = g; txt.setAttribute("role", "button"); txt.tabIndex = 0; // line2: for towers and spare, its own line (review of 2026.11.20-7: "spare" wrapped alone on a phone)
+        // no arrow beside the name: a boom or bust showed its way three times, by the name, on the price row with its word
+        // and in the open rows (clarity fix 8ap), so the price row says which way and the open rows say why and how long
+        txt.append(head, line, line2, wait, barRow, why); txt.dataset.why = g; txt.setAttribute("role", "button"); txt.tabIndex = 0; // line2: for towers and spare, its own line (review of 2026.11.20-7: "spare" wrapped alone on a phone)
         txt.addEventListener('click', () => { open[g] = !open[g]; whySig[g] = ''; paint(); requestAnimationFrame(() => inView(row)); }); // tap a good: what makes its price
         // Sell spare opens the four modes under the row (GDD.md, Market); a pick closes them
         const sw = btn('', 'btn small'); sw.dataset.good = g;
         const pick = el('div', 'sellpick'); pick.hidden = true; pick.dataset.good = g;
         // each mode with a picture of the price, lit where the mode sells (review of 2026.11.23-6)
-        const picks = SELL_MODES.map(k => { const b = btn('', 'btn small'); b.replaceChildren(modePic(k), el('b', 'modeword', MODE_WORDS[k]), el('small', 'modeline', MODE_LINES[k])); /* every mode its picture, the switch's word and one line (clarity fix 8h; the word since 8o, so a row matches its switch) */ b.dataset.mode = k; b.addEventListener('click', () => { setSellMode(town, g, k); picking[g] = false; paint(); }); return b; });
+        const picks = SELL_MODES.map(k => { const b = btn('', 'btn small'); b.replaceChildren(modePic(k), el('b', 'modeword', MODE_WORDS[k]), el('small', 'modeline', MODE_LINES[k])); /* every mode its picture, the switch's word and one line (clarity fix 8h; the word since 8o, so a row matches its switch) */ b.dataset.mode = k; b.addEventListener('click', () => { setSellMode(town, g, k); picking[g] = false; paint(); requestAnimationFrame(() => inView(row)); }); return b; });
         pick.append(...picks);
-        sw.addEventListener('click', () => { picking[g] = !picking[g]; paint(); if (picking[g]) requestAnimationFrame(() => inView(row, pick)); });
+        sw.addEventListener('click', () => { picking[g] = !picking[g]; paint(); requestAnimationFrame(() => (picking[g] ? (body.scrollTop = 0) : inView(row))); });
         row.append(txt, sw); list.append(row, pick);
-        rows[g] = { line, line2, wait, sw, why, txt, level, plabel, ev, evLine, pick, picks };
+        rows[g] = { row, line, line2, wait, sw, why, txt, level, plabel, pick, picks };
       }
       for (const g of shipped()) {
         const row = el('div', 'option good'), txt = el('div'), line = el('span');
@@ -337,16 +341,9 @@ export function goodsSheet(game, town, focus = null) {
         // slid half under it)
         { const on = Object.values(picking).some(Boolean); if (body.classList.contains('picking') !== on) body.classList.toggle('picking', on); }
         for (const b of r.picks) { const on = b.dataset.mode === mode; if (b.classList.contains('on') !== on) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); } }
-        // an arrow up or down and the time it has left (the stylesheet draws the arrow; review of 2026.11.23-7: a bare time said nothing of what it counts)
-        const bm = boomNow(game), on = !!bm && bm.good === g, net = on ? sat * bm.f : 1, ew = on ? boomWords(bm.f, boomClock(bm.left), net) : '';
-        // the arrow's label is the line's own words (clarity fix 8e: it said Price up while the line said rising)
-        { const al = ew; if ((r.ev.getAttribute('aria-label') || '') !== al) r.ev.setAttribute('aria-label', al); }
-        if (r.ev.hidden !== !on) r.ev.hidden = !on;
-        // no line of words under the price: the arrow says which way, the open rows say why and for how long (clarity fix 8r)
-        if (!r.evLine.hidden) r.evLine.hidden = true;
-        // the arrow and its color follow the price now, not the event alone (clarity fix 8k)
-        if (r.ev.classList.contains('bust') !== (on && net < 1)) r.ev.classList.toggle('bust');
-        if (r.evLine.classList.contains('bust') !== (on && net < 1)) r.evLine.classList.toggle('bust');
+        // while its four modes are open the sheet shows only this good and them, so nothing sits cut at either edge
+        // (clarity fix 8ap: the Stock for towers box showed cut under the title and the next good cut at the foot)
+        if (r.row.classList.contains('picked') !== !!picking[g]) { r.row.classList.toggle('picked', !!picking[g]); r.pick.classList.toggle('picked', !!picking[g]); }
       }
     };
     build();

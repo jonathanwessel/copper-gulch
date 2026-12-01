@@ -79,8 +79,6 @@ const PIX = {
   star: ['...#...', '..###..', '#######', '.#####.', '..###..', '.##.##.', '##...##'],
   // a tower's finish on its card, one chevron for its level-5 path and two for its level-20 pick (clarity fix 8af)
   up: ['.......', '...#...', '..###..', '.##.##.', '##...##', '#.....#', '.......'],
-  // a plane over a place the Airfield's patrol flies over, after its name on the map (clarity fix 8ag)
-  plane: ['...#...', '...#...', '#######', '.#####.', '...#...', '..###..', '.......'],
   // a running contract's goods going into the Capital, between the good's picture and the name (clarity fix 8an)
   into: ['.......', '....#..', '.....#.', '#######', '.....#.', '....#..', '.......'],
   up2: ['...#...', '..###..', '.##.##.', '...#...', '..###..', '.##.##.', '##...##'],
@@ -91,6 +89,22 @@ export function markEl(cls = 'smark') {
   const i = document.createElement('i'); i.className = cls; i.setAttribute('aria-hidden', 'true');
   i.innerHTML = '<svg viewBox="0 0 7 7" shape-rendering="crispEdges"><path d=""/></svg>';
   return i;
+}
+/* The plane on a map label, seen from above, 11 by 7 pixels with the count of planes on patrol beside it: the top view of
+   7 by 7 read as a plus or a sparkle at its real size (clarity fix 8ap), so the control changed, a wider picture and a
+   number, and not the words. */
+const PLANE_SIDE = ['.....#.....', '.....##....', '#....###...', '###########', '#....###...', '.....##....', '.....#.....'];
+const PLANE_PATH = PLANE_SIDE.map((row, y) => [...row].map((c, x) => (c === '#' ? `M${x} ${y}h1v1h-1z` : '')).join('')).join('');
+export function planeMark() {
+  const i = document.createElement('i'); i.className = 'mplane'; i.setAttribute('role', 'img');
+  i.innerHTML = '<svg viewBox="0 0 11 7" shape-rendering="crispEdges" aria-hidden="true"><path d="' + PLANE_PATH + '"/></svg><b></b>';
+  return i;
+}
+/* The count beside it, and its label for a screen reader: the line the map card says (patrolLine). */
+export function setPlanes(i, n, words) {
+  const b = i.querySelector('b'), t = String(n);
+  if (b.textContent !== t) b.textContent = t;
+  if (i.getAttribute('aria-label') !== words) i.setAttribute('aria-label', words);
 }
 export function setMark(i, mark) {
   if (i.dataset.mark === (mark || '')) return;

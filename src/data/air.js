@@ -26,7 +26,7 @@ export const AIR = {
   load: 120,
   markup: 1.5,
   // Auto patrol (the airfield, part 3), once the player turns it on: every `autoEvery` seconds the patrol goes to the
-  // running place whose vault has the least left, when that is `autoGap` less than where the planes are
+  // running place with the fewest Hits left, when that is `autoGap` of the vault where the planes are fewer than there
   autoEvery: 60,
   autoGap: .1,
 };

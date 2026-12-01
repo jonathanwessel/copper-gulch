@@ -276,7 +276,7 @@ test('the Airfield plane jobs and freight line (the airfield, part 2)', async ()
 test('the Airfield upgrades and Auto patrol (the airfield, part 3)', async () => {
   const { AUTO_WORDS, UPS_HEAD, UP_GO, UP_SENDING, upLine } = await import('../src/ui/air.js');
   const { AIR_UPS } = await import('../src/data/air.js');
-  assert.deepEqual(AUTO_WORDS, ['Auto patrol', 'Moves the patrol to whichever of your towns has its vault closest to falling.']);
+  assert.deepEqual(AUTO_WORDS, ['Auto patrol', 'Moves the patrol to whichever of your towns has the fewest Hits left.']);
   assert.equal(UPS_HEAD, 'Upgrades'); assert.equal(UP_GO, 'Upgrade'); assert.equal(UP_SENDING, 'Thunder Mesa is sending the goods');
   assert.deepEqual(Object.fromEntries(Object.entries(AIR_UPS).map(([k, u]) => [k, [u.name, u.about]])), {
     planes: ['More planes', 'One more plane.'],

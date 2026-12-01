@@ -59,7 +59,7 @@ const plane = () => cached('biplane', () => part(k => {
 export class Planes {
   constructor(board, { height = 2.6, radius = 3.2, scale = 1 } = {}) {
     const B = board ? board.def : { cols: 0, rows: 0 };
-    this.c = new THREE.Vector3(B.cols / 2, 0, B.rows / 2); this.h = height; this.r = board ? Math.min(radius, Math.max(B.cols, B.rows) * .3) : radius;
+    this.c = new THREE.Vector3(B.cols / 2, 0, B.rows / 2); this.h = height; this.B = board ? B : null; this.r = board ? Math.min(radius, Math.max(B.cols, B.rows) * .3) : radius;
     this.group = new THREE.Group(); this.group.name = 'planes';
     this.list = Array.from({ length: MOST }, () => { const g = plane().clone(); this.group.add(g); return g; });
     for (const g of this.list) g.scale.setScalar(scale);
@@ -71,6 +71,15 @@ export class Planes {
   }
   /* Circle over this point (the map: the place they patrol). */
   at(x, z) { this.c.set(x, 0, z); }
+  /* Over a board, the circle drifts to the ground the view looks at, kept over the board (clarity fix 8ap: from a view
+     panned to the board's edge the planes circled its middle, off a phone's screen, and no fight shot showed one). */
+  follow(x, z, dt) {
+    if (!this.B) return;
+    const cx = Math.min(Math.max(x, 0), this.B.cols), cz = Math.min(Math.max(z, 0), this.B.rows), k = 1 - Math.exp(-dt * 1.2);
+    this.c.x += (cx - this.c.x) * k; this.c.z += (cz - this.c.z) * k;
+  }
+  /* How wide plane k's wings are drawn, from tip to tip in world units (smoke measures them on screen). */
+  get wing() { return .7 * this.size; }
   /* Move them on: they circle at their own speed, one on each side of the loop. on: how many to show (the planes on
      patrol, the airfield part 2), or true for every one. */
   update(dt, on) {

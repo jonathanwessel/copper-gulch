@@ -417,6 +417,9 @@ async function run() {
       for (const [kind, want, took] of [['still', 'Slow Rot,Last Call', 'Slow Rot'], ['cannon', 'Rocket Battery,Big Shell', 'Rocket Battery'], ['crossbow', 'Piercing Bolts,Sharpshooter', 'Piercing Bolts'], ['frost', 'Blizzard,Cold Snap', 'Blizzard']]) {
       const fork = await page.evaluate(async kind => {
         const t = CG.game.town, keep = JSON.stringify(t.towers), goods = JSON.stringify(t.goods), coins = t.coins, wait = ms => new Promise(r => setTimeout(r, ms));
+        // until the card stops moving: 150 ms after it opened it was still sizing on about a third of the reads, on this
+        // build and the last release alike, with the second Choose under its foot; read at 700 ms, 18 of 18 were whole (8ap)
+        const settle = async () => { await wait(150); let a = -1e9; for (let i = 0; i < 15; i++) { const c = document.querySelector('#card'), y = c ? c.getBoundingClientRect().top : 0; if (Math.abs(y - a) < 1) break; a = y; await wait(100); } };
         t.towers = t.towers.filter(x => x.spot !== 2).concat([{ spot: 2, kind, level: 19, path: 'a', fork: null, cd: 0, spent: 0, pulses: 0 }]);
         CG.town.pause('smoke', true); t.coins = 1e15; for (const g of ['ore', 'planks', 'timber', 'copper', 'bricks', 'clay', 'tools']) t.goods[g] = Math.max(t.goods[g] || 0, 1e9); // paused, so the yard's cap does not trim them before the tap
         CG.play.close(); CG.play.openSpot(2); await wait(200);
@@ -424,7 +427,7 @@ async function run() {
         const go = document.querySelector('#card [data-path="a"]'); if (go) { go.click(); await wait(100); const again = document.querySelector('#card [data-path="a"]'); if (again) again.click(); await wait(200); }
         const tw = t.towers.find(x => x.spot === 2), took = tw && tw.fork, name = (document.querySelector('#card .namecol .lv') || {}).textContent; // the finish under the tower's own name (clarity fix 8ac)
         // on a short landscape screen both Choose buttons show without scrolling (review of 2026.11.21-8, fork-land)
-        CG.play.close(); t.towers = t.towers.filter(x => x.spot !== 2).concat([{ spot: 2, kind, level: 19, path: 'a', fork: null, cd: 0, spent: 0, pulses: 0 }]); CG.play.openSpot(2); await wait(150);
+        CG.play.close(); t.towers = t.towers.filter(x => x.spot !== 2).concat([{ spot: 2, kind, level: 19, path: 'a', fork: null, cd: 0, spent: 0, pulses: 0 }]); CG.play.openSpot(2); await settle();
         const c2 = document.querySelector('#card'), r2 = c2 && c2.getBoundingClientRect(), hidden = [...document.querySelectorAll('#card .option .btn')].filter(b => { const r = b.getBoundingClientRect(); return r.bottom > r2.bottom + 1 || r.top < r2.top - 1 || r.bottom > innerHeight; }).length;
         // each side's name on one line, clear of its Choose button (clarity fix 8b: "Rocket / Battery" wrapped in landscape)
         const wraps = [...document.querySelectorAll('#card .option')].filter(o => { const b = o.querySelector('b'), go = o.querySelector('.btn'), rg = document.createRange(); rg.selectNodeContents(b); const lines = new Set([...rg.getClientRects()].filter(r => r.width > 0).map(r => Math.round(r.top))).size, br = rg.getBoundingClientRect(), gr = go.getBoundingClientRect(); return lines > 1 || br.right > o.getBoundingClientRect().right - 2 || (br.right > gr.left && br.bottom > gr.top && br.top < gr.bottom); }).map(o => o.querySelector('b').textContent);
@@ -432,7 +435,7 @@ async function run() {
         // buttons, and the buttons stay in view too (review of 2026.11.24-2: gray buttons with no reason in view)
         const D = await import(new URL('src/core/defense.js', location.href).href), needs = Object.keys(D.towerCost(t, kind, 19).goods).filter(g => D.towerCost(t, kind, 19).goods[g] > 0);
         for (const g of Object.keys(t.goods)) t.goods[g] = 0;
-        CG.play.close(); t.towers = t.towers.filter(x => x.spot !== 2).concat([{ spot: 2, kind, level: 19, path: 'a', fork: null, cd: 0, spent: 0, pulses: 0 }]); CG.play.openSpot(2); await wait(150);
+        CG.play.close(); t.towers = t.towers.filter(x => x.spot !== 2).concat([{ spot: 2, kind, level: 19, path: 'a', fork: null, cd: 0, spent: 0, pulses: 0 }]); CG.play.openSpot(2); await settle();
         const c3 = document.querySelector('#card'), r3 = c3.getBoundingClientRect(), inView = el => { const r = el.getBoundingClientRect(); return r.height > 0 && r.top >= r3.top - 1 && r.bottom <= Math.min(r3.bottom, innerHeight) + 1; };
         const notes = [...c3.querySelectorAll('.pathnotes > p')].filter(inView).length, gray = [...c3.querySelectorAll('.option .btn')], shortOk = notes >= needs.length && gray.every(b => b.disabled && inView(b));
         CG.play.close(); t.towers = JSON.parse(keep); const was = JSON.parse(goods); for (const g of Object.keys(t.goods)) t.goods[g] = was[g] || 0; t.coins = coins; CG.town.pause('smoke', false);
@@ -912,10 +915,10 @@ async function run() {
         const chip = document.querySelector('#goodsStrip .goodchip[data-good="timber"]'), box = c => { const r = c.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width), Math.round(r.top), Math.round(r.height)].join(); };
         const b0 = chip && box(chip);
         m.boom = { good: 'timber', f: 1.6, left: 75 }; m.event = { timber: 1.6 }; m.wait = 200; await wait(450);
-        const row = document.querySelector('#sheet [data-why="timber"] .evword');
+        // no arrow beside the good's name since clarity fix 8ap: the price row says which way, once
+        const named = () => [...document.querySelectorAll('#sheet [data-why="timber"] .gnamerow > :not(b)')].some(n => n.getClientRects().length > 0);
         out.chip = !!chip && chip.classList.contains('boom') && box(chip) === b0 && getComputedStyle(chip, '::after').borderBottomWidth === '7px' && getComputedStyle(chip).outlineStyle === 'solid';
         // the row: an arrow up and the time left, a picture, not the word Boom (review of 2026.11.23-6)
-        const evl = document.querySelector('#sheet [data-why="timber"] .evline');
         // since clarity fix 8r no line of words sits under the price: the arrow (its label says it) and, open, the demand
         // row with its own time left
         const rowEl = document.querySelector('#sheet [data-why="timber"]');
@@ -925,17 +928,17 @@ async function run() {
         const pr = rowEl && rowEl.querySelector('.paysrow');
         if (pr && pr.getAttribute('aria-expanded') !== 'true') { pr.click(); await wait(300); }
         const rowsText = () => (rowEl && rowEl.textContent) || '';
-        out.row = !!row && !row.hidden && !!evl && evl.hidden && /^Price up for \d:\d\d more$/.test(row.getAttribute('aria-label') || '') && getComputedStyle(row, '::before').borderBottomWidth === '8px' && /Demand high \d:\d\d\sleft/.test(rowsText()) && !/Boom/.test(rowsText());
+        out.row = !named() && !!rowEl.querySelector('.paysrow .arrows.up') && /Demand high \d:\d\d\sleft/.test(rowsText()) && !/Boom/.test(rowsText());
         m.boom = { good: 'timber', f: .6, left: 30 }; m.event = { timber: .6 }; await wait(450);
-        out.bust = !!chip && chip.classList.contains('bust') && box(chip) === b0 && !!row && !!evl && evl.hidden && getComputedStyle(row, '::before').borderTopWidth === '8px' && /^Price down for 0:\d\d more$/.test(row.getAttribute('aria-label') || '') && /Demand low 0:\d\d\sleft/.test(rowsText());
+        out.bust = !!chip && chip.classList.contains('bust') && box(chip) === b0 && !named() && !!rowEl.querySelector('.paysrow .arrows.down') && /Demand low 0:\d\d\sleft/.test(rowsText());
         // a boom over a good sold low: the line says the price is still down, and the arrow points down (clarity fix 8k)
         m.boom = { good: 'timber', f: 1.6, left: 70 }; m.event = { timber: 1.6 }; m.rate.timber = 1e6; await wait(450);
-        out.stillDown = !!chip && chip.classList.contains('bust') && !chip.classList.contains('boom') && !!row && !!evl && evl.hidden && /^Demand high for \d:\d\d more\. Price still down\.$/.test(row.getAttribute('aria-label') || '') && getComputedStyle(row, '::before').borderTopWidth === '8px' && /Demand high \d:\d\d\sleft/.test(rowsText()) && !!rowEl.querySelector('.paysrow .arrows.down') && !/%/.test(rowsText()); // arrows, not percents (clarity fix 8aa)
+        out.stillDown = !!chip && chip.classList.contains('bust') && !chip.classList.contains('boom') && !named() && /Demand high \d:\d\d\sleft/.test(rowsText()) && !!rowEl.querySelector('.paysrow .arrows.down') && !/%/.test(rowsText()); // arrows, not percents (clarity fix 8aa)
         m.rate.timber = keep.rate || 0; delete keep.rate;
         Object.assign(m, keep); await wait(450);
         if (openedRow) { rowEl.click(); await wait(200); } // closed again, as the checks after this one find it
         t.goods.timber = tWas; if (sWas === undefined) delete t.sell.timber; else t.sell.timber = sWas;
-        out.cleared = !!chip && !chip.classList.contains('boom') && !chip.classList.contains('bust') && !!row && row.hidden && !!evl && evl.hidden;
+        out.cleared = !!chip && !chip.classList.contains('boom') && !chip.classList.contains('bust') && !named();
         return out;
       });
       for (const [k, v] of Object.entries(goods)) if (!v) bad.push('the Goods sheet sell modes: not ' + k);
@@ -2030,7 +2033,8 @@ async function run() {
         const sending = document.querySelector('#sheet .airup[data-up="planes"] .airsending');
         out.started = !!g.shared.air.work && g.shared.air.work.id === 'planes' && coins0 - g.shared.purse.coins > 1000;
         out.sending = !!sending && sending.getBoundingClientRect().height > 0;
-        out.othersWait = [...document.querySelectorAll('#sheet .airup .btn')].filter(b => b.dataset.up !== 'planes' && b.getBoundingClientRect().height > 0).every(b => b.disabled);
+        // no other Upgrade button while it runs, and their lines say they come after it (clarity fix 8ap)
+        out.othersWait = [...document.querySelectorAll('#sheet .airup .btn')].filter(b => b.dataset.up !== 'planes').every(b => b.getBoundingClientRect().height === 0) && [...document.querySelectorAll('#sheet .airup')].filter(c => c.dataset.up !== 'planes').every(c => / after More planes/.test(c.textContent));
         t.goods.airships = 40; t.goods.motors = 80; await wait(1500);
         out.done = !g.shared.air.work && g.shared.air.ups.planes === 1;
         out.jobsAfter = document.querySelectorAll('#sheet .airjobs .btn').length;
@@ -2048,6 +2052,10 @@ async function run() {
         await wait(2500);
         out.shots = CG.town.fxDrawn('bolt') - before;
         out.onScreen = CG.town.planesDrawn().at.filter(q => q && q.x > 0 && q.y > 0 && q.x < innerWidth && q.y < innerHeight).length;
+        // big enough to read as a plane at the home view (clarity fix 8ap: about 25 px wide, it read as a sign)
+        out.wing = Math.min(...CG.town.planesDrawn().wing);
+        // and still over the screen with the view moved to the board's corner, where the fight shots had left it (8ap)
+        { const r = CG.town.rig; Object.assign(r.t, { x: 0, z: 0 }); await wait(4000); out.onScreenPanned = CG.town.planesDrawn().at.filter(q => q && q.x > 0 && q.y > 0 && q.x < innerWidth && q.y < innerHeight).length; r.reset(); }
         t.waves.foes = t.waves.foes.filter(f => f.id < 9000); t.waves.phase = 'break'; t.waves.timer = 999;
         return out;
       });
@@ -2066,6 +2074,7 @@ async function run() {
         if (r.ups !== 'planes,payload,range' || r.upOverlap || r.upSmall) bad.push(name + ': the Airfield upgrades are not three cards apart with buttons 30 px tall ' + JSON.stringify(r));
         if (!r.started || !r.sending || !r.othersWait || !r.done || r.jobsAfter !== 6 || r.shownAfter !== 3) bad.push(name + ': More planes does not start, wait for its goods and add a third plane ' + JSON.stringify(r));
         if (!r.planes || !r.onScreen) bad.push(name + ': the planes are not drawn over the Mesa ' + JSON.stringify(r));
+        if (!(r.wing >= 32) || !r.onScreenPanned) bad.push(name + ': a plane under 32 px wide at the home view, or off screen with the view at the board\'s corner (wing ' + r.wing + ', ' + r.onScreenPanned + ' on screen)');
         if (r.shadowsAfter !== r.shownAfter) bad.push(name + ': not one shadow under each plane (' + r.shadowsAfter + ' for ' + r.shownAfter + ')');
         if (!(r.shots > 0)) bad.push(name + ': no plane shot drawn when they fired (' + r.shots + ')');
       }
@@ -2076,7 +2085,10 @@ async function run() {
         for (let i = 0; i < 40 && !(CG.map && CG.map.frames > 5); i++) await wait(100);
         const out = CG.map && CG.map.planesShown ? CG.map.planesShown() : null;
         // the label of the place the planes patrol carries a plane, and no other label does; its card says it (clarity fix 8ag)
+        // until the Mesa's label is placed: 300 ms after the map's fifth frame it was still hidden on about half the runs,
+        // with or without the plane on it (clarity fix 8ap, six probe runs each way), so the check read the placer timing
         await wait(300);
+        for (let i = 0; i < 30 && document.querySelector('.mapbadge[data-site="mesa"]')?.hidden; i++) await wait(100);
         const shows = id => { const n = document.querySelector('.mapbadge[data-site="' + id + '"] .mplane'); return !!n && !n.hidden && n.getBoundingClientRect().width > 0; };
         if (out) { out.mark = shows('mesa'); out.markElse = shows('tarseep'); }
         const mb = document.querySelector('.mapbadge[data-site="mesa"]'); if (mb) mb.click(); await wait(400);

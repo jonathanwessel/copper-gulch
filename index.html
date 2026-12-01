@@ -374,6 +374,7 @@ html.flat .tag { position: static; transform: none !important; }
 .explain.why.paysbox.folded { padding: 0; background: none; border: 0; } .explain.paysbox.folded .paysrow span { color: var(--ink); font-size: .8rem; }
 .arrows .wayword { margin-left: 3px; font-size: .78rem; font-weight: 700; } .arrows.down .wayword { color: #ff8f78; } .arrows.up .wayword { color: #7fe08a; }
 .explain .paysrow span { flex: 1; min-width: 0; } /* may wrap: with its arrow it once ran wider than the sheet (clarity fix 8aa) */
+.explain .paysrow span.arrows { flex: none; } .explain.paysbox .paysrow { gap: 5px; } .explain.paysbox:not(.folded) .paysrow > span:first-child { font-size: .82rem; } /* the arrows are a span too, and took half the row, so "Pays under 1 coin each" wrapped on a phone (clarity fix 8ap) */
 /* an open-or-closed chevron, a line and not a solid arrow, so it never reads as the price's own arrow beside it */
 .explain .paysrow::after { content: ""; flex: none; width: 6px; height: 6px; margin: 0 4px 0 2px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); }
 .explain .paysrow[aria-expanded="true"]::after { transform: translateY(-2px) rotate(45deg); }
@@ -572,7 +573,8 @@ html.flat .tag { position: static; transform: none !important; }
 .mapbadge .mstate[hidden], .mapbadge .sbar[hidden] { display: none; }
 .mapbadge .smark { display: inline-block; width: 9px; height: 9px; flex: none; }
 .mapbadge .smark svg { display: block; width: 100%; height: 100%; fill: currentColor; }
-.mapbadge b .mplane { display: inline-block; vertical-align: 0; margin-left: 4px; color: var(--ink); } .mapbadge b .mplane[hidden] { display: none; } /* the planes on patrol here (clarity fix 8ag) */
+.mapbadge b .mplane { display: inline-flex; align-items: center; gap: 3px; vertical-align: -1px; font-style: normal; margin-left: 5px; padding: 1px 3px; color: var(--ink); background: rgba(0, 0, 0, .35); border: 1px solid var(--line); line-height: 1; } .mapbadge b .mplane[hidden] { display: none; } /* the planes on patrol here (clarity fix 8ag), a side view and their count in a small box (8ap) */
+.mapbadge b .mplane svg { display: block; width: 22px; height: 14px; fill: currentColor; } .mapbadge b .mplane b { font-style: normal; font-size: .7rem; font-variant-numeric: tabular-nums; color: var(--ink); }
 .mapbadge b .mwon { display: inline-block; vertical-align: 0; margin-right: 4px; color: var(--gold); } .mapbadge b .mwon[hidden] { display: none; } /* a won outpost's star (clarity fix 8ai) */
 .mapbadge .sword { display: inline-block; width: 12ch; text-align: left; font-variant-numeric: tabular-nums; }
 .mapbadge .mstate[data-state="fight"] { color: var(--copper-hi); }
@@ -646,6 +648,7 @@ html.flat .tag { position: static; transform: none !important; }
 .seg.stockseg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; }
 .airjob { display: grid; gap: 4px; margin: 4px 0 8px; } .airjob > span { font-weight: 700; } /* one row a plane: its name, then Patrol and Freight (the airfield, part 2) */
 .seg.airseg { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } /* the Airfield's places: more to a row on a wide sheet */
+.sheetbody h3.airhead { margin: 12px 0 2px; } /* no empty band over the Airfield's headings (clarity fix 8ap) */
 .option.airup, .option.airauto { align-items: flex-start; margin-top: 6px; } .option.airup .explain { margin-top: 4px; } .airsending { color: var(--gold); } /* the Airfield upgrades and Auto patrol (the airfield, part 3) */
 .explain.airprice { grid-template-columns: 1fr 1fr; column-gap: 18px; } /* its price in two columns, so a short part is never under the fold in landscape */
 .seg.stockseg > .btn { display: grid; justify-items: start; align-content: start; gap: 1px; margin-left: 0; padding: 5px 8px; text-align: left; white-space: normal; }
@@ -654,7 +657,7 @@ html.flat .tag { position: static; transform: none !important; }
 /* rows and Orders snap below the pinned choices, now about 95 px tall (the 54 px left an open row's name under them) */
 .sheetbody:has(> .stockrow > .stockseg) .goods > .option, .sheetbody:has(> .stockrow > .stockseg) .orders { scroll-margin-top: 104px; }
 /* a sell picker open: the choices scroll with the list, so the good and its four modes fit whole (clarity fix 8ak) */
-.sheetbody.picking > .stockrow:has(> .stockseg) { position: static; margin: 0; padding: 0 0 4px; } .sheetbody.picking .goods > .option { scroll-margin-top: 4px; }
+.sheetbody.picking > :not(.goods), .sheetbody.picking .goods > :not(.picked) { display: none; } /* only the good and its four modes (clarity fix 8ap: since 8ak the box above showed cut under the title, and the next good cut at the foot) */
 /* a short landscape sheet has no room to pin the taller choices: they scroll with the goods, so Orders shows under them */
 @media (orientation: landscape) and (max-height: 500px) { .sheetbody > .stockrow:has(> .stockseg) { position: static; margin: 0; padding: 0 0 4px; } .sheetbody:has(> .stockrow > .stockseg) .goods > .option, .sheetbody:has(> .stockrow > .stockseg) .orders { scroll-margin-top: 0; } }
 .seg > .btn + .btn { margin-left: -2px; } /* two buttons that read as one choice, the picked one gold (review of 2026.11.20-15: the copper pill did not look tappable) */
@@ -743,11 +746,6 @@ html.flat .tag { position: static; transform: none !important; }
 .goodchip.boom::after { border-bottom: 7px solid var(--evc); }
 .goodchip.bust::after { border-top: 7px solid var(--evc); }
 .option .gnamerow { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
-.option .evline { color: #5fd36a; font-weight: 700; font-size: .8rem; font-variant-numeric: tabular-nums; }
-.option .gnamerow .evword { flex: none; width: auto; text-align: right; color: #5fd36a; font-weight: 700; font-size: .8rem; font-variant-numeric: tabular-nums; }
-.option .gnamerow .evword.bust, .option .evline.bust { color: #e0503a; }
-.option .gnamerow .evword::before { content: ""; display: inline-block; width: 0; height: 0; margin-right: 0; vertical-align: 1px; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 8px solid currentColor; } /* up: the price is high (the strip's arrow, review of 2026.11.23-6) */
-.option .gnamerow .evword.bust::before { border-bottom: 0; border-top: 8px solid currentColor; }
 .modepic { display: inline-flex; gap: 2px; align-items: flex-end; height: 14px; } /* a sell mode's picture: low, normal and high price, lit where it sells */
 .modepic i { display: block; width: 12px; background: #3a2a20; border: 1px solid #000; }
 .modepic i.low { height: 6px; } .modepic i.mid { height: 10px; } .modepic i.high { height: 14px; }
@@ -758,7 +756,6 @@ html.flat .tag { position: static; transform: none !important; }
 .orders .option.static .depth { margin: 4px 0 2px; position: relative; }
 .orders .depth > .mark { position: absolute; top: -3px; bottom: -3px; height: auto; width: 2px; background: var(--gold); } /* where rush orders start */
 .orders > .goods { margin-bottom: 10px; }
-.option .gnamerow .evword[hidden] { display: none; }
 .sellpick { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 4px 8px 6px; margin-top: -6px; background: var(--panel-2); border: 2px solid var(--line); border-top: 0; }
 .sellpick[hidden] { display: none; }
 .sheetbody .goods > .sellpick { scroll-snap-align: end; scroll-margin-bottom: 32px; } /* an open picker is a stop of its own, so the list can rest with every mode whole (clarity fix 8aa: the rows snapped back and cut Off) */

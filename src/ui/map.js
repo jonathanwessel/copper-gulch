@@ -6,7 +6,7 @@ import { TOWNS } from '../data/towns/index.js';
 import { GOODS } from '../data/goods.js';
 import { BUILDINGS, aName } from '../data/buildings.js';
 import { siteInfo, siteState, lockedRules, mapRoutes, makesOf, needsYou, outpostFeeds } from '../core/map.js';
-import { stateWord, stateMark, stateNeeds, stateBar, stateLines, markEl, setMark, LOCKED_WORD } from './state.js';
+import { stateWord, stateMark, stateNeeds, stateBar, stateLines, markEl, setMark, planeMark, setPlanes, LOCKED_WORD } from './state.js';
 import { foundTown } from '../core/empire.js';
 import { fmt, fmtLive, splitLive, vaultCount, rateShort, rateWords, HITS_LEFT, darkGood } from './format.js';
 import { heart } from './heart.js';
@@ -382,7 +382,7 @@ export function mountMap(root, game, view, shell) {
     // label read as a town under attack (clarity fix 8ai), so a picture says it
     setMark(won, 'star'); won.hidden = true; nm.prepend(won);
     // a plane after the name of the place the Airfield's planes patrol (clarity fix 8ag)
-    const plane = markEl('smark mplane'); setMark(plane, 'plane'); plane.hidden = true; nm.append(plane);
+    const plane = planeMark(); plane.hidden = true; nm.append(plane);
     if (s.id === 'capital') nm.prepend(gpic, into);
     badge[s.id] = { plane, won, b, line, vault, fill, extra, wave: el('span'), st, mark, word, bar, barFill, gpic, into };
     badge[s.id].line.prepend(badge[s.id].wave, vault);
@@ -553,7 +553,7 @@ export function mountMap(root, game, view, shell) {
         // a won outpost's label has no word for it: its flag and "Raid in" say it, and "Won" beside "Raid now" was flagged
         // twice (clarity fix 8ai, after 8ab and 8af), so by the twice-flagged rule the word went; its card still says Won
         setText(B.wave, wonLabel(info) ? '' : 'Wave ' + info.wave); B.line.classList.toggle('nowave', wonLabel(info)); if (B.won.hidden !== !wonLabel(info)) B.won.hidden = !wonLabel(info);
-        { const p = !patrolHere(game, s.id); if (B.plane.hidden !== p) B.plane.hidden = p; }
+        { const n = patrolHere(game, s.id); if (B.plane.hidden !== !n) B.plane.hidden = !n; if (n) setPlanes(B.plane, n, patrolLine(n)); }
         paintState(s.id, B, ss);
         // a town on hold shows its status in place of the vault bar, which refilled when it dropped back (review of
         // 2026.11.20-9: the bar poked out of "Wave 18 · Tries again soon")

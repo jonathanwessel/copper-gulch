@@ -204,15 +204,18 @@ export function setAutoPatrol(game, on) {
   game.bus.emit('air:auto', { on: !!on });
   return true;
 }
-/* Where Auto patrol would send the planes now: the running place (a board, waves not held, not a won outpost) whose
-   vault has the least left, the town in play on a tie, when that is AIR.autoGap less than where they are or where they
-   are is not running. Null when they stay. One rule for Auto and the bots (tools/balance.js, airTick). */
+/* Where Auto patrol would send the planes now: the running place (a board, waves not held, not a won outpost) with the
+   fewest Hits left, the town in play on a tie, when that is AIR.autoGap of the vault where they are fewer than there,
+   or where they are is not running. Null when they stay. One rule for Auto and the bots (tools/balance.js, airTick).
+   Hits left, not the share of the vault left, since clarity fix 8ap: the sheet's words for the share ("closest to
+   falling", "the most damaged vault") were flagged twice beside the Hits left every card and the wave bar show, and
+   the hits a vault can still take is what says how close it is to falling. */
 export function autoPick(game) {
   if (!airBuilt(game)) return null;
-  const left = x => x.vault.hp / (x.vault.max || 1), here = game.towns[patrolOf(game)], play = game.towns[game.active];
+  const left = x => x.vault.hp, here = game.towns[patrolOf(game)], play = game.towns[game.active];
   const run = Object.values(game.towns).filter(x => x.def && x.def.board && !x.won && !x.waves.hold);
   const weak = run.sort((x, y) => left(x) - left(y) || (y === play) - (x === play))[0];
-  return weak && weak !== here && (!run.includes(here) || left(weak) < left(here) - AIR.autoGap) ? weak.id : null;
+  return weak && weak !== here && (!run.includes(here) || left(weak) < left(here) - AIR.autoGap * (here.vault.max || 1)) ? weak.id : null;
 }
 
 export const air = {

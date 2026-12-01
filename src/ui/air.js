@@ -33,8 +33,9 @@ export const patrolHere = (game, id) => (patrolOf(game) === id ? jobCount(game, 
 export const patrolLine = n => (n === 1 ? 'A plane from the Airfield patrols here.' : n + ' planes from the Airfield patrol here.');
 // Auto patrol acts on every town you have, and says so (games/CLAUDE.md, say where a thing applies)
 // what happens to the vault, not a number (fresh-eyes read of 2026.11.30-1: "the lowest vault" read as coins or health;
-// Auto picks by the share left, so not "the fewest hits", which counts)
-export const AUTO_WORDS = ['Auto patrol', 'Moves the patrol to whichever of your towns has its vault closest to falling.'];
+// Auto picks by the share left, so not "the fewest hits", which counts; clarity fix 8ap: "closest to falling" beside the
+// town card's Hits left; flagged twice, so the rule changed to the count the cards show, and the words name it)
+export const AUTO_WORDS = ['Auto patrol', 'Moves the patrol to whichever of your towns has the fewest Hits left.'];
 export const UPS_HEAD = 'Upgrades';
 export const UP_GO = 'Upgrade';
 export const UP_SENDING = 'Thunder Mesa is sending the goods';
@@ -102,7 +103,7 @@ export function airSheet(game, onChange = () => {}) {
           body.append(row);
         }
         const fl = el('p', 'note airfreight'); body.append(fl);
-        body.append(el('h3', null, PATROL_HEAD));
+        body.append(el('h3', 'airhead', PATROL_HEAD));
         const list = el('div', 'seg stockseg airseg'), rows = [];
         for (const id of TOWN_ORDER.filter(t => game.towns[t])) {
           const b = el('button', 'btn'), word = el('small');
@@ -117,7 +118,7 @@ export function airSheet(game, onChange = () => {}) {
         sw.addEventListener('click', () => { if (setAutoPatrol(game, !autoPatrolOn(game))) onChange(); paint(); });
         body.append(auto);
         // the upgrades: one card each, its price over what you have, or the goods sent for the one under way
-        body.append(el('h3', null, UPS_HEAD));
+        body.append(el('h3', 'airhead', UPS_HEAD));
         const ups = UP_ORDER.map(id => {
           const card = el('div', 'option airup'), txt = el('div'), lvl = el('small'), price = el('div', 'explain airprice'), go = el('button', 'btn small', UP_GO), sending = el('small', 'airsending', UP_SENDING);
           card.dataset.up = id; go.dataset.up = id;
@@ -142,7 +143,9 @@ export function airSheet(game, onChange = () => {}) {
             const key = (mine ? 'w' : 'c') + parts.map(p => p[0]).join(',');
             if (u.key !== key) { u.key = key; u.price.replaceChildren(...parts.map(([name]) => { const r = el('div'); r.append(el('span', null, name), el('span')); return r; })); }
             parts.forEach(([, need, have], i) => over(u.price.children[i].lastChild, need, have, !!mine));
-            show(u.price, parts.length > 0); show(u.sending, !!mine); show(u.go, !mine && !!c);
+            // no Upgrade button while another upgrade runs: its line says it comes after that one (clarity fix 8ap: a
+            // gray Upgrade under a red price read as one to press)
+            show(u.price, parts.length > 0); show(u.sending, !!mine); show(u.go, !w && !!c);
             u.go.disabled = !!upBlock(game, u.id);
           }
         };

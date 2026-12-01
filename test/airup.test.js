@@ -211,3 +211,16 @@ test('a save keeps the upgrades, the one under way and Auto patrol, and an old s
   for (const id of UP_ORDER) assert.equal(upLevel(h, id), 0);
   assert.equal(upWork(h), null); assert.equal(autoPatrolOn(h), false); assert.equal(planeCount(h), AIR.planes);
 });
+
+// clarity fix 8ap: Auto patrol goes by the Hits left the cards and the wave bar show, not the share of the vault left
+test('Auto patrol picks the running place with the fewest Hits left', () => {
+  const g = built('up8ap'), r = g.towns.ridge, m = g.towns.mesa;
+  for (const t of Object.values(g.towns)) t.waves.hold = true;
+  m.waves.hold = false; r.waves.hold = false; setPatrol(g, 'mesa');
+  // the Ridge has the bigger share left but fewer hits: a big vault at half against a small one nearly full
+  r.vault.max = 10; r.vault.hp = 6; m.vault.max = 100; m.vault.hp = 40;
+  assert.equal(autoPick(g), 'ridge', 'six hits left in the Ridge against forty in the Mesa');
+  // and the planes stay while the place they are over has about as few
+  setPatrol(g, 'ridge'); m.vault.hp = 5;
+  assert.equal(autoPick(g), null, 'five against six is under the gap of the Ridge vault');
+});

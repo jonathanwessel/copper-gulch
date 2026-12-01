@@ -3,6 +3,16 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.01-4',
+    lines: [
+      'On the map, the town your Airfield patrols shows a small plane and how many planes fly there.',
+      'The patrol planes are bigger and circle over the part of the town you are looking at.',
+      'On the Goods sheet, a boom or bust shows its arrow once, on the price line, and that line no longer splits in two on a phone.',
+      'Tap Sell spare and the sheet shows only that good and its four choices.',
+      'Auto patrol now sends the planes to the town with the fewest Hits left. On the Airfield, the Upgrade buttons hide while another upgrade is being built.',
+    ],
+  },
+  {
     v: '2026.12.01-3',
     lines: [
       'A new town card on the map shows a gray Start button from the first look. Once every row says Done, you can tap it.',

@@ -682,6 +682,28 @@ async function shot(pg, f, size) {
   // under the fade in goods-boom; smoke's own Goods sheet has one good and nothing to scroll, so it could not see it)
   const cut = await pg.evaluate(() => { const p = document.querySelector('#sheet:not([hidden]) .sellpick:not([hidden])'), sb = p && p.closest('.sheetbody'); if (!p || !sb.classList.contains('more')) return ''; const r = p.getBoundingClientRect(), b = sb.getBoundingClientRect(); return r.height + 40 <= b.height && r.bottom > b.bottom - 28 ? Math.round(r.bottom) + ' > ' + Math.round(b.bottom - 28) : ''; });
   if (cut) errs.push(size + ': ' + path.basename(f) + ' the sell picker ends under the sheet fade (' + cut + ')');
+  // with a sell picker open nothing in the sheet shows cut at its top or foot, the Stock for towers box (scrolling with
+  // the list since 8ak) as much as a good's row (clarity fix 8ap): every box shown is whole inside the sheet or not shown
+  const pickCut = await pg.evaluate(() => {
+    const p = document.querySelector('#sheet:not([hidden]) .sellpick:not([hidden])'), sb = p && p.closest('.sheetbody');
+    if (!sb) return '';
+    const b = sb.getBoundingClientRect(), out = [], boxes = [...sb.children, ...sb.querySelectorAll('.goods > *')].filter(n => n.getBoundingClientRect().height && !n.classList.contains('goods'));
+    // where the good and its modes are taller than the whole sheet (landscape, 196 px), they scroll, cut only at the foot
+    const tall = boxes.reduce((a, n) => a + n.getBoundingClientRect().height, 0) > b.height + 1;
+    for (const n of boxes) {
+      const r = n.getBoundingClientRect();
+      if (r.bottom > b.top + 1 && r.top < b.bottom - 1 && (r.top < b.top - 1 || (!tall && r.bottom > b.bottom + 1))) out.push((n.className || n.tagName) + ' ' + Math.round(r.top) + '-' + Math.round(r.bottom));
+    }
+    return out.length ? out.join(', ') + ' in ' + Math.round(b.top) + '-' + Math.round(b.bottom) : '';
+  });
+  // a good's price line reads on one line beside its arrow (clarity fix 8ap: "Pays under 1 / coin each" on a phone)
+  const payWrap = await pg.evaluate(() => [...document.querySelectorAll('#sheet:not([hidden]) .paysrow > span:first-child')].filter(s => {
+    if (!s.getClientRects().length || !s.firstChild) return false;
+    const r = document.createRange(); r.selectNodeContents(s); const tops = new Set([...r.getClientRects()].map(q => Math.round(q.top)));
+    return tops.size > 1;
+  }).map(s => s.textContent).join(', '));
+  if (payWrap) errs.push(size + ': ' + path.basename(f) + ' a price line wraps (' + payWrap + ')');
+  if (pickCut) errs.push(size + ': ' + path.basename(f) + ' a box shows cut with a sell picker open (' + pickCut + ')');
 }
 /* Every page gets a speech engine with one on-device voice that only records what it is asked to say, so the speaker
    button on the cards and the Read aloud settings show the same on every machine, and nothing is spoken. */
