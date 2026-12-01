@@ -3,6 +3,13 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.01-5',
+    lines: [
+      'Airships now fly over Radium Springs from wave 11. They come out of a storm cloud in the north-west.',
+      'Only Tesla Coils can hit them. From wave 7 your goal asks for a Tesla Coil in Radium Springs.',
+    ],
+  },
+  {
     v: '2026.12.01-4',
     lines: [
       'On the map, the town your Airfield patrols shows a small plane and how many planes fly there.',

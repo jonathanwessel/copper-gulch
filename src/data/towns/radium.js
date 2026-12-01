@@ -2,8 +2,8 @@
    radium salts and radio tubes, then radios and rockets. Its Tube Works needs glass from Silver Falls, its Radio Works
    aluminum from Thunder Mesa, and its Rocket Works motors and fuel from Thunder Mesa (src/core/economy.js, ship).
    Founding it takes the University's fourth upgrade as well as a wave and coins. The road comes in part 1a (PLAN.md
-   M6b), the sky lane and the static field that jams towers in part 2, the Iron Colossus in part 2, and its outpost
-   (Glowrock Camp) in part 3. Until then its bosses are the war wagon. */
+   M6b), the sky lane in part 2a, the static field that jams towers in part 2b, the Iron Colossus in part 2c, and its
+   outpost (Glowrock Camp) in part 3. Until then its bosses are the war wagon. */
 export const RADIUM = {
   id: 'radium',
   name: 'Radium Springs',
@@ -18,8 +18,10 @@ export const RADIUM = {
   outpostSoon: 'glowrock', // its outpost, Glowrock Camp, comes in part 3 (tools/audit.js reads PLAN.md for the open box)
   // the Falls' pace (70 s, rushMore 6): at the Mesa's 72 s the active player's wave 10 came at 7.8-9.0 min on 6 seeds,
   // at 70 s at 7.6-8.8 (tools/radium-probe.js, 2026.11.30-4)
-  waves: { pace: 70, rushMore: 6 },
-  boss: 'wagon', // the Iron Colossus comes in part 2
+  // airships from wave 11 as in the Mesa (part 2a): after the first boss, so the wave-10 gate of every strategy is the
+  // road's alone, and every airEvery-th raider flies the sky lane, where only the Tesla Coil reaches it
+  waves: { pace: 70, rushMore: 6, airEvery: 5, airFrom: 11 },
+  boss: 'wagon', // the Iron Colossus comes in part 2c
   research: ['deepbores', 'steamvents', 'glassblowers', 'leadwalls', 'spotters', 'bathhouse', 'nightshift'], // src/data/research.js
   researchOpens: 'saltworks',
   // founding it (src/core/empire.js): Thunder Mesa's best wave, the deeds of a Mesa charter, the University's fourth
@@ -48,6 +50,14 @@ export const RADIUM = {
       [8, 12.4],                                   // east to the vault
     ],
     vault: [9, 12.4],
+    // the sky lane (part 2a): airships come out of a radium storm off the north-west corner and swing across the town in
+    // a wide S over the workshops to the vault, the Mesa's lane turned the other way as its road is. They fly at
+    // sky.height; their shadows cross the ground.
+    sky: {
+      path: [[-1.4, -4], [.2, -1.8], [2.8, 1.2], [7, 3.4], [8.8, 5.6], [7, 8], [2.5, 9], [.8, 10.8], [2, 13.6], [6, 14.2]],
+      height: 1.7,
+      entrance: { kind: 'storm', mouth: [0, -2], portal: [-1.4, -4], width: 3, hide: 2.2 },
+    },
     entrance: { kind: 'fissure', mouth: [9.6, -1.8], portal: [9.6, -5.6], width: 2.4, hide: .6, mesa: ['#9a8c74', '#b6a88c', '#7e725e', '#cbbf9e'] },
     spots: [
       [3.5, 2.4], [6.5, 2.4], [3.5, 6.4], [6.5, 6.4], [3.5, 10.4], [6.5, 10.4], // between the workshops: two passes each

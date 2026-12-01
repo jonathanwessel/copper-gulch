@@ -23,6 +23,7 @@ import { GOALS } from '../src/data/goals.js';
 import { BUILDINGS } from '../src/data/buildings.js';
 import { goalNow } from '../src/core/goals.js';
 import { goalBuilding } from './balance.js';
+import { FOES } from '../src/data/foes.js';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const k = n => n >= 1e9 ? (n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : Math.round(n / 1e3) + 'K';
@@ -33,6 +34,9 @@ export const ERA_FIRSTS = ['b mesa airshipworks', 'airfield', 'charter mesa'];
 /* A save held over twice its price over the median income while it saved, plus SAVE_SLACK minutes, is traced for what
    spent the purse (PLAN.md rule 60; the Mesa's own check is in tools/strategy-empire.js). */
 export const SAVE_SLACK = 10;
+/* Radium Springs' airships (part 2a): under AIR_MOST of those in its first airship waves (its airFrom to AIR_TO) get
+   through for the active player, the line tools/mesa-newcomer.js holds the Mesa's newcomer to. */
+export const AIR_MOST = .2, AIR_TO = 20;
 const RADIUM_GOALS = GOALS.filter(x => x.town === 'radium' && x.within);
 
 if (arg('seed') == null) {
@@ -62,6 +66,10 @@ if (arg('seed') == null) {
     if (r.price != null && r.held > (2 * r.price + SAVE_SLACK) * 60) misses.push(`seed ${seed}: held ${Math.round(r.held / 60)} min to save a price of ${Math.round(r.price)} min of its income`);
     if (r.w10 == null || r.w10 < RADIUM_W10[0] * 60 || r.w10 > RADIUM_W10[1] * 60) misses.push(`seed ${seed}: Radium wave 10 at ${r.w10 == null ? 'never' : (r.w10 / 60).toFixed(1) + ' min'} (want ${RADIUM_W10[0]}-${RADIUM_W10[1]})`);
     if (r.early.length) misses.push(`seed ${seed}: Radium Springs breached in waves ${r.early.join(',')}`);
+    const flew = r.air ? r.air.fell + r.air.got : 0;
+    if (!flew) misses.push(`seed ${seed}: no airships flew over Radium Springs in waves up to ${AIR_TO}`);
+    else if (r.air.got / flew >= AIR_MOST) misses.push(`seed ${seed}: ${r.air.got} of ${flew} airships of Radium's waves up to ${AIR_TO} got through (want under ${AIR_MOST * 100}%)`);
+    else if (r.air.got / flew >= AIR_MOST * .8) close.push(`seed ${seed}: ${r.air.got} of ${flew} Radium airships through`);
     for (const x of RADIUM_GOALS) if (r.goals[x.id] == null || r.goals[x.id] > x.within * 60) misses.push(`seed ${seed}: goal ${x.id} not done within ${x.within} min`);
   }
   for (const c of close) console.log('close ' + c);
@@ -81,6 +89,16 @@ if (arg('seed') == null) {
   const now = () => g.stats.steps * .25, out = { capital: now() }, goals = {}, firsts = {};
   // when each strip goal was done, in play time from the new game (a goal's `within` counts from there, as the Mesa's)
   g.bus.on('goal:done', e => { goals[e.id] ??= now(); });
+  // Radium's airships of its first airship waves that fell and that got through (part 2a)
+  const air = { fell: 0, got: 0 }, emit = g.bus.emit.bind(g.bus);
+  g.bus.emit = (type, e) => {
+    const rt = g.towns.radium;
+    if (rt && e && e.town === 'radium' && rt.wave <= AIR_TO) {
+      if (type === 'kill' && FOES[e.kind] && FOES[e.kind].air) air.fell++;
+      if (type === 'leak') { const f = rt.waves.foes.find(x => x.id === e.foe); if (f && FOES[f.kind].air) air.got++; }
+    }
+    return emit(type, e);
+  };
   g.bus.on('build', e => { if (e.level === 1) firsts['b ' + e.town + ' ' + e.id] ??= now(); if (e.town === 'radium') (out.rsBuilt ||= []).push([Math.round(g.towns.radium.t / 60), e.id, e.level]); });
   // what the game already had counts from the start
   for (const t of Object.values(g.towns)) for (const id of Object.keys(t.buildings || {})) if (t.level(id)) firsts['b ' + t.id + ' ' + id] = now();
@@ -107,11 +125,11 @@ if (arg('seed') == null) {
   if (firsts['charter mesa'] != null) console.log(`  signed the Mesa's charter at ${(firsts['charter mesa'] / 3600).toFixed(2)} h${out.rSigned ? ', wave ' + out.rSigned.wave + ', ' + out.rSigned.deeds + ' deeds' : ''}`);
   if (out.radium) {
     const rt = g.towns.radium;
-    console.log(`  Radium breaches ${out.radium.breaches.join(',') || 'none'}, best wave ${rt.bestWave}, towers ${rt.towers.map(t => t.kind[0] + t.level).join(' ')}`);
+    console.log(`  Radium breaches ${out.radium.breaches.join(',') || 'none'}, best wave ${rt.bestWave}, towers ${rt.towers.map(t => t.kind[0] + t.level).join(' ')}, airships up to wave ${AIR_TO} ${air.got} of ${air.fell + air.got} through`);
     console.log(`  buildings ${TOWNS.radium.buildings.filter(b => rt.level(b)).map(b => b + ' ' + rt.level(b)).join(', ')}`);
     console.log(`  Radium builds (minute, building, level): ${(out.rsBuilt || []).filter(([, id, L]) => L === 1 || L % 5 === 0 || ['radioworks', 'rocketworks'].includes(id)).map(x => x.join(' ')).join(', ')}`);
     console.log(`  Radium coins a minute every 10 min: ${Object.entries(out.radium.life).filter(([m]) => m % 10 === 0).map(([m]) => m + ' ' + k(out.radium.allAt ? out.radium.allAt[m] || 0 : 0)).join(', ')}`);
     console.log(`  Radium goals (minutes from getting there): ${Object.entries(goals).filter(([id]) => id.startsWith('rs-')).map(([id, s]) => id + ' ' + ((s - found) / 60).toFixed(0)).join(', ')}`);
   }
-  console.log('result ' + JSON.stringify({ seed: SEED, mesa: mesaAt, found, held: out.rHeld || 0, price: out.rPriceMin ?? null, w10: out.radium ? out.radium.w10 : null, early: out.radium ? out.radium.breaches.filter(w => w <= 3) : [], log: out.rLog, lastNew, goals, firsts }));
+  console.log('result ' + JSON.stringify({ seed: SEED, mesa: mesaAt, found, held: out.rHeld || 0, price: out.rPriceMin ?? null, w10: out.radium ? out.radium.w10 : null, air, early: out.radium ? out.radium.breaches.filter(w => w <= 3) : [], log: out.rLog, lastNew, goals, firsts }));
 }

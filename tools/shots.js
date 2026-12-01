@@ -525,6 +525,27 @@ const RADIUM = [
   }],
   ['radium-tubes', () => { CG.play.open('tubeworks'); }],
   ['radium-map', async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); CG.play.close(); CG.openMap(); for (let i = 0; i < 40 && !(CG.map && CG.map.frames > 5); i++) await wait(100); CG.mapui.openSite('radium'); }],
+  // the sky lane (Radium part 2a), after the map so its labels are judged as before (a fighting Radium moves the
+  // placer's ranks): the storm in the north-west swelling before a wave with airships, seen from its
+  // mouth, then airships over the town and two Tesla Coils under their lane, with tough airships so they stay up
+  ['radium-sky-entry', async () => {
+    const wait = ms => new Promise(res => setTimeout(res, ms)); if (CG.map) CG.flyTo('radium'); for (let i = 0; i < 80 && !(!CG.map && CG.town && CG.game.active === 'radium' && CG.town.frames > 3); i++) await wait(100);
+    await wait(2500); CG.play.close(); const t = CG.game.town, r = CG.town.rig, m = t.def.board.sky.entrance.mouth, D = await import(new URL('src/core/defense.js', location.href).href);
+    const v = { x: m[0] + .8, z: m[1] + .2, yaw: 0, pitch: .6, dist: 11 };
+    // held for a second: in landscape something sets the view back after the fly-in from the map
+    for (let i = 0; i < 10; i++) { Object.assign(CG.town.rig.t, v); Object.assign(CG.town.rig.c, v); await wait(100); }
+    t.wave = D.wavesOf(t).airFrom; t.bestWave = Math.max(t.bestWave || 0, t.wave - 1);
+    Object.assign(t.waves, { phase: 'break', timer: 4.5, hold: false, queue: [], foes: [] });
+  }],
+  ['radium-sky', async () => {
+    const t = CG.game.town, D = await import(new URL('src/core/defense.js', location.href).href), hp = D.wavesOf(t).hp(t.wave) * 1.6 * 40;
+    CG.play.close(); CG.town.rig.reset(); t.flags['open:tesla'] = true; t.sell = {}; Object.assign(t.goods, { tubes: 900, helium: 900 });
+    for (const k of t.def.goods) t.sell[k] = false;
+    for (const s of [1, 3]) { CG.play.openSpot(s); const b = document.querySelector('#card .build[data-kind="tesla"]'); if (b) b.click(); }
+    CG.play.close(); t.bestWave = Math.max(t.bestWave || 0, t.wave);
+    Object.assign(t.waves, { phase: 'wave', timer: 999, queue: [] });
+    [2.6, 9, 17, 25].forEach((s, i) => t.waves.foes.push({ id: 9300 + i, kind: 'airship', lane: 1, hp: hp * (i === 1 ? .55 : 1), max: hp, s, slow: 0, slowT: 0, frozenT: 0, poison: 0, poisonT: 0, rot: 0, eat: 0, brittle: 0 }));
+  }],
 ];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const ONLY = process.argv[3]; // optional: only this run (gulch, outpost, ridge, falls, mesa or radium)
@@ -637,7 +658,9 @@ async function shot(pg, f, size) {
   // twice each; three more went the same way until an unfounded town's map box became its camp's. Box 8am fixes the
   // placement, then these come off. In radium-sight-land since 2026.11.30-6 the founding card has a deeds row, and the
   // taller card covers most of Silver Falls; its river edge stays in view with no free spot for its label (box 8am)
-  const LEFT = { 'map-retry-land.png': ['capital has no label'], 'radium-sight-land.png': ['gulch has no label', 'falls has no label'], 'falls-map-phone.png': ['sandybend has no label'] };
+  // radium-map-land (2026.12.01-5): the Gulch, or the Falls and the Mesa, hide from run to run, on the last release's
+  // build too (run side by side in a worktree), the same placer luck as 8am's shots
+  const LEFT = { 'radium-map-land.png': ['gulch has no label', 'falls has no label', 'mesa has no label'], 'map-retry-land.png': ['capital has no label'], 'radium-sight-land.png': ['gulch has no label', 'falls has no label'], 'falls-map-phone.png': ['sandybend has no label'] };
   if (loud) {
     const known = LEFT[path.basename(f)] || [], left = loud.split(', ').filter(x => !known.includes(x));
     if (left.length) errs.push(size + ': ' + path.basename(f) + ' map labels: ' + left.join(', '));

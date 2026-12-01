@@ -173,6 +173,9 @@ export const GOALS = [
   // Falls glass, the Radio Works Mesa aluminum and the Rocket Works Mesa motors and fuel, so a missing maker there sends
   // the player to that town. Timed by tools/radium-road.js since part 1b (the Rocket Works 26 minutes after getting
   // there on seed 1, at its 1.5M price).
+  // airships fly over Radium Springs from wave 11 too (part 2a), and a Tesla Coil built in the Mesa does nothing here,
+  // so from wave 7 the strip asks for one here first, as the Mesa's does
+  { id: 'rs-tesla', town: 'radium', within: RADIUM_GOAL, text: TESLA_WORDS.text, doneText: TESLA_WORDS.done, kind: 'tesla', wait: 'tesla', done: c => c.towers.some(t => t.kind === 'tesla'), ready: c => c.open('tesla') && c.bestWave >= TESLA_FROM, at: c => ({ spot: c.skySpot() }) },
   { id: 'rs-pitch4', town: 'radium', within: RADIUM_GOAL, text: 'Upgrade the Pitchblende Mine to level 4', doneText: 'Pitchblende Mine is level 4', done: c => c.lv('pitchmine') >= 4, at: () => ({ plot: 'pitchmine' }) },
   { id: 'rs-geyser', town: 'radium', within: RADIUM_GOAL, text: 'Tap the Geyser Works lot, then tap Build', doneText: 'Geyser Works built', done: c => c.lv('geyser') >= 1, ready: c => c.unlocked('geyser'), at: () => ({ plot: 'geyser' }) },
   { id: 'rs-helium', town: 'radium', within: RADIUM_GOAL, text: 'Tap the Helium Well lot, then tap Build', doneText: 'Helium Well built', done: c => c.lv('heliumwell') >= 1, ready: c => c.unlocked('heliumwell'), at: () => ({ plot: 'heliumwell' }) },

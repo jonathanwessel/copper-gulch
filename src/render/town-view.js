@@ -99,7 +99,7 @@ export function startTownView(canvas, game, { onTap = () => {}, onFrame = () => 
     // ropes: the pirate airship's crew ropes show (part 2c), null for a raider that has none
     foeDrawn: id => { const u = battle.foes.get(id), d = u && u.obj.userData; return u ? { y: u.obj.position.y, visible: u.obj.visible, air: !!d.air, shadows: battle.blobs.count, ropes: d.ropes ? d.ropes.visible : null } : null; },
     /* The lanes' entrances drawn on this board (smoke: the sky lane's cloud bank). */
-    entrances: () => board.entrances.map(e => ({ sky: !!e.sky, puffs: e.puffs.length })),
+    entrances: () => board.entrances.map(e => ({ sky: !!e.sky, kind: e.kind, puffs: e.puffs.length })),
     /* Where a building's workers stand on screen while they are called to arms, or null. */
     projectWorker: id => { const p = board.militia.points().find(q => q.id === id); return p ? project(v.cam, canvas, _a.set(p.x, .3, p.z), size) : null; },
     /* Where the Airfield (Thunder Mesa) is on screen, or null on a board without one. */

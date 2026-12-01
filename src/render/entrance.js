@@ -13,7 +13,7 @@ export class Entrance {
   /* sky: the sky lane's cloud bank (part 2b), which swells only before a wave that brings airships. */
   constructor(board, e = board.def.entrance, sky = false) {
     const make = ENTRANCES[e.kind];
-    this.sky = sky;
+    this.sky = sky; this.kind = e.kind;
     this.town = board.town; this.group = new THREE.Group(); this.group.name = 'entrance';
     const built = make({ ...e, mesa: board.def.look && board.def.look.mesa });
     built.obj.traverse(o => { o.renderOrder = -1; }); // drawn before the ground, so the ground under it is skipped

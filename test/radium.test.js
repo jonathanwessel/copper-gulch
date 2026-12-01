@@ -83,11 +83,12 @@ test('every Radium workshop runs on its inputs, the Geyser Works powers them, an
   assert.equal(gridOf(t).made, 0);
 });
 
-test('Radium Springs: a road only for now, wave 10 brings the war wagon, and every tower can be built there', () => {
+test('Radium Springs: a road and a sky, wave 10 brings the war wagon, and every tower can be built there', () => {
   const g = radium('r4'), t = g.town;
-  assert.equal(lanesOf(t).length, 1, 'the road (the sky lane comes in part 2)');
+  assert.equal(lanesOf(t).length, 2, 'the road and the sky lane (part 2a)');
   assert.equal(planWave(t, 10, 'mixed').pop(), 'wagon', 'the war wagon at wave 10');
-  assert.ok(!planWave(t, 12, 'mixed').some(k => k === 'boat' || k === 'airship'), 'no river, no sky yet');
+  assert.ok(!planWave(t, 10, 'mixed').some(k => k === 'boat' || k === 'airship'), 'no river, and no airships before wave 11');
+  assert.ok(planWave(t, 12, 'mixed').includes('airship') && !planWave(t, 12, 'mixed').includes('boat'), 'airships from wave 11, never boats');
   for (const k of Object.keys(TOWERS)) assert.ok(TOWERS[k].goods.radium, k + ' can be built in Radium Springs');
   for (const id of TOWNS.radium.research) assert.equal(RESEARCH[id].town, 'radium', id);
 });

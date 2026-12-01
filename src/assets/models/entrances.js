@@ -3,7 +3,7 @@
    A builder returns { obj, plume, shade } built from merged kit parts:
      obj: the static model, merged by material;   plume: [x, y, z] where the wave's dust rises (behind the entrance);
      shade: { x, z0, z1, w } a strip of road to darken (the inside of the entrance), or null.
-   Outposts: wash (Dry Creek), chute (Pine Hollow). Towns: canyon (Copper Gulch), tunnel (Iron Ridge). Later (GDD.md): bend (Silver Falls), riverbed (Sandy Bend), cloud (Thunder Mesa's sky), gully (Tar Seep), fissure (Radium Springs). */
+   Outposts: wash (Dry Creek), chute (Pine Hollow). Towns: canyon (Copper Gulch), tunnel (Iron Ridge). Later (GDD.md): bend (Silver Falls), riverbed (Sandy Bend), cloud (Thunder Mesa's sky), gully (Tar Seep), fissure (Radium Springs), storm (Radium Springs' sky). */
 import * as THREE from 'three';
 import { Kit, rng } from '../../render/kit.js';
 
@@ -314,12 +314,44 @@ export const ENTRANCES = {
     for (let i = 0; i < 7; i++) { const t = i / 6; k.ball(mx + (px - mx) * t + (R() - .5) * half, y - .3, mz + (pz - mz) * t + (R() - .5) * half, .7 + R() * .3, '#b3bbc7', { det: 2, sy: .5, mat: 'soft' }); }
     return { obj: k.build({ cast: false }), plume: [mx + (px - mx) * .4, y + .3, mz + (pz - mz) * .4], shade: null, nocut: true, color: '#eef0f4' };
   },
+  /* Radium Springs' sky lane (Radium Springs part 2a): a storm of its own off the north-west corner, where the airships
+     wait. Built like the Mesa's cloud bank (smooth puffs piled toward the back, floating, no shade), but slate gray and
+     darker underneath, with a green glow in its belly, two forked green bolts and pale rain under it,
+     so it reads as the fissure's glow gone up into the sky, never as the Mesa's white clouds. */
+  storm: e => {
+    const k = new Kit({ ao: false }), R = rng(101), [mx, mz] = e.mouth, [px, pz] = e.portal, y = e.height || 1.7, half = e.width / 2;
+    const GLOW = '#a8ffbc';
+    for (let i = 0; i < 26; i++) {
+      const t = R(), x = mx + (px - mx) * t + (R() - .5) * e.width * 1.3, z = mz + (pz - mz) * t + (R() - .5) * e.width * 1.1;
+      const r = .4 + R() * .45 + t * .4, up = (R() - .25) * .8 + t * .5;
+      k.ball(x, y + up * .7, z, r, up > .35 ? '#c4cad4' : up > 0 ? '#a3abb8' : '#858e9d', { det: 3, sy: .55, mat: 'soft' });
+    }
+    for (let i = 0; i < 7; i++) { const t = i / 6; k.ball(mx + (px - mx) * t + (R() - .5) * half, y - .3, mz + (pz - mz) * t + (R() - .5) * half, .7 + R() * .3, '#646c7b', { det: 2, sy: .5, mat: 'soft' }); }
+    // the glow in its belly: a few small green lights just under the lowest puffs
+    for (let i = 0; i < 5; i++) { const t = i * .2; k.ball(mx + (px - mx) * t + (R() - .5) * half * .6, y - .62, mz + (pz - mz) * t + (R() - .5) * half * .6, .17 + R() * .07, GLOW, { det: 1, mat: 'glow' }); }
+    // two forked bolts from its belly, one near its front, short of the ground
+    for (const t of [.2, .7]) {
+      let a = [mx + (px - mx) * t + (R() - .5) * half * .5, y - .5, mz + (pz - mz) * t + (R() - .5) * half * .5];
+      for (let j = 0; j < 3; j++) {
+        const b = [a[0] + (j % 2 ? .28 : -.24), a[1] - .34 - R() * .1, a[2] + (R() - .5) * .2];
+        beam(k, a, b, .08, GLOW, { mat: 'glow' });
+        a = b;
+      }
+    }
+    // rain: pale streaks slanting down from its belly, which a cloud bank or a rock never has (fresh-eyes read of
+    // 2026.12.01-5: gray puffs alone read as boulders)
+    for (let i = 0; i < 28; i++) {
+      const t = R(), x = mx + (px - mx) * t + (R() - .5) * e.width * 1.1, z = mz + (pz - mz) * t + (R() - .5) * e.width * .9, top = y - .45 - R() * .15;
+      beam(k, [x, top, z], [x + .18, top - .7 - R() * .4, z + .06], .025, '#d6dee9', { mat: 'glow' });
+    }
+    return { obj: k.build({ cast: false }), plume: [mx + (px - mx) * .4, y + .3, mz + (pz - mz) * .4], shade: null, nocut: true, color: '#cfd5de' };
+  },
 };
 /* A beam of square section w from point a to point b ([x, y, z]), as a box turned to run along a to b. */
 const UP = new THREE.Vector3(0, 1, 0), _dir = new THREE.Vector3(), _bq = new THREE.Quaternion(), _be = new THREE.Euler();
-function beam(k, a, b, w, c) {
+function beam(k, a, b, w, c, o = {}) {
   _dir.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); const L = _dir.length(); _dir.normalize();
   _be.setFromQuaternion(_bq.setFromUnitVectors(UP, _dir), 'YXZ');
-  k.box(a[0], a[1], a[2], w, L, w, c, { rx: _be.x, ry: _be.y, rz: _be.z, order: 'YXZ' });
+  k.box(a[0], a[1], a[2], w, L, w, c, { ...o, rx: _be.x, ry: _be.y, rz: _be.z, order: 'YXZ' });
 }
 function rocks(k, x, z, c1, c2, n, r, seed) { const R = rng(seed); for (let i = 0; i < n; i++) { const a = R() * 6.28, d = R() * r; k.dode(x + Math.cos(a) * d, .05 + R() * .08, z + Math.sin(a) * d, .1 + R() * .14, R() < .5 ? c1 : c2, { ry: R() * 3, sy: .7 + R() * .4 }); } }

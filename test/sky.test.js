@@ -12,6 +12,7 @@ import { FOES, WAVE_TYPES } from '../src/data/foes.js';
 import { EXPLAINERS } from '../src/data/explainers.js';
 import { explainVault } from '../src/core/explain.js';
 import { mapRules } from '../tools/audit.js';
+import { GOALS, TESLA_FROM } from '../src/data/goals.js';
 
 const F = TOWNS.mesa.found;
 function mesa(seed) {
@@ -37,9 +38,10 @@ test('the lanes come in one order everywhere: the road, then the river, then the
 
 test('a ground-only town never sends an airship, in any wave or wave kind', () => {
   const g = newGame('sky1', 'gulch');
-  for (const id of TOWN_ORDER.filter(id => id !== 'mesa')) {
+  // the towns with a sky lane: Thunder Mesa (part 2b) and Radium Springs (Radium part 2a); every other is ground only
+  assert.deepEqual(TOWN_ORDER.filter(id => TOWNS[id].board.sky), ['mesa', 'radium']);
+  for (const id of TOWN_ORDER.filter(id => !TOWNS[id].board.sky)) {
     const t = g.towns[id] || g.addTown(id);
-    assert.ok(!TOWNS[id].board.sky, id + ' has no sky');
     for (let w = 1; w <= 80; w++) {
       assert.equal(airWave(t, w), false, id + ' wave ' + w);
       for (const type of Object.keys(WAVE_TYPES)) assert.ok(!planWave(t, w, type).some(k => FOES[k].air), id + ' wave ' + w + ' ' + type);
@@ -109,4 +111,35 @@ test('the airship is listed only where there is a sky, its card says its hits, a
   const B = TOWNS.mesa.board;
   const towns = { ...TOWNS, mesa: { ...TOWNS.mesa, board: { ...B, sky: { ...B.sky, entrance: null } } } };
   assert.ok(mapRules(towns).some(p => /mesa: the sky has no entrance/.test(p)));
+});
+
+// Radium Springs, part 2a (PLAN.md M6b): its own sky lane out of a storm in the north-west, airships from wave 11 as in
+// the Mesa, only the Tesla Coil reaching them, and the strip asking for a Tesla Coil there before they come
+test('Radium Springs sends every airEvery-th raider by air from airFrom, out of its storm to its own vault', () => {
+  const g = mesa('sky6'); g.towns.mesa.bestWave = TOWNS.radium.found.wave; g.shared.purse.coins = TOWNS.radium.found.coins * 1.1;
+  g.shared.charter.deeds = TOWNS.radium.found.deeds; if (!g.shared.tree.founded.includes('university')) g.shared.tree.founded.push('university'); g.shared.tree.nodes.university = 4;
+  assert.ok(foundTown(g, 'radium'), 'founded'); g.go('radium');
+  const t = g.towns.radium, W = wavesOf(t), B = TOWNS.radium.board;
+  assert.deepEqual(laneDefs(B).map(l => l.key), ['road', 'sky']);
+  assert.equal(B.sky.entrance.kind, 'storm');
+  assert.ok(B.sky.path[0][0] < 0 && B.sky.path[0][1] < 0, 'it comes in from the north-west, off the board');
+  assert.equal(W.airFrom, 11, 'after the first boss, so wave 10 is the road alone');
+  for (let w = 1; w < W.airFrom; w++) assert.equal(airWave(t, w), false, 'wave ' + w);
+  for (let w = W.airFrom; w < W.airFrom + 10; w++) {
+    const q = planWave(t, w, 'mixed');
+    q.forEach((k, i) => { if (!FOES[k].boss) assert.equal(k === 'airship', (i + 1) % W.airEvery === 0, 'wave ' + w + ' raider ' + i); });
+  }
+  t.wave = W.airFrom; t.waves.phase = 'break'; startWave(g, t, 0);
+  for (let i = 0; i < 400 && !t.waves.foes.some(f => f.kind === 'airship'); i++) fight(g, t, STEP);
+  const ship = t.waves.foes.find(f => f.kind === 'airship'), sky = lanesOf(t)[1];
+  assert.ok(ship && ship.lane === 1, 'it rides lane 1, the sky');
+  assert.deepEqual(sky.points[sky.points.length - 1], B.vault, 'to the vault of Radium Springs');
+  assert.ok(explainVault(t).raiders.some(r => r.kind === 'airship'), 'the vault card lists airships');
+});
+
+test('the strip asks for a Tesla Coil in Radium Springs before its airships, on a pad under their lane', () => {
+  const step = GOALS.find(x => x.id === 'rs-tesla'), mesaStep = GOALS.find(x => x.id === 'm-tesla');
+  assert.ok(step && step.town === 'radium' && step.kind === 'tesla', 'a Radium step for the Tesla Coil');
+  assert.equal(step.text, mesaStep.text, 'the same words as in the Mesa');
+  assert.ok(TESLA_FROM < TOWNS.radium.waves.airFrom, 'it comes before the airships');
 });

@@ -2108,10 +2108,12 @@ async function run() {
   // The sky lane (M6b part 2b): in Thunder Mesa an airship flies out of the cloud bank at the sky lane's height with
   // its shadow on the ground, stays on screen at the home view, and a real tap on it opens its raider card with the
   // ring under it; the cloud bank swells before a wave with airships. Copper Gulch has no sky and no cloud bank.
+  // Radium Springs (Radium part 2a) has its own sky lane out of a storm, checked the same way but for the Mesa's airship
+  // card and its pirate airship.
   const srvS = await start(0), bS = await chromium.launch();
   try {
     const bad = [], stressed = [];
-    for (const [name, vp] of Object.entries({ phone: [400, 860], land: [860, 400] })) for (const town of ['mesa', 'gulch']) {
+    for (const [name, vp] of Object.entries({ phone: [400, 860], land: [860, 400] })) for (const town of ['mesa', 'gulch', 'radium']) {
       const page = await bS.newPage({ viewport: { width: vp[0], height: vp[1] } }), errs = [];
       page.on('pageerror', e => errs.push(e.message));
       await page.goto(srvS.url + '?coach=off&start=' + town); await waitFor(page, () => window.CG && CG.ready);
@@ -2188,7 +2190,8 @@ async function run() {
       if (town === 'gulch') { if (r.sky || r.entrances.some(e => e.sky)) bad.push(name + ': Copper Gulch has a sky lane or a cloud bank'); }
       else {
         const skyY = 1.7;
-        if (!r.sky || r.entrances.filter(e => e.sky).length !== 1) bad.push(name + ': the Mesa has no cloud bank ' + JSON.stringify(r.entrances));
+        const want = town === 'mesa' ? 'cloud' : 'storm', bank = r.entrances.filter(e => e.sky);
+        if (!r.sky || bank.length !== 1 || bank[0].kind !== want) bad.push(name + ': ' + town + ' has no ' + want + ' over its sky lane ' + JSON.stringify(r.entrances));
         if (!(r.swell > 3)) bad.push(name + ': the cloud bank did not swell before a wave with airships (' + r.swell + ' puffs)');
         if (!r.drawn || !r.drawn.air || !r.drawn.visible || Math.abs(r.drawn.y - skyY) > .15) bad.push(name + ': the airship is not drawn in the sky ' + JSON.stringify(r.drawn));
         if (!r.drawn || !(r.drawn.shadows >= 1)) bad.push(name + ': no shadow under the airship');
@@ -2198,10 +2201,12 @@ async function run() {
         if (!r.ring || Math.abs(r.ring.y - skyY) > .5 || r.ring.off > .3) bad.push(name + ': the ring is not round the airship ' + JSON.stringify(r.ring));
         if (!r.ring || r.ring.card !== 'Hit only by Tesla Coil') bad.push(name + ': the airship card does not say only the Tesla Coil hits it ' + JSON.stringify(r.ring && r.ring.card));
         const P = r.pirate || {};
+        if (town === 'mesa') {
         if (!P.shown || P.name !== 'Pirate airship') bad.push(name + ': the boss bar does not name the pirate airship ' + JSON.stringify(P));
         if (!(Math.abs(P.hiY - skyY) < .15)) bad.push(name + ': the pirate airship is not drawn in the sky ' + JSON.stringify(P));
         if (!P.low || !(P.loY < skyY - .6) || P.crew !== 4 || P.ropes !== true) bad.push(name + ': at half health the pirate airship did not sink with its crew on the road ' + JSON.stringify(P));
         if (!P.same || !P.others) bad.push(name + ': the pirate airship moved the boss bar or the top bar ' + JSON.stringify(P));
+        }
       }
       if (errs.length) bad.push(name + ' ' + town + ': ' + errs[0]);
       await page.close();

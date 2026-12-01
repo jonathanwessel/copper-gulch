@@ -135,7 +135,8 @@ try {
       for (const k of rs.def.goods) { rs.goods[k] = 500; rs.sell[k] = false; }
       for (const [id, n] of Object.entries({ pitchmine: 12, heliumwell: 10, geyser: 8, saltworks: 8, tubeworks: 6, radioworks: 4, rocketworks: 2 })) rs.buildings[id] = n;
       for (const [s, k] of [[0, 'crossbow'], [1, 'cannon'], [2, 'crossbow'], [3, 'frost'], [4, 'still'], [5, 'tesla']]) { CG.play.openSpot(s); const b = document.querySelector('#card .build[data-kind="' + k + '"]'); if (b) b.click(); else tower(rs, s, k, 1); }
-      rs.wave = 12; rs.waves.timer = 1;
+      // wave 12 brings Radium's airships on its sky lane (Radium part 2a); --pre "window.NO_SKY = 1" turns them off here too
+      rs.wave = 12; rs.waves.timer = 1; if (window.NO_SKY) D.wavesOf(rs).airFrom = 999;
       CG.play.close(); document.getElementById('callWave').click();
       return;
     }

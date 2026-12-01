@@ -1,3 +1,3 @@
 // Set by tools/bump-version.js, together with sw.js and version.json.
-export const GAME_VERSION = '2026.12.01-4';
-export const GAME_NEWS = 'A plane on the map label of the patrolled town, clearer Goods price rows and Sell spare choices, Airfield fixes';
+export const GAME_VERSION = '2026.12.01-5';
+export const GAME_NEWS = 'Airships fly over Radium Springs from wave 11, out of a storm in the north-west';
