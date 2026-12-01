@@ -404,10 +404,11 @@ const guard = (w, r) => (r && w - r.leakAt <= GUARD.waves ? GUARD.levels : 0);
 export const bossSoon = (t, n) => { for (let k = 0; k < n; k++) if (bossWave(t, t.wave + k)) return true; return false; };
 /* Whether a strategy's slowing towers use the standing guess in this town (S.stand: true, or a rule by town). */
 export const standFor = (S, t) => (typeof S.stand === 'function' ? S.stand(t) : !!S.stand);
+/* From Silver Falls on, a strategy's slowing towers count only the raiders still standing in their reach (standShare,
+   the Frost Lens box; before the Falls it changed the road to the Capital that idle starts from, 2026.11.27-9). */
+const fromFalls = t => TOWN_ORDER.indexOf(t.id) >= TOWN_ORDER.indexOf('falls');
 export const STRATEGIES = {
-  // stand: from Silver Falls on, its slowing towers count only the raiders still standing in their reach (standShare,
-  // the Frost Lens box; before the Falls it changed the road to the Capital that idle starts from, 2026.11.27-9)
-  active: { want: w => 1 + Math.ceil(w / 2.8), level: (w, r) => 1.4 + w / 2.9 + guard(w, r), stand: t => TOWN_ORDER.indexOf(t.id) >= TOWN_ORDER.indexOf('falls') },
+  active: { want: w => 1 + Math.ceil(w / 2.8), level: (w, r) => 1.4 + w / 2.9 + guard(w, r), stand: fromFalls },
   // bossSave: from this many waves before a boss the towers come before the town, and it keeps its coins for the
   // upgrade it wants when it cannot pay yet (PLAN.md M6a, minmax's wave 20: with the town first it bought buildings
   // through waves 16-19, met the war wagon with 854 coins and its Cannons a level short at 895, and lost on 2 of 6 seeds)
@@ -421,8 +422,15 @@ export const STRATEGIES = {
   swarm: { want: w => 2 + Math.ceil(w / 1.5), level: w => 1 + w / 4, even: true, full: w => 1.4 + w / 2.9 },
   // callAge: a coins-first player calls the next wave early for its bonus sooner than the others (PLAN.md M6a, the
   // economy box: with CALL_AGE it called 2-4 waves by wave 10 against 5-7 for defense and sat 24% behind at wave 10)
+  // economy keeps the old guess (Radium Springs part 1d): with the standing one from the Falls on it signed the Mesa's
+  // charter about an hour later on 6 of 6 seeds, and from Radium on its Radium wave 10 came later on 4 of 5 seeds
+  // (7.4-7.9 min became 8.0-8.5); its few towers lean on the Frost Lens, and the standing numbers came from the
+  // active player's runs
   economy: { want: w => 1 + Math.ceil(w / 3.5), level: (w, r) => 1.3 + w / 3.3 + r.bump, eco: true, callAge: .55 },
-  defense: { want: w => 1 + Math.ceil(w / 2.5), level: w => 1.5 + w / 2.8 },
+  // defense stands as the active player (part 1d): on the old guess its Frost Lenses beat the Tesla Coil for Radium's
+  // fourth and fifth pads, the slowed waves ran long, so it stopped calling, and its wave 10 came at 9.1 min on seed 6
+  // (tools/radium-w10-probe.js; 7.6 with the standing guess)
+  defense: { want: w => 1 + Math.ceil(w / 2.5), level: w => 1.5 + w / 2.8, stand: fromFalls },
 };
 
 /* Seconds a building may take to pay for itself and still come before the towers. */

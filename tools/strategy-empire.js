@@ -100,7 +100,7 @@ const SLACK = 1.25, W10 = [7, 9], misses = [];
    known run that comes inside the window prints so, to be taken off. Part 1c, 2026-12-01: at 70 s economy and
    defense met Radium's wave 10 at 9.2 min on seed 6 (every other run 7.2-8.8); 68 s moved defense 1 to 9.0 and the
    active player's own up, since the bots call by the share of the gap the last wave used. */
-export const RADIUM_W10_KNOWN = { 'economy 6': 'Radium Springs part 1d', 'defense 6': 'Radium Springs part 1d' };
+export const RADIUM_W10_KNOWN = { 'economy 6': 'Radium Springs part 1e' };
 for (const r of rows) {
   if (r.falls == null) misses.push(`${r.w}: Silver Falls opened on ${r.n} of ${r.of} seeds in its own empire run (want more than half)`);
   else if (r.falls > best * SLACK) misses.push(`${r.w}: Silver Falls at ${h(r.falls)}, ${Math.round(100 * (r.falls / best - 1))}% behind the best (${h(best)}, limit 25%)`);
