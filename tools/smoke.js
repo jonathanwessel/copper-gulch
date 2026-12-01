@@ -1569,7 +1569,7 @@ async function run() {
       }));
       // the look pass (M5b): no plate under any town, a surveyors' camp on land not open yet, dirt roads before the Rail Office
       if (m.land.plates || !m.land.camps.includes('falls') || !m.land.camps.includes('sandybend') || m.kind !== 'road') bad.push('the map land is wrong (' + JSON.stringify(m.land) + ', ' + m.kind + ')');
-      if (m.canvases !== 1 || m.town || m.dio !== 'gulch,pinehollow,ridge' || m.routes !== 'gulch>ridge' || m.badges !== 'capital,drycreek,gulch*,pinehollow,ridge,sandybend,falls,tarseep,mesa,radium' || !m.pause || !/\d/.test(m.coins) || m.back !== 'Back to Copper Gulch') bad.push('the map is wrong (' + JSON.stringify(m) + ')');
+      if (m.canvases !== 1 || m.town || m.dio !== 'gulch,pinehollow,ridge' || m.routes !== 'gulch>ridge' || m.badges !== 'capital,drycreek,gulch*,pinehollow,ridge,sandybend,falls,tarseep,mesa,radium' || !m.pause || !/\d/.test(m.coins) || m.back !== 'Back to Copper Gulch') bad.push('the map is wrong (' + JSON.stringify(m) + ')' + (m.badges.split(',').length < 10 ? ' labels ' + JSON.stringify(await page.evaluate(() => ({ W: innerWidth, H: innerHeight, l: Object.fromEntries(Object.entries(CG.mapui.labels()).filter(([, v]) => v.hidden)), boxes: Object.fromEntries(Object.entries((CG.mapui.trial() || {}).boxes || {}).map(([k, b]) => [k, b && [b.l, b.t, b.r, b.b].map(Math.round)])) }))) : '')); // a hidden label prints why (2026.11.30-5: Tar Seep hid in landscape on every run)
       bad.push(...(await check(page)).map(b => 'map: ' + b));
       // no label covers more than a third of its own town, or any town's middle (two reviews of 2026.11.21-5: on a phone
       // the labels covered the Capital, the falls and most of Iron Ridge)
@@ -1692,7 +1692,7 @@ async function run() {
         // 8ac: the count read as nothing a player knows; its card is open, so the line waits hidden: the picture is checked
         // by its state, not its size)
         const run = await page.evaluate(() => { const b = document.querySelector('.mapbadge[data-site="capital"]'), pic = b.querySelector('.mgood'), bar = b.querySelector('.sbar'); return { active: !!CG.game.shared.capital.active, drop: !!document.getElementById('contractDrop'), badge: b.textContent, pic: !!pic && !pic.hidden && pic.dataset.good === CG.game.shared.capital.active.good, bar: !!bar }; });
-        if (!run.active || !run.drop || !run.pic || !run.bar || !/Contract/.test(run.badge) || /Take a contract/.test(run.badge) || /[0-9.]+[KMB]? [/] [0-9]/.test(run.badge)) bad.push('taking a contract did not show it (' + JSON.stringify(run) + ')');
+        if (!run.active || !run.drop || !run.pic || !run.bar || !/Delivering/.test(run.badge) || /Take a contract/.test(run.badge) || /[0-9.]+[KMB]? [/] [0-9]/.test(run.badge)) bad.push('taking a contract did not show it (' + JSON.stringify(run) + ')');
         await page.evaluate(() => { const a = CG.game.shared.capital.active; a.got = a.need; });
         if (!await waitFor(page, () => CG.game.shared.capital.filled === 1 && CG.game.shared.capital.influence > 0 && [...document.querySelectorAll('.toast')].some(n => /delivered. You got/.test(n.textContent)), 4000)) bad.push('a full contract did not pay or say so');
         bad.push(...(await check(page)).map(b => 'capital contract: ' + b));

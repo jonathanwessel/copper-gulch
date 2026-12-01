@@ -41,6 +41,9 @@ function eta(game, o, running = false) {
 // the Capital's map label: the good's picture, have / need and a bar, no word (clarity fix 8x: "Sent" and then
 // "Contract" were both flagged, so the label shows it instead of naming it). Pinned in test/words.test.js.
 export const sentWords = a => fmt(Math.floor(a.got)) + ' / ' + fmt(a.need);
+/* The Capital's map label word: what it asks for, a running contract as goods on their way ("Timber delivered." when it
+   is full, contractDone), or an offer to take (clarity fix 8af: "Contract" said nothing of what a contract is). */
+export const capitalWord = (ask, a) => ask || (a ? 'Delivering' : 'Take a contract');
 export const sentShare = a => (a.need > 0 ? Math.max(0, Math.min(1, a.got / a.need)) : 0);
 /* The toast when the Capital's town first beats its wave (clarity fix 3b part 2b). */
 // what the toast says once only the coins are left (clarity fix 8t: "Iron Ridge's best wave is 30. The Capital costs 25K

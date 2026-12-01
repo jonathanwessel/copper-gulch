@@ -12,8 +12,9 @@ import { fmt, fmtLive } from './format.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
-/* The word for each effect, in the order foeStatus lists them. */
-export const EFFECT_WORDS = { frozen: 'Frozen', poison: 'Poisoned', rot: 'Rotting', spread: 'Spreads poison', fire: 'On fire', slow: 'Slowed', brittle: 'Extra damage' };
+/* The word for each effect, in the order foeStatus lists them. Each says what happens to the raider (clarity fix 8af:
+   "Extra damage 1s" did not say who takes it). */
+export const EFFECT_WORDS = { frozen: 'Frozen', poison: 'Poisoned', rot: 'Rotting', spread: 'Spreads poison', fire: 'On fire', slow: 'Slowed', brittle: 'Takes more damage' };
 const pct = x => Math.round(x * 100) + '%';
 /* Seconds left, at most 3 characters ("4s", "12s"), or "No end" for an effect that lasts until the raider falls. */
 export const fxLeft = s => (s === null || s === undefined ? 'No end' : Math.min(99, Math.max(1, Math.ceil(s - 1e-9))) + 's');

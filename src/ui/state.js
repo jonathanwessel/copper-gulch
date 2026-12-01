@@ -33,6 +33,9 @@ export function stateWord(s) {
 export const stateMark = s => (!s ? null : s.state === 'fight' ? 'swords' : s.state === 'hold' ? 'pause' : s.state === 'raids' ? 'flag' : 'clock');
 /* Red: the town needs the player (needsYou in src/core/map.js: its waves hold after a loss or by the player with no
    goal saving there, or wait for a tower). A hold that saves for the next town is On hold in the plain color. */
+/* A place the player cannot open or build yet: one word wherever its lock shows, on its card and in the places list
+   (clarity fix 8af: a lock on the Capital's label beside "Not built yet" on its card). */
+export const LOCKED_WORD = 'Not open yet';
 export const stateNeeds = s => !!s && (s.state === 'hold' || s.state === 'wait') && !!s.needs;
 
 /* The thin bar under a label, 0 to 1: raiders beaten in a fight, or the time gone in a countdown of span seconds.
@@ -70,6 +73,9 @@ const PIX = {
   flag: ['#####..', '######.', '#####..', '#......', '#......', '#......', '#......'],
   // a won outpost's star before its name on the map (clarity fix 8ai)
   star: ['...#...', '..###..', '#######', '.#####.', '..###..', '.##.##.', '##...##'],
+  // a tower's finish on its card, one chevron for its level-5 path and two for its level-20 pick (clarity fix 8af)
+  up: ['.......', '...#...', '..###..', '.##.##.', '##...##', '#.....#', '.......'],
+  up2: ['...#...', '..###..', '.##.##.', '...#...', '..###..', '.##.##.', '##...##'],
 };
 const PATHS = Object.fromEntries(Object.entries(PIX).map(([k, rows]) => [k, rows.map((row, y) => [...row].map((c, x) => (c === '#' ? `M${x} ${y}h1v1h-1z` : '')).join('')).join('')]));
 /* An <i> holding the mark's svg; setMark swaps it in place. */

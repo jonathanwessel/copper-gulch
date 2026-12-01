@@ -6,14 +6,14 @@ import { TOWNS } from '../data/towns/index.js';
 import { GOODS } from '../data/goods.js';
 import { BUILDINGS, aName } from '../data/buildings.js';
 import { siteInfo, siteState, lockedRules, mapRoutes, makesOf, needsYou, outpostFeeds } from '../core/map.js';
-import { stateWord, stateMark, stateNeeds, stateBar, stateLines, markEl, setMark } from './state.js';
+import { stateWord, stateMark, stateNeeds, stateBar, stateLines, markEl, setMark, LOCKED_WORD } from './state.js';
 import { foundTown } from '../core/empire.js';
 import { fmt, fmtLive, splitLive, vaultCount, rateShort, rateWords, HITS_LEFT, darkGood } from './format.js';
 import { heart } from './heart.js';
 import { lostLine, lostToast, retryLine } from './lost.js';
 import { capitalOpen, capitalOf, foundCapital } from '../core/capital.js';
 import { CAPITAL_DEF, CAPITAL_ABOUT } from '../data/capital.js';
-import { capitalPanel, contractDone, contractMissed, sentShare, influenceWords } from './capital.js';
+import { capitalPanel, contractDone, contractMissed, sentShare, influenceWords, capitalWord } from './capital.js';
 import { treeCalls, influence, nodeCost, founded as instFounded } from '../core/tree.js';
 import { capitalAsk } from '../core/goals.js';
 import { retryState } from '../core/automation.js';
@@ -84,6 +84,10 @@ function ruleText(game, r, short = false) {
    returns them. */
 /* The room between two labels: wide enough that a label's red dot never sits on the next one (review of 2026.11.20-5). */
 export const BADGE_GAP = 8;
+/* The top bar's boxes as places a label may not take, with the gap the lift keeps under them: without it the placer put
+   Tar Seep's label 5 px under the bar, the lift moved it down 3 px into Mesa's label's gap and on 70 px more, and it hid
+   (2026.11.30-5, half of smoke's landscape map runs). One source for the placer, the trial and the lift. */
+export const barAvoid = (bar, gap = BADGE_GAP) => bar.map(q => ({ l: q.l, t: 0, r: q.r, b: q.b + gap }));
 export function liftBadges(rs, bar = [], gap = 2, { W = Infinity, first = null } = {}) {
   const done = [];
   const topAt = (x, w) => Math.max(gap, ...bar.filter(q => q.l < x + w / 2 && q.r > x - w / 2).map(q => q.b + gap));
@@ -155,13 +159,15 @@ export const badgeBox = r => ({ l: r.x - r.w / 2, t: r.y - r.h, r: r.x + r.w / 2
    so labels there piled up and read as the Capital's (the ring, part 1c, 2026-11-24). Sideways or outward costs
    nothing. */
 export const INWARD_COST = 1400;
+/* What a label spot costs when it lies in another label's gap at all: the lift moves one of the two from there. */
+export const TOUCH_COST = 3000;
 /* The share (-1 to 1) of a label's way from its town's middle that points at the hub (the Capital on screen): over .5
    the label sits on the Capital's side of its town. */
 export function inwardness(label, mid, hub) {
   const ux = label.x - mid.x, uy = label.y - mid.y, vx = hub.x - mid.x, vy = hub.y - mid.y, n = Math.hypot(ux, uy) * Math.hypot(vx, vy);
   return n > 1e-6 ? (ux * vx + uy * vy) / n : 0;
 }
-export function spotBadges(rs, boxes, { W = 400, H = 800, gap = BADGE_GAP, avoid = [], first = null, last = {}, passes = 3, hub = null } = {}) {
+export function spotBadges(rs, boxes, { W = 400, H = 800, gap = BADGE_GAP, avoid = [], first = null, last = {}, passes = 3, hub = null, bar = [] } = {}) {
   const on = Object.values(boxes).filter(Boolean).map(q => ({ q, c: clip(q, W, H) }));
   const order = rs.slice().sort((a, b) => (b === first) - (a === first) || b.y - a.y);
   // each label's places to try, worked out once from its old place and its town's box
@@ -182,7 +188,10 @@ export function spotBadges(rs, boxes, { W = 400, H = 800, gap = BADGE_GAP, avoid
     const { B, cx, cy, tries } = spots.get(r);
     let best = null;
     for (const [side, [x0, y0]] of Object.entries(tries)) {
-      const x = Math.max(r.w / 2 + 4, Math.min(x0, W - r.w / 2 - 4)), y = Math.max(r.h + 4, Math.min(y0, H - 4));
+      const x = Math.max(r.w / 2 + 4, Math.min(x0, W - r.w / 2 - 4));
+      // judged where the lift will put it: a spot under the top bar (bar, as liftBadges takes it) moves down below it with
+      // the lift's gap (2026.11.30-5: Tar Seep's left spot was free 5 px under the bar, and the push took it into Mesa's gap)
+      const y = Math.max(r.h + 4, Math.min(y0, H - 4), ...bar.filter(q => q.l < x + r.w / 2 && q.r > x - r.w / 2).map(q => q.b + gap + r.h));
       const me = badgeBox({ x, y, w: r.w, h: r.h }), pad = { l: me.l - gap, t: me.t - gap, r: me.r + gap, b: me.b + gap };
       let cost = Math.hypot(x - cx, y - r.h / 2 - cy) * 4 + (SIDE_COST[side] || 0);
       const own = B ? gapTo(me, B) : 0;
@@ -195,9 +204,15 @@ export function spotBadges(rs, boxes, { W = 400, H = 800, gap = BADGE_GAP, avoid
       }
       // outside the ring: a label on the Capital's side of its town costs more, the more it points at the Capital
       if (hub && B && r.id !== 'capital') cost += Math.max(0, inwardness({ x, y: y - r.h / 2 }, B, hub)) * INWARD_COST;
-      for (const o of others) cost += area(pad, badgeBox(o)) * 40;
+      // a spot in another label's gap costs what the lift will do there, move one of them a label's height or more, not just
+      // the few pixels of the gap (2026.11.30-5: Sandy Bend above its place left Tar Seep's label only spots 3 px from
+      // Mesa's or Sandy Bend's, the lift pushed it 70 px down onto the Falls, and it hid on half of smoke's landscape runs)
+      let touch = false;
+      for (const o of others) { const a = area(pad, badgeBox(o)); if (a > 0) { cost += TOUCH_COST + a * 40; touch = true; } }
       for (const a of avoid) cost += area(me, a) * 40;
-      if (last[r.id] === side) cost = cost * .8 - 600;
+      // a label keeps its last side while that spot is free; one in another label's gap gets no pull to stay, or two labels
+      // that took touching sides early (Sandy Bend above, Tar Seep left of its place) held each other there for good
+      if (last[r.id] === side && !touch) cost = cost * .8 - 600;
       if (!best || cost < best.cost) best = { cost, x, y, side };
     }
     r.x = best.x; r.y = best.y; r.side = best.side;
@@ -414,7 +429,7 @@ export function mountMap(root, game, view, shell) {
       row.append(go); kids.push(row);
     } else {
       const lr = lockedRules(game, id);
-      kids.push(head(nameOf(id), lr.ready ? '' : (id === 'capital' ? 'Not built yet' : 'Not open yet'))); // ready: the Start button says it
+      kids.push(head(nameOf(id), lr.ready ? '' : LOCKED_WORD)); // ready: the Start button says it
       if (id === 'capital') kids.push(el('p', 'uses', CAPITAL_ABOUT));
       else kids.push(el('p', 'uses', whatIs(id) + makesWords(id) + '.'));
       for (const r of lr.rules) {
@@ -523,7 +538,7 @@ export function mountMap(root, game, view, shell) {
         const ask = capitalAsk(game), sent = !ask && !!a;
         // a running contract: its good's picture, the word and a bar; its count is on its card (clarity fix 8ab: "2.51K / 8.2K"
         // with no word for what it counts, after 8x gave it the picture)
-        setText(B.wave, ask || (a ? 'Contract' : 'Take a contract'));
+        setText(B.wave, capitalWord(ask, a));
         // the good's picture shows while it runs (clarity fix 8x)
         B.gpic.hidden = !sent;
         if (sent && B.gpic.dataset.good !== a.good) { B.gpic.dataset.good = a.good; B.gpic.style.background = GOODS[a.good].color; B.gpic.classList.toggle('dark', darkGood(GOODS[a.good].color)); B.gpic.setAttribute('aria-label', GOODS[a.good].name); B.gpic.title = GOODS[a.good].name; }
@@ -608,7 +623,7 @@ export function mountMap(root, game, view, shell) {
     }
     // crowded labels show only their name, judged at full size so a label does not flip between the two
     let crowd = crowdedBadges(shown.map(r => ({ x: r.x, y: r.y, w: fullOf(r)[0], h: fullOf(r)[1], keep: r.B === badge[openId] || r.B.b.classList.contains('dot') })));
-    const first = shown.find(r => r.B === badge[openId]), avoid = bar.map(q => ({ l: q.l, t: 0, r: q.r, b: q.b }));
+    const first = shown.find(r => r.B === badge[openId]), avoid = barAvoid(bar);
     if (cardBox) avoid.push(cardBox);
     // the Capital on screen: each label keeps to the outside of the ring, off the middle where the spokes meet
     hub = boxes.capital ? { x: boxes.capital.x, y: boxes.capital.y } : null;
@@ -627,7 +642,7 @@ export function mountMap(root, game, view, shell) {
       const pts = shown.map(r => ({ x: r.x, y: r.y, w: fullOf(r)[0], h: fullOf(r)[1] }));
       let judged = trial;
       const clash = () => {
-        spotBadges(trial, boxes, { W, H, gap: BADGE_GAP, avoid, first: first ? trial[shown.indexOf(first)] : null, last: trialSides, hub });
+        spotBadges(trial, boxes, { W, H, gap: BADGE_GAP, avoid, first: first ? trial[shown.indexOf(first)] : null, last: trialSides, hub, bar });
         judged = trial.map(r => ({ ...r }));
         liftBadges(judged, bar, BADGE_GAP, { W, first: first ? judged[shown.indexOf(first)] : null });
         return judged.map((r, i) => i).filter(i => trialClash(judged[i], judged, boxes, avoid, BADGE_GAP, openId));
@@ -653,7 +668,7 @@ export function mountMap(root, game, view, shell) {
     // coins of labels with room round them (clarity fix 8g; the trial came later, in clarity fix 8c)
     shown.forEach((r, i) => { const c = crowd.has(i); if (r.B.b.classList.contains('small') !== c) r.B.b.classList.toggle('small', c); });
     // each label beside its town, off the towns' middles and the Capital's dome (reviews of 2026.11.21-5)
-    if (!cand.length) spotBadges(shown, boxes, { W, H, gap: BADGE_GAP, avoid, first, last: sides, hub });
+    if (!cand.length) spotBadges(shown, boxes, { W, H, gap: BADGE_GAP, avoid, first, last: sides, hub, bar });
     placed = shown;
     for (const r of liftBadges(shown, bar, BADGE_GAP, { W, first })) {
       // a label the open card would cut in half hides under it (review of 2026.11.19-5: Dry Creek and Sandy Bend cut off)

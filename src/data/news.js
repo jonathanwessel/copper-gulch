@@ -3,6 +3,18 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.11.30-5',
+    lines: [
+      'On a tower card, tap Damage, then tap the gold Wave row. It says how long your towers hit 3 times harder.',
+      'A tower card shows the upgrade it has in a small gold box with an arrow.',
+      'In a won outpost, the top of the screen says Raid in 1:59 or Raid now, like the map.',
+      'On the map, the Capital says Delivering while goods go to it.',
+      'A raider hit by Brittle Ice says Takes more damage on its card.',
+      'Long cards stop at the end of a line, so no line hides under the Upgrade button.',
+      'On the map, a place near the top of the screen keeps its name.',
+    ],
+  },
+  {
     v: '2026.11.30-4',
     lines: [
       'A fifth town, Radium Springs. It comes into sight on the map when Thunder Mesa reaches wave 20.',

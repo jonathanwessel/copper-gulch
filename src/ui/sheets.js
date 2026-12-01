@@ -26,6 +26,7 @@ import { deedParts, nextDeed, signCharter, pickPerk, perkState } from '../core/c
 import { TOWNS } from '../data/towns/index.js';
 import { canFound, foundTown, nextTowns, deedsOf, nodesHeld } from '../core/empire.js';
 import { capitalNext, canFoundCapital } from '../core/capital.js';
+import { LOCKED_WORD } from './state.js';
 import { autoOpen, autoOf, setAuto, retryState, towerBlock, towerEvery, nextTowerUp, nextResearch, foremenOf, foremenWorking, setForemen } from '../core/automation.js';
 import { PATH_LEVEL, TOWERS } from '../data/towers.js';
 import { INSTITUTION } from '../data/institutions.js';
@@ -385,7 +386,7 @@ export function placesSheet(game, { go, found, capital = () => {} }) {
       row.append(b); body.append(row);
     }
     for (const n of nextTowns(game)) {
-      const row = el('div', 'row'), b = btn(TOWNS[n.id].name + (n.ready ? ' · Ready to start' : ' · Not open yet'), 'btn', 'place-' + n.id);
+      const row = el('div', 'row'), b = btn(TOWNS[n.id].name + (n.ready ? ' · Ready to start' : ' · ' + LOCKED_WORD), 'btn', 'place-' + n.id);
       b.dataset.town = n.id; b.classList.toggle('dot', !!n.ready);
       b.addEventListener('click', () => found(n.id));
       row.append(b); body.append(row);
@@ -393,7 +394,7 @@ export function placesSheet(game, { go, found, capital = () => {} }) {
     // the Capital, once it is in sight
     const cap = game.shared.capital, ready = canFoundCapital(game);
     if ((cap && cap.open) || capitalNext(game)) {
-      const row = el('div', 'row'), b = btn('The Capital' + (cap.open ? '' : ready ? ' · Ready to build' : ' · Not built yet'), 'btn', 'place-capital');
+      const row = el('div', 'row'), b = btn('The Capital' + (cap.open ? '' : ready ? ' · Ready to build' : ' · ' + LOCKED_WORD), 'btn', 'place-capital');
       b.classList.toggle('dot', ready || (cap.open && !cap.active));
       b.addEventListener('click', () => capital());
       row.append(b); body.append(row);

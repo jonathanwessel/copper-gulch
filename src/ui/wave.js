@@ -4,7 +4,8 @@
    has its picture and the tower that hits it hardest (review of 2026.11.19-14). */
 import { FOES, WAVE_TYPES } from '../data/foes.js'; // WAVE_TYPES: which raiders a wave can bring
 import { TOWERS } from '../data/towers.js';
-import { bossWave, wavesOf, towerOpen, airWave, bossKind } from '../core/defense.js';
+import { bossWave, wavesOf, towerOpen, airWave, bossKind, oldGround } from '../core/defense.js';
+import { oldWavesWords } from '../core/explain.js';
 import { drawFoe } from '../art/foes.js';
 import { WON_LINE, clock } from './state.js';
 
@@ -16,16 +17,20 @@ const plural = (n, name) => n + ' ' + (n === 1 ? name : many(name));
 /* The wave bar's name for the waves: the wave number, or Raids at a won outpost, whose light raids never climb
    (owner, 2026-11-20: "Does Dry Creek waves keep going?"). */
 export const waveTitle = town => (town.won ? 'Raids' : 'Wave ' + town.wave);
+/* The bar's own name for them: Raid, read with the timer beside it as the map label reads, "Raid in 1:59" or "Raid now",
+   with the vault's heart moved first (clarity fix 8af: "Raids ♥ 20 in 1:59" read as 20 raids). */
+export const barTitle = town => (town.won ? 'Raid' : 'Wave ' + town.wave);
 /* The wave bar's timer: what the next wave waits for, in a box of fixed width. */
 /* The wave bar's word and the hold button come from one state, so the bar never says Fighting beside Resume waves
    (owner, 2026-11-22): while waves are held the bar says On hold, even with raiders still on the road, and Resume
    waves shows only then. */
 /* call: Call now shows only in a break that is not held, so a held town shows one control, Resume waves (review of
    2026.11.23-7: Call now beside Resume waves). It keeps its place while hidden, so the bar keeps one width. */
-export const waveBar = ws => ({ hold: !!ws.hold, word: waveTimer(ws), button: ws.hold ? 'Resume waves' : 'Hold waves', call: !ws.hold && ws.phase === 'break' });
+/* won: a won outpost, whose bar reads the map label's words, "Raid in 1:59" and "Raid now" (clarity fix 8af). */
+export const waveBar = (ws, won = false) => ({ hold: !!ws.hold, word: waveTimer(ws, won), button: ws.hold ? 'Resume waves' : 'Hold waves', call: !ws.hold && ws.phase === 'break' });
 /* A running countdown reads as a clock on every screen, "in 1:57" here as "Raid in 1:57" on the map (clarity fix 8j:
    "in 2m", "in 28s" and "Raid in 1:57" were three forms for one timer). */
-export const waveTimer = ws => (ws.hold ? 'On hold' : ws.phase !== 'break' ? 'Fighting' : 'in ' + clock(ws.timer));
+export const waveTimer = (ws, won = false) => (ws.hold ? 'On hold' : ws.phase !== 'break' ? (won ? 'now' : 'Fighting') : 'in ' + clock(ws.timer));
 
 /* The tower open in this town that hits a raider kind hardest (its best factor), or null when none does. */
 export function bestTower(town, kind) {
@@ -80,10 +85,13 @@ export function waveInfo(town) {
     // still to come (clarity fix 8h: "3 raiders left." led a card with more kinds, while one kind had no line at all;
     // 8e had dropped the total there since it said its one row's count twice)
     lines.push(roadLine(ws.foes.length, ws.queue.length));
+    if (oldGround(town)) lines.push(oldWavesWords(town));
     return { lines, kinds: kinds.map(([kind, c]) => ({ kind, n: c })) };
   }
   if (town.won) lines.push(WON_LINE); // the map card's words (state.js)
   lines.push(ws.hold ? 'On hold. It comes when you tap Resume waves.' : (town.won ? 'The next raid comes in ' : 'It comes in ') + clock(ws.timer) + '.'); // the bar's clock (clarity fix 8j)
+  // clarity fix 8ae: the gold wave number's own card says what the gold means
+  if (oldGround(town)) lines.push(oldWavesWords(town));
   if (bossWave(town, w)) lines.push('A boss wave. The ' + FOES[boss].name.toLowerCase() + ' comes last. Stop it to pass.');
   const kinds = new Set();
   for (const [t, T] of Object.entries(WAVE_TYPES)) if (w >= T.from && (t === 'mixed' || w >= 4)) for (const k of Object.keys(T.mix)) if (w >= FOES[k].from) kinds.add(k);

@@ -264,7 +264,9 @@ export class CameraRig {
     // runs off both sides alike (review of 2026.11.20-7: an empty pit's Mortar circle on a desktop ran off the left edge
     // only, with the map at its farthest)
     let room = null;
-    if (rad > 0 && !raw.some(fits)) for (const a of raw) if (a.r - a.l >= 120 && a.b - a.t >= 120 && (!room || (a.r - a.l) * (a.b - a.t) > room.area)) room = { x: (a.l + a.r) / 2, y: (top + TOP_GAP + a.b) / 2, area: (a.r - a.l) * (a.b - a.t) };
+    // the middle from the part's own top: the part beside the side column starts above the top bar's foot, and its middle
+    // read from that foot put a tall card's tower on the card's edge, under it (clarity fix 8af, why-old on a phone)
+    if (rad > 0 && !raw.some(fits)) for (const a of raw) if (a.r - a.l >= 120 && a.b - a.t >= 120 && (!room || (a.r - a.l) * (a.b - a.t) > room.area)) room = { x: (a.l + a.r) / 2, y: (a.t + TOP_GAP + a.b) / 2, area: (a.r - a.l) * (a.b - a.t) };
     if (room) {
       if (Math.hypot(q.x - room.x, q.y - room.y) < 40) return;
       const g1 = this.ground(q.x, q.y, this.t), g2 = this.ground(room.x, room.y, this.t);

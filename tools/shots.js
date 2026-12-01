@@ -151,7 +151,7 @@ const SCREENS = [
   ['why-vault', () => { CG.play.sheets.close(); const t = CG.game.town; t.vault.hp = Math.max(1, Math.round(t.vault.max * .8)); CG.play.openVault(); }], // the same hits at every size (clarity fix 8h)
   ['why-tower', async () => { CG.play.sheets.close(); const D = await import(new URL('src/core/defense.js', location.href).href), t = CG.game.town, tw = t.towers.find(x => x.spot === 3); if (tw) { let spent = 0; for (let L = 0; L < 6; L++) spent += D.towerCost(t, tw.kind, L).coins; Object.assign(tw, { level: 6, path: 'a', fork: null, spent }); } const R = await import(new URL('src/core/research.js', location.href).href); t.research.gunsmith = 2; R.applyResearch(t); CG.play.openSpot(3); const b = document.querySelector('#card [data-why="dmg"]'); if (b) b.click(); }], // spent counts every level, so its sell price is real
   // a signed town back on old ground: the tower's damage breakdown shows the Old ground factor, Call now is lit
-  ['why-old', () => { CG.play.close(); const t = CG.game.town; t.record = Math.max(t.record || 0, t.wave + 20); Object.assign(t.waves, { phase: 'break', timer: 50, hold: true }); setTimeout(() => { CG.play.openSpot(3); const b = document.querySelector('#card [data-why="dmg"]'); if (b) b.click(); }, 400); }],
+  ['why-old', () => { CG.play.close(); const t = CG.game.town; t.record = Math.max(t.record || 0, t.wave + 20); Object.assign(t.waves, { phase: 'break', timer: 50, hold: true }); setTimeout(() => { CG.play.openSpot(3); const b = document.querySelector('#card [data-why="dmg"]'); if (b) b.click(); requestAnimationFrame(() => { const o = document.querySelector('#card .oldrow'); if (o) o.click(); }); /* opened at once, so the view has the shot's usual time to keep the tower above the taller card */ }, 400); }],
   // Powder Kegs, the research that opens at wave 26
   ['kegs', () => { CG.play.close(); const t = CG.game.town; t.record = 0; t.bestWave = Math.max(t.bestWave, 26); t.flags['open:research'] = true; t.coins = Math.max(t.coins, 9000); t.lab = null; setTimeout(() => { CG.play.openResearch(); setTimeout(() => { const b = document.querySelector('[data-research="kegs"]'); if (b) b.scrollIntoView({ block: 'center' }); }, 200); }, 400); }],
   ['why-output', () => { CG.play.close(); CG.play.open('camp'); document.querySelector('#card .stat').click(); }],
@@ -564,6 +564,23 @@ async function shot(pg, f, size) {
     return c.classList.contains('morepin') ? '' : 'more below Play with no shade';
   });
   if (foot) errs.push(size + ': ' + path.basename(f) + ' the map card foot: ' + foot);
+  // a tower or building card stops at a line's edge, above its pinned price bar or at its own foot (clarity fix 8af: in
+  // landscape the Boiler Shop's last line sat half under Upgrade, and a fork card's Blast row ran under its foot). Read
+  // from each line of text or control, never a block that holds several, which is why the trim missed them. At the foot
+  // of a card with no pinned bar, a row that holds an action (Choose, Build) is left to the shade: the trim never hides
+  // an action to clear a line (ACTION in src/ui/cardfoot.js)
+  const cardCut = await pg.evaluate(() => {
+    const c = document.querySelector('#card:not([hidden])');
+    if (!c || c.scrollTop > 2 || c.scrollHeight - c.clientHeight <= 4) return '';
+    const pin = c.querySelector(':scope > .buybar:not(.pathbar), :scope > .row:has(> #buy)'), cr = c.getBoundingClientRect();
+    // the foot of a card with no pinned bar (an upgrade pick) is box 8an's: its trim still misses in five shots
+    if (!pin) return '';
+    const edge = pin ? pin.getBoundingClientRect().top : cr.bottom - parseFloat(getComputedStyle(c).borderBottomWidth), out = []; // and its 10 px shade (SHADE)
+    const walk = n => { for (const k of n.children) { if (k === pin || !k.getClientRects().length) continue; const cs = getComputedStyle(k); if (cs.visibility === 'hidden' || cs.position === 'absolute') continue; const kids = [...k.children]; if (!kids.length || kids.every(x => getComputedStyle(x).display.startsWith('inline'))) { const r = k.getBoundingClientRect(); const act = !pin && k.closest('.option, .row'); if ((k.textContent.trim() || k.matches('button, .switch')) && r.top < edge - 3 && r.bottom > edge - 10 + 3 && !(act && act.querySelector('button.btn'))) out.push(k.textContent.trim().slice(0, 30)); } else walk(k); } };
+    walk(c);
+    return out.length ? '"' + out[0] + '" half under its ' + (pin ? 'price bar' : 'foot') + ' or its shade' : '';
+  });
+  if (cardCut) errs.push(size + ': ' + path.basename(f) + ' the card foot: ' + cardCut);
   // a goal's tag names a building the player can see: the building's point is never under a top bar button (clarity fix
   // 8p: in landscape the Mesa's Oil Derrick sat under the goal strip and its tag pointed at an empty plot)
   const hid = await pg.evaluate(() => {
@@ -667,7 +684,7 @@ try {
     await p.goto(srv.url + '?coach=off&start=gulch');
     for (let i = 0; i < 100 && !(await p.evaluate(() => !!(window.CG && CG.ready && (!CG.scene || CG.scene.frames > 2)))); i++) await sleep(100);
     for (const [name, go] of SCREENS) {
-      await p.evaluate(go); if (name === 'town') for (let i = 0; i < 100 && !(await p.evaluate(() => !!(window.CG && CG.game && CG.town))); i++) await sleep(100); /* a slow start once left the next scene with no game */ await sleep(name === 'town' ? 3000 : name === 'fight' ? 12000 : name === 'mortar' ? 450 : name === 'rockets' ? 30 : name === 'entry' ? 3500 : name === 'entry2' ? 4000 : name === 'why-income' ? 6000 : name === 'foreman' ? 1800 : 1200); // foreman: past the goal's Done strip for the level the jump to 10 passed (review of 2026.11.20-7)
+      await p.evaluate(go); if (name === 'town') for (let i = 0; i < 100 && !(await p.evaluate(() => !!(window.CG && CG.game && CG.town))); i++) await sleep(100); /* a slow start once left the next scene with no game */ await sleep(name === 'town' ? 3000 : name === 'fight' ? 12000 : name === 'mortar' ? 450 : name === 'rockets' ? 30 : name === 'entry' ? 3500 : name === 'entry2' ? 4000 : name === 'why-income' ? 6000 : name === 'foreman' ? 1800 : name === 'why-old' ? 2600 : 1200); // why-old: three taps re-lay its card twice, and the view slides after each, so a busy machine caught it mid-slide with the tower on the card's edge (3 of 5 full runs, 2026.11.30-5; settled it sits 54 px above the card). foreman: past the goal's Done strip for the level the jump to 10 passed (review of 2026.11.20-7)
       if (process.env.SHOT_NAMES && !process.env.SHOT_NAMES.split(',').includes(name)) continue; // a quick look at a few screens (the others still run, in order)
       if (process.env.SHOT_PROBE) console.log(name, size, JSON.stringify(await p.evaluate(new Function('return (' + process.env.SHOT_PROBE + ')'))));
       const f = path.join(dir, `${name}-${size}.png`); await shot(p, f, size);

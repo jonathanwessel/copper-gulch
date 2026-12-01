@@ -2,7 +2,7 @@
 // covered the Capital, the falls and most of Iron Ridge).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spotBadges, coverShare, badgeBox, gapTo } from '../src/ui/map.js';
+import { spotBadges, liftBadges, coverShare, badgeBox, gapTo, BADGE_GAP, barAvoid } from '../src/ui/map.js';
 
 const box = (l, t, r, b) => ({ l, t, r, b, x: (l + r) / 2, y: (t + b) / 2 });
 const hits = (a, b) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
@@ -90,4 +90,21 @@ test('two near towns with room around them keep full labels, and with no room th
   const avoid = [{ l: 0, t: 0, r: 860, b: 228 }, { l: 0, t: 332, r: 860, b: 400 }, { l: 0, t: 0, r: 555, b: 400 }, { l: 805, t: 0, r: 860, b: 400 }];
   spotBadges(rs, boxes, { W: 860, H: 400, avoid });
   assert.ok(rs.some(r => trialClash(r, rs, boxes, avoid)), 'boxed in, a label clashes');
+});
+
+test('a label at the top of the landscape map keeps a free spot, not one in a neighbor\'s gap (2026.11.30-5)', () => {
+  // smoke's landscape map, the Gulch era: Tar Seep sits just under the top bar, and Sandy Bend above its own place left
+  // Tar Seep's label only spots 3 px from another label, so the lift pushed it 70 px down and it hid (3 of 6 probe runs)
+  const B = { capital: [396, 185, 449, 229], drycreek: [60, 188, 119, 226], gulch: [203, 181, 321, 235], pinehollow: [635, 265, 746, 335], ridge: [491, 213, 612, 318], sandybend: [607, 112, 657, 145], falls: [508, 145, 555, 180], tarseep: [461, 48, 502, 76], mesa: [378, 118, 422, 151], radium: [369, 269, 421, 315] };
+  const size = { capital: [76, 30], drycreek: [95, 30], gulch: [130, 59], pinehollow: [130, 59], ridge: [130, 59], sandybend: [105, 30], falls: [100, 30], tarseep: [86, 30], mesa: [121, 30], radium: [129, 30] };
+  const boxes = Object.fromEntries(Object.entries(B).map(([k, q]) => [k, box(...q)]));
+  const rs = Object.keys(B).map(id => ({ id, x: boxes[id].x, y: boxes[id].t - 2, w: size[id][0], h: size[id][1] }));
+  const bar = [{ l: 10, r: 682, b: 42 }, { l: 690, r: 850, b: 49 }], avoid = barAvoid(bar);
+  // the sides of the run where it hid, kept as last sides
+  const last = { sandybend: 'above', falls: 'aboveleft', mesa: 'aboveleft', tarseep: 'left', gulch: 'above', capital: 'far', drycreek: 'above', pinehollow: 'aboveright', ridge: 'below', radium: 'below' };
+  spotBadges(rs, boxes, { W: 860, H: 400, avoid, last, bar, hub: { x: boxes.capital.x, y: boxes.capital.y } });
+  liftBadges(rs, bar, BADGE_GAP, { W: 860 });
+  const ts = rs.find(r => r.id === 'tarseep');
+  assert.ok(ts.shift <= ts.h, 'Tar Seep moved ' + Math.round(ts.shift) + ' px by the lift');
+  assert.ok(gapTo(badgeBox(ts), boxes.tarseep) <= 4, 'Tar Seep\'s label is off its place');
 });

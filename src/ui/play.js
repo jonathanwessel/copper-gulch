@@ -37,7 +37,9 @@ const stripRoom = strip => (strip.classList.contains('oneline') ? 1 : strip.clas
 import { goalNow, goalContext, goalsOf, goalText, sendsAway, meterWords, readyIn, readyWords } from '../core/goals.js';
 import { lostToast, lostCard, bossName } from './lost.js';
 import { setSwitch } from './switch.js';
-import { waveSheet, waveBar, waveTitle } from './wave.js';
+import { waveSheet, waveBar, waveTitle, barTitle } from './wave.js';
+import { markEl, setMark } from './state.js';
+import { trimBy } from './cardfoot.js';
 import { foeCard } from './foe.js';
 import { bossBar } from './boss.js';
 import { workerCard } from './worker.js';
@@ -241,18 +243,16 @@ export function mountPlay(root, game, viewApi, shell = {}) {
   let trimKey = '';
   const trimCard = () => {
     const pin = !card.hidden && card.querySelector(':scope > .buybar:not(.pathbar), :scope > .row:has(> #buy)');
-    const sig = () => pin ? openId + ':' + innerWidth + 'x' + innerHeight + ':' + card.scrollHeight + ':' + card.childElementCount + ':' + hudTop + ',' + hudTopL + ',' + sideBot : '';
+    const sig = () => !card.hidden ? openId + ':' + innerWidth + 'x' + innerHeight + ':' + card.scrollHeight + ':' + card.childElementCount + ':' + hudTop + ',' + hudTopL + ',' + sideBot : '';
     if (sig() === trimKey) return;
     // measured untrimmed (a card that runs past its room has the same scroll height either way, so the key holds)
     if (card.style.maxHeight) card.style.maxHeight = '';
     trimKey = sig();
-    if (!pin || card.scrollTop > 2 || card.scrollHeight - card.clientHeight <= 4) return;
-    const p = pin.getBoundingClientRect(), c = card.getBoundingClientRect();
-    // the rows shift down by the cut, so the bar's top lands in the gap between the row it cut and the one before
-    const rows = [...card.children].filter(n => n !== pin && n.getClientRects().length).map(n => n.getBoundingClientRect()).sort((a, b) => a.top - b.top);
-    const i = rows.findIndex(r => r.top < p.top - 1 && r.bottom > p.top + 1);
-    if (i < 0) return;
-    const above = rows.slice(0, i).reduce((m, r) => Math.max(m, r.bottom), c.top), cut = Math.ceil(p.top - (above + rows[i].top) / 2);
+    if (card.hidden || card.scrollTop > 2 || card.scrollHeight - card.clientHeight <= 4) return;
+    // with no pinned bar (a tower's upgrade pick) the card stops at a line's edge at its own foot (clarity fix 8af)
+    const c = card.getBoundingClientRect(), line = pin ? pin.getBoundingClientRect().top : c.bottom - parseFloat(getComputedStyle(card).borderBottomWidth);
+    // the lines shift down by the cut, so the bar's top lands in the gap between the line it cut and the one before
+    const cut = trimBy(card, pin, line, !pin);
     if (cut > 0 && c.height - cut >= 140) card.style.maxHeight = Math.round(c.height - cut) + 'px';
   };
   ui.append(tags, hud, strip, card, mark, banner);
@@ -538,7 +538,10 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     // the tower's own name on top and its finish under it: a path's name over the pick read as a third choice (clarity
     // fix 8ab: "Brittle Ice" over "Level 19 Frost Lens" above Blizzard and Cold Snap)
     // two pieces that each stay whole, so a long finish drops under "Level 19", never past the card's edge
-    const lv = el('span', 'lv'); lv.append(el('span', '', 'Level ' + t.level)); if (fk || p) lv.append(' ', el('span', '', (fk || p).name));
+    // the finish is a gold badge with an upgrade mark, not a second name: "Cannon" over "Level 19 Heavy Cannon" read as
+    // two towers (clarity fix 8af, the title's third flag, so the control changed and not the words)
+    const lv = el('span', 'lv'); lv.append(el('span', '', 'Level ' + t.level));
+    if (fk || p) { const fin = el('span', 'finish'), mk = markEl('fmark'); setMark(mk, fk ? 'up2' : 'up'); fin.append(mk, (fk || p).name); lv.append(' ', fin); }
     const nm = el('div', 'namecol'); nm.append(el('h2', null, d.name), lv); // the level drops under a long name (review of 2026.11.23-6: the Sharpshooter card scrolled sideways on a phone)
     head.append(nm, sellHead, x); card.append(head);
     const stats = el('div', 'explain'), ex = explainTower(town, t), whyBox = [], statRow = {};
@@ -1006,12 +1009,14 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     paintStrip(); paintCoinCosts();
     sheets.sync(); // Goods and Income paint in this frame, with the very numbers the top bar and strip just wrote
     const ws = town.waves;
-    setText(waveNum, waveTitle(town)); // a won outpost says Raids, not a wave number that never moves (owner, 2026-11-20)
+    // a won outpost says Raid, not a wave number that never moves (owner, 2026-11-20), after its vault (clarity fix 8af)
+    setText(waveNum, barTitle(town));
+    if (town.won && wave.firstChild !== vaultBtn) { wave.prepend(vaultBtn); wave.classList.add('won'); }
     wave.classList.toggle('old', oldGround(town)); // gold while the towers hit harder on waves beaten before (review of 2026.11.19-12)
     setText(vault, vaultCount(town.vault)); const vlow = town.vault.hp < .5 * town.vault.max; if (vault.classList.contains('low') !== vlow) vault.classList.toggle('low', vlow);
     paintCtl();
     measure();
-    setText(waveInfo, waveBar(ws).word); // one fixed box: "in 28s", "On hold" or "Fighting", from the same state as the hold button
+    setText(waveInfo, waveBar(ws, town.won).word); // one fixed box: "in 28s", "On hold" or "Fighting", from the same state as the hold button
     // kept in place, so the bar never changes width; hidden during a wave and while held (one state with the hold button)
     const away = !waveBar(ws).call, onRoad = ws.phase !== 'break'; if (call.classList.contains('away') !== away) call.classList.toggle('away', away);
     if (ui.classList.contains('fighting') !== onRoad) ui.classList.toggle('fighting', onRoad); // quiet tags fade while raiders are on the road (review of 2026.11.19-13: a tag covered raiders)
