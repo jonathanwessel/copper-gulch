@@ -31,7 +31,7 @@ test('under 1 coin a price says what 10 or 100 pay', () => {
 });
 
 test('a good the towers keep all of says so, and its switch sells only the extra', () => {
-  assert.equal(goodsLine({ have: 19, kept: 19, selling: true, price: 2 }), '19 in stock · 19 for towers · 0 spare');
+  assert.equal(goodsLine({ have: 19, kept: 19, selling: true, price: 2 }), '19 in stock · All for towers');
   assert.equal(goodsSwitch({ have: 19, kept: 19, selling: true }), 'Sell spare · ' + MODE_LINES.always);
   assert.equal(goodsSwitch({ have: 40, kept: 19, selling: true }), 'Sell spare · ' + MODE_LINES.always);
   assert.equal(goodsSwitch({ have: 19, kept: 19, selling: false }), 'Sell spare · ' + MODE_LINES.off);

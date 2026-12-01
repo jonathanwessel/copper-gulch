@@ -75,6 +75,8 @@ const PIX = {
   star: ['...#...', '..###..', '#######', '.#####.', '..###..', '.##.##.', '##...##'],
   // a tower's finish on its card, one chevron for its level-5 path and two for its level-20 pick (clarity fix 8af)
   up: ['.......', '...#...', '..###..', '.##.##.', '##...##', '#.....#', '.......'],
+  // a plane over a place the Airfield's patrol flies over, after its name on the map (clarity fix 8ag)
+  plane: ['...#...', '...#...', '#######', '.#####.', '...#...', '..###..', '.......'],
   up2: ['...#...', '..###..', '.##.##.', '...#...', '..###..', '.##.##.', '##...##'],
 };
 const PATHS = Object.fromEntries(Object.entries(PIX).map(([k, rows]) => [k, rows.map((row, y) => [...row].map((c, x) => (c === '#' ? `M${x} ${y}h1v1h-1z` : '')).join('')).join('')]));

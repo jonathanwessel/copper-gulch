@@ -47,8 +47,8 @@ test('the Mortar and the Still are best against bosses, not the wagons the Gulch
 });
 
 test('every Goods row says what is kept and what is spare, and the price word says how far down', () => {
-  assert.equal(goodsLine({ have: 1330, kept: 0, selling: false }), '1.33K in stock · 0 for towers · 1.33K spare');
-  assert.equal(goodsLine({ have: 84, kept: 84, selling: true }), '84 in stock · 84 for towers · 0 spare');
+  assert.equal(goodsLine({ have: 1330, kept: 0, selling: false }), '1.33K in stock · All spare');
+  assert.equal(goodsLine({ have: 84, kept: 84, selling: true }), '84 in stock · All for towers');
   assert.equal(priceWord(1), 'Full price');
   assert.equal(priceWord(.4), 'Down 60%');
   assert.equal(priceWord(.001), 'Down 99%');

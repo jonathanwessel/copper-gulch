@@ -92,7 +92,7 @@ export const GOALS = [
   // every tower at level 1 and lost it for 30 minutes, and the climbs to waves 30 and 52 had nothing on the strip but
   // the wave. Tower goals that show up as the best wave climbs.
   { id: 'r-path', town: 'ridge', text: 'Raise a tower to level 5 and pick its upgrade', doneText: 'Tower upgrade picked', done: c => c.pathed(), ready: c => c.bestWave >= 7, at: c => ({ tower: c.topTower() }), within: RIDGE_GOAL },
-  { id: 'r-pine', town: 'ridge', text: 'Tap Map, then tap Pine Hollow', doneText: 'Pine Hollow won', done: c => c.wonIn('pinehollow'), ready: c => c.lv('furnace') >= 1 && c.founded('pinehollow'), at: goTo('pinehollow'), away: true, within: RIDGE_GOAL },
+  { id: 'r-pine', town: 'ridge', text: 'Tap Map, then tap Pine Hollow and beat wave 15', doneText: 'Pine Hollow won', done: c => c.wonIn('pinehollow'), ready: c => c.lv('furnace') >= 1 && c.founded('pinehollow'), at: goTo('pinehollow'), away: true, within: RIDGE_GOAL },
   { id: 'r-up10', town: 'ridge', text: 'Upgrade a tower to level 10', doneText: 'A tower is level 10', done: c => c.towers.filter(t => t.level >= 10).length >= 1, ready: c => c.bestWave >= 12, at: c => ({ tower: c.upTo(10) }), within: RIDGE_GOAL },
   { id: 'r-five5', town: 'ridge', text: 'Upgrade 5 towers to level 5', doneText: '5 towers are level 5', done: c => c.towers.filter(t => t.level >= 5).length >= 5, count: c => [c.towers.filter(t => t.level >= 5).length, 5], ready: c => c.bestWave >= 17, at: c => ({ tower: c.upTo(5) }), within: RIDGE_GOAL },
   { id: 'r-five8', town: 'ridge', text: 'Upgrade 5 towers to level 8', doneText: '5 towers are level 8', done: c => c.towers.filter(t => t.level >= 8).length >= 5, count: c => [c.towers.filter(t => t.level >= 8).length, 5], ready: c => c.bestWave >= 22, at: c => ({ tower: c.upTo(8) }), within: RIDGE_GOAL },
@@ -156,7 +156,7 @@ export const GOALS = [
   { id: 'm-pirate', town: 'mesa', within: MESA_GOAL, text: TESLA_WORDS.pirate, doneText: TESLA_WORDS.pirateDone, done: c => c.bestWave >= 20, ready: c => c.bestWave >= TESLA_PATH_FROM },
   // Tar Seep, the Mesa's outpost (part 3): once the pirate airship is beaten the strip sends the player there, as the
   // Ridge's sends them to Pine Hollow; the Mesa fights on behind with its Tesla Coils
-  { id: 'm-seep', town: 'mesa', within: MESA_GOAL, text: 'Tap Map, then tap Tar Seep', doneText: 'Tar Seep won', done: c => c.wonIn('tarseep'), ready: c => c.bestWave >= 20 && c.founded('tarseep'), at: goTo('tarseep'), away: true },
+  { id: 'm-seep', town: 'mesa', within: MESA_GOAL, text: 'Tap Map, then tap Tar Seep and beat wave 15', doneText: 'Tar Seep won', done: c => c.wonIn('tarseep'), ready: c => c.bestWave >= 20 && c.founded('tarseep'), at: goTo('tarseep'), away: true },
   { id: 'm-derrick4', town: 'mesa', within: MESA_GOAL, text: 'Tap the Oil Derrick and upgrade it to level 4', doneText: 'Oil Derrick is level 4', done: c => c.lv('derrick') >= 4, at: () => ({ plot: 'derrick' }) },
   { id: 'm-bauxite', town: 'mesa', within: MESA_GOAL, text: 'Tap the Bauxite Pit lot, then tap Build', doneText: 'Bauxite Pit built', done: c => c.lv('bauxitepit') >= 1, ready: c => c.unlocked('bauxitepit'), at: () => ({ plot: 'bauxitepit' }) },
   { id: 'm-refinery', town: 'mesa', within: MESA_GOAL, text: 'Tap the Refinery lot, then tap Build', doneText: 'Refinery built', done: c => c.lv('refinery') >= 1, ready: c => c.unlocked('refinery'), at: () => ({ plot: 'refinery' }) },

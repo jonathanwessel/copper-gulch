@@ -262,7 +262,7 @@ test('the price rows on the Goods sheet (clarity fix 8aa)', () => {
 
 test('the Airfield plane jobs and freight line (the airfield, part 2)', async () => {
   const { JOB_WORDS, PATROL_HEAD, freightWords } = await import('../src/ui/air.js');
-  assert.deepEqual(JOB_WORDS, { patrol: ['Patrol', 'Shoots raiders over one town'], freight: ['Freight', 'Brings goods to buildings that run out'] });
+  assert.deepEqual(JOB_WORDS, { patrol: ['Patrol', 'Shoots raiders over one town'], freight: ['Freight', 'Brings goods that run out. Can cost coins'] });
   assert.equal(PATROL_HEAD, 'Where to patrol');
   for (const [a, b] of Object.values(JOB_WORDS)) { assert.deepEqual(textIssues(a), [], a); assert.deepEqual(textIssues(b), [], b); assert.ok(b.split(' ').length <= 8, b); }
   const g = air => ({ shared: { air: { built: true, jobs: ['patrol', 'freight'], ...air } } });

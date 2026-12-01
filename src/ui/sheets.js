@@ -65,10 +65,14 @@ export function moveArrows(m) {
   const words = !n ? '' : (up ? ['Pays a little more', 'Pays more', 'Pays much more'] : ['Pays a little less', 'Pays less', 'Pays much less'])[n - 1];
   return { way: n ? (up ? 'up' : 'down') : '', n, words };
 }
-export function arrowsEl(m) {
+/* The word beside a price's arrow on a good's row (clarity fix 8ak: a red arrow alone in a dark box read as nothing),
+   the arrows of the causes keep none. */
+export const WAY_WORDS = { up: 'High', down: 'Low' };
+export function arrowsEl(m, word = false) {
   const a = moveArrows(m), box = el('span', 'arrows' + (a.way ? ' ' + a.way : ''));
   box.setAttribute('role', 'img'); box.setAttribute('aria-label', a.words); box.title = a.words; box.hidden = !a.n;
   if (a.n) box.append(el('i', 'paysway ' + a.way));
+  if (a.n && word) box.append(el('small', 'wayword', WAY_WORDS[a.way]));
   return box;
 }
 function paysBox(ex, words, s, unfolded, toggle) {
@@ -81,7 +85,7 @@ function paysBox(ex, words, s, unfolded, toggle) {
   }
   const r = el('button', 'total paysrow');
   r.type = 'button'; r.setAttribute('aria-expanded', String(!!unfolded));
-  r.append(el('span', null, paysLine(words)), arrowsEl(s)); box.append(r);
+  r.append(el('span', null, paysLine(words)), arrowsEl(s, true)); box.append(r);
   box.classList.add('paysbox'); if (!unfolded) box.classList.add('folded');
   r.addEventListener('click', e => { e.stopPropagation(); toggle(); });
   return box;
@@ -228,7 +232,7 @@ export function goodsSheet(game, town, focus = null) {
     // end: the last box that should show with it (the sell picker under its row), so the row's name stays above it
     const inView = (row, end = row) => {
       if (!row.isConnected) return;
-      const b = body.getBoundingClientRect(), r = { top: row.getBoundingClientRect().top, bottom: end.getBoundingClientRect().bottom }, top = (stockRow.isConnected ? stockRow.getBoundingClientRect().bottom : b.top) + 4;
+      const b = body.getBoundingClientRect(), r = { top: row.getBoundingClientRect().top, bottom: end.getBoundingClientRect().bottom }, top = (stockRow.isConnected && getComputedStyle(stockRow).position === 'sticky' ? stockRow.getBoundingClientRect().bottom : b.top) + 4;
       // the picker ends above the 30 px fade at the sheet's foot (.sheetbody.more), so its last mode reads whole
       const foot = end === row ? 4 : 32;
       // the sell picker shows whole, every mode on screen, even when its good's row then slides under the pinned switch
@@ -237,6 +241,21 @@ export function goodsSheet(game, town, focus = null) {
       if (end !== row && r.bottom > b.bottom - foot) body.scrollTop += Math.min(r.bottom - b.bottom + foot, end.getBoundingClientRect().top - top);
       else if (r.top < top) body.scrollTop -= top - r.top;
       else if (r.bottom > b.bottom - foot) body.scrollTop += Math.min(r.bottom - b.bottom + foot, r.top - top);
+      requestAnimationFrame(() => wholeTop(end));
+    };
+    /* No row stops half under the pinned Stock for towers box (clarity fix 8ak: at the list's end the row above the tapped
+       good showed with its name under the box and its Sell spare cut): the row there shows whole if the kept one (keep,
+       the tapped good or its picker) still fits above the foot, else it goes under the box whole. */
+    const wholeTop = keep => {
+      if (!stockRow.isConnected || getComputedStyle(stockRow).position !== 'sticky') return;
+      const top = stockRow.getBoundingClientRect().bottom, b = body.getBoundingClientRect();
+      const cut = [...list.children].find(n => n.getClientRects().length && n.getBoundingClientRect().bottom > top + 3);
+      if (!cut) return;
+      const r = cut.getBoundingClientRect();
+      if (r.top >= top - 3) return;
+      const up = top - r.top + 4, k = keep && keep.isConnected ? keep.getBoundingClientRect() : null;
+      if (!k || k.bottom + up <= b.bottom - 4) body.scrollTop -= up;
+      else body.scrollTop += r.bottom - top + 2;
     };
     const shown = () => Object.entries(BUILDINGS).filter(([id, b]) => b.town === town.id && town.level(id) > 0 && !GOODS[b.makes].grid).map(([, b]) => b.makes);
     // goods shipped in from another town: what is in stock, and where it comes from (never sold here)
@@ -302,7 +321,7 @@ export function goodsSheet(game, town, focus = null) {
         if (ws !== whySig[g]) { whySig[g] = ws; r.why.replaceChildren(...(!open[g] ? [] : note ? [el('p', 'uses', note)] : [paysBox(ex2, pl, pnet, !!parts[g], () => { parts[g] = !parts[g]; paint(); })])); }
         // the closed row's move as the same arrows the open one shows (clarity fix 8aa), and none while open with its rows
         const lv = !open[g] || note ? moveArrows(pnet) : { n: 0, way: '' }, lvs = lv.n + lv.way;
-        if (r.level.dataset.arrows !== lvs) { r.level.dataset.arrows = lvs; r.level.replaceChildren(...(lv.n ? [arrowsEl(pnet)] : [])); }
+        if (r.level.dataset.arrows !== lvs) { r.level.dataset.arrows = lvs; r.level.replaceChildren(...(lv.n ? [arrowsEl(pnet, true)] : [])); }
         // the price the player gets says so, beside the open rows' usual price (clarity fix 8r: "Base price 1 coin" beside
         // "Under 1 coin each" named two prices)
         // open with none spare, its note says what it would pay, so the label above it steps aside (one fact once)
@@ -313,6 +332,10 @@ export function goodsSheet(game, town, focus = null) {
         setSwitch(r.sw, 'Sell spare', modeState(mode), selling);
         r.sw.setAttribute('aria-expanded', String(!!picking[g])); // its mode shows once, on the picked button, while the four are open (review of 2026.11.22-3)
         if (r.pick.hidden !== !picking[g]) r.pick.hidden = !picking[g];
+        // while the four modes are open the Stock for towers box scrolls with the list, so the good's row and its modes
+        // both show whole under the title (clarity fix 8ak: on a phone they did not fit under the pinned box, and the row
+        // slid half under it)
+        { const on = Object.values(picking).some(Boolean); if (body.classList.contains('picking') !== on) body.classList.toggle('picking', on); }
         for (const b of r.picks) { const on = b.dataset.mode === mode; if (b.classList.contains('on') !== on) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); } }
         // an arrow up or down and the time it has left (the stylesheet draws the arrow; review of 2026.11.23-7: a bare time said nothing of what it counts)
         const bm = boomNow(game), on = !!bm && bm.good === g, net = on ? sat * bm.f : 1, ew = on ? boomWords(bm.f, boomClock(bm.left), net) : '';
@@ -332,6 +355,7 @@ export function goodsSheet(game, town, focus = null) {
       // 2026.11.20-6: in landscape "nearest" left the Save for towers switch cut in half under the sheet's title)
       const row = rows[focus].txt.closest('.option') || rows[focus].txt, at = row.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop;
       if (at + row.offsetHeight <= body.clientHeight) body.scrollTop = 0; else row.scrollIntoView({ block: 'start' }); // its snap point, so the row above is gone whole
+      requestAnimationFrame(() => wholeTop(row)); // at the list's end it cannot reach its snap point (clarity fix 8ak)
     }); }
     // painted only when the strip is (sync), so its counts always match the strip's
     const tick = () => {}; tick.sync = () => {

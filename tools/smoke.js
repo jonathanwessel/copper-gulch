@@ -2030,6 +2030,7 @@ async function run() {
         out.done = !g.shared.air.work && g.shared.air.ups.planes === 1;
         out.jobsAfter = document.querySelectorAll('#sheet .airjobs .btn').length;
         out.shownAfter = CG.town.planesDrawn().shown;
+        out.shadowsAfter = CG.town.planesDrawn().shadows; // a soft shadow under each plane (clarity fix 8ag)
         CG.play.sheets.close(); await wait(200);
         out.litAfter = !!(CG.town.selection.target && CG.town.selection.target.air);
         out.planes = CG.town.planesDrawn().visible;
@@ -2060,6 +2061,7 @@ async function run() {
         if (r.ups !== 'planes,payload,range' || r.upOverlap || r.upSmall) bad.push(name + ': the Airfield upgrades are not three cards apart with buttons 30 px tall ' + JSON.stringify(r));
         if (!r.started || !r.sending || !r.othersWait || !r.done || r.jobsAfter !== 6 || r.shownAfter !== 3) bad.push(name + ': More planes does not start, wait for its goods and add a third plane ' + JSON.stringify(r));
         if (!r.planes || !r.onScreen) bad.push(name + ': the planes are not drawn over the Mesa ' + JSON.stringify(r));
+        if (r.shadowsAfter !== r.shownAfter) bad.push(name + ': not one shadow under each plane (' + r.shadowsAfter + ' for ' + r.shownAfter + ')');
         if (!(r.shots > 0)) bad.push(name + ': no plane shot drawn when they fired (' + r.shots + ')');
       }
       // the map: the planes circle the Mesa
@@ -2067,9 +2069,18 @@ async function run() {
         // a Mesa-only game has one place and no map: its outpost opens it, as founding the Mesa does
         const wait = ms => new Promise(res => setTimeout(res, ms)); if (!CG.game.towns.tarseep) CG.game.addTown('tarseep'); CG.openMap();
         for (let i = 0; i < 40 && !(CG.map && CG.map.frames > 5); i++) await wait(100);
-        return CG.map && CG.map.planesShown ? CG.map.planesShown() : null;
+        const out = CG.map && CG.map.planesShown ? CG.map.planesShown() : null;
+        // the label of the place the planes patrol carries a plane, and no other label does; its card says it (clarity fix 8ag)
+        await wait(300);
+        const shows = id => { const n = document.querySelector('.mapbadge[data-site="' + id + '"] .mplane'); return !!n && !n.hidden && n.getBoundingClientRect().width > 0; };
+        if (out) { out.mark = shows('mesa'); out.markElse = shows('tarseep'); }
+        const mb = document.querySelector('.mapbadge[data-site="mesa"]'); if (mb) mb.click(); await wait(400);
+        const line = document.querySelector('#mapCard .airline');
+        if (out) out.cardLine = line ? line.textContent : '';
+        return out;
       });
       if (r.built && (!m || !m.visible || m.over !== 'mesa')) bad.push(name + ': the map does not show the planes over the Mesa ' + JSON.stringify(m));
+      if (r.built && m && (!m.mark || m.markElse || !/^[0-9] planes from the Airfield patrol here[.]$/.test(m.cardLine) || m.shadows < 1)) bad.push(name + ': the map label and card of the place the planes patrol do not say so ' + JSON.stringify(m));
       if (errs.length) bad.push(name + ' mesa: ' + errs[0]);
       await page.close();
     }

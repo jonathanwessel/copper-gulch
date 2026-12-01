@@ -19,6 +19,7 @@ import { capitalAsk } from '../core/goals.js';
 import { retryState } from '../core/automation.js';
 import { atWall } from '../core/defense.js';
 import { cardFoot } from './cardfoot.js';
+import { patrolHere, patrolLine } from './air.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const setText = (n, s) => { if (n.textContent !== s) n.textContent = s; };
@@ -356,7 +357,9 @@ export function mountMap(root, game, view, shell) {
     // a won outpost's gold star before its name: the word Won beside Raid now was flagged twice, and with no word the
     // label read as a town under attack (clarity fix 8ai), so a picture says it
     setMark(won, 'star'); won.hidden = true; nm.prepend(won);
-    badge[s.id] = { won, b, line, vault, fill, extra, wave: el('span'), st, mark, word, bar, barFill, gpic };
+    // a plane after the name of the place the Airfield's planes patrol (clarity fix 8ag)
+    const plane = markEl('smark mplane'); setMark(plane, 'plane'); plane.hidden = true; nm.append(plane);
+    badge[s.id] = { plane, won, b, line, vault, fill, extra, wave: el('span'), st, mark, word, bar, barFill, gpic };
     badge[s.id].line.prepend(gpic, badge[s.id].wave, vault);
   }
 
@@ -414,6 +417,7 @@ export function mountMap(root, game, view, shell) {
         if (l.to === id && !fed.has(l.from)) kids.push(el('p', 'uses', 'Gets ' + goodsLower(l.goods) + ' from ' + shortOf(l.from) + '.'));
       }
       for (const f of feeds) kids.push(el('p', 'uses', feedLine(f, id)));
+      { const n = patrolHere(game, id); if (n) kids.push(el('p', 'uses airline', patrolLine(n))); }
       if (info.alert === 'lost' || info.alert === 'retry' || info.alert === 'retrying') { /* its line leads the card */ }
       else if (info.alert === 'raided') { /* its line leads the card */ }
       else if (info.alert === 'vault') kids.push(el('p', 'warn', 'The ' + store.toLowerCase() + ' is under half strength.'));
@@ -517,6 +521,7 @@ export function mountMap(root, game, view, shell) {
         // a won outpost's label has no word for it: its flag and "Raid in" say it, and "Won" beside "Raid now" was flagged
         // twice (clarity fix 8ai, after 8ab and 8af), so by the twice-flagged rule the word went; its card still says Won
         setText(B.wave, wonLabel(info) ? '' : 'Wave ' + info.wave); B.line.classList.toggle('nowave', wonLabel(info)); if (B.won.hidden !== !wonLabel(info)) B.won.hidden = !wonLabel(info);
+        { const p = !patrolHere(game, s.id); if (B.plane.hidden !== p) B.plane.hidden = p; }
         paintState(s.id, B, ss);
         // a town on hold shows its status in place of the vault bar, which refilled when it dropped back (review of
         // 2026.11.20-9: the bar poked out of "Wave 18 · Tries again soon")

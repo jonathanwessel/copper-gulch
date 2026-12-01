@@ -583,6 +583,16 @@ async function shot(pg, f, size) {
     return out.length ? '"' + out[0] + '" half under its ' + (pin ? 'price bar' : 'foot') + ' or its shade' : '';
   });
   if (cardCut) errs.push(size + ': ' + path.basename(f) + ' the card foot: ' + cardCut);
+  // no good's row stops half under the Goods sheet's pinned Stock for towers box (clarity fix 8ak: ridge-stall's top row
+  // had its name under the box and its Sell spare cut)
+  const sheetCut = await pg.evaluate(() => {
+    const body = document.querySelector('#sheet .sheetbody'), pin = body && body.querySelector(':scope > .stockrow');
+    if (!pin || getComputedStyle(pin).position !== 'sticky') return '';
+    const p = pin.getBoundingClientRect().bottom;
+    const cut = [...body.querySelectorAll('.goods > .option')].filter(n => n.getClientRects().length).find(n => { const r = n.getBoundingClientRect(); return r.top < p - 3 && r.bottom > p + 3; });
+    return cut ? '"' + cut.textContent.trim().slice(0, 30) + '" half under Stock for towers' : '';
+  });
+  if (sheetCut) errs.push(size + ': ' + path.basename(f) + ' the Goods sheet: ' + sheetCut);
   // a goal's tag names a building the player can see: the building's point is never under a top bar button (clarity fix
   // 8p: in landscape the Mesa's Oil Derrick sat under the goal strip and its tag pointed at an empty plot)
   const hid = await pg.evaluate(() => {

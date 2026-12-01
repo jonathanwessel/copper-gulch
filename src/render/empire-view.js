@@ -342,7 +342,7 @@ export function startEmpireView(canvas, game, { onTap = () => {}, onFrame = () =
     pause(reason, on) { if (on) api.holds.add(reason); else api.holds.delete(reason); },
     get frames() { return frames; },
     /* The Airfield's planes on the map (smoke): whether they show and which place they circle. */
-    planesShown: () => ({ visible: planes.group.visible, over: patrolOf(game) }),
+    planesShown: () => ({ visible: planes.group.visible, over: patrolOf(game), shadows: planes.shadows.count }),
     get dioramas() { return Object.keys(dio); },
     get routes() { return Object.keys(routes); },
     // where each laid route crosses the river, for the bridge shots (tools/look-shots.js map)

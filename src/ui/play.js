@@ -733,7 +733,7 @@ export function mountPlay(root, game, viewApi, shell = {}) {
   // the spotlight on what the goal says to tap: a pulsing frame over it, under the cards and sheets. Things on the board
   // follow the camera every frame from their projected point (no reads of the page, which would force a layout);
   // what it points at, and the size of a button or tag, are looked up five times a second (measure).
-  let cardTop = 0, hudTop = 0, hudTopL = -1, sideBot = -1, coverBoxes = [], stripUp = -1, foldSig = '';
+  let cardTop = 0, hudTop = 0, hudTopL = -1, sideBot = -1, sheetSide = -1, coverBoxes = [], stripUp = -1, foldSig = '';
   /* A short landscape screen: the side buttons sit in one row beside Pause and Hold waves until that row would run over
      them, then fold into 3 columns, then 2, and last Pause and Hold waves drop under the wave bar (review of
      2026.11.23-6: at 860x400 six side buttons covered Hold waves, so "Resume waves" read "Resu"). Tried only when what
@@ -779,7 +779,11 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     }
     // a sheet starts below the side buttons when that leaves it room, and a side button it would still cut hides while
     // it is open, so none shows cut in half (review of 2026.11.19-6: the Perks sheet cut Perks and hid Menu)
-    { const b = side.getBoundingClientRect(), sb = b.height ? Math.round(b.bottom + 6) : 0; if (sb !== sideBot) { sideBot = sb; ui.style.setProperty('--sidebot', sb + 'px'); } }
+    // only where the sheet would reach the side column: on a desktop the sheet sits in the middle, clear of it, and starting
+    // it below the side buttons left the Airfield sheet one and a half upgrades tall (clarity fix 8ag)
+    { const b = side.getBoundingClientRect(), u = ui.getBoundingClientRect(), clear = b.left > u.left + u.width / 2 + Math.min(u.width, 480) / 2 + 4;
+      const sb = b.height ? Math.round(b.bottom + 6) : 0; if (sb !== sideBot) { sideBot = sb; ui.style.setProperty('--sidebot', sb + 'px'); }
+      const ss = clear ? 0 : sb; if (ss !== sheetSide) { sheetSide = ss; ui.style.setProperty('--sheetside', ss + 'px'); } }
     { const sh0 = sheets.current && document.getElementById('sheet'), r = sh0 && sh0.getBoundingClientRect();
       for (const n of side.children) { const c = r && r.height && !n.hidden ? n.getBoundingClientRect() : null, cut = !!(c && c.left < r.right && c.right > r.left && c.top < r.bottom && c.bottom > r.top); if (n.classList.contains('undersheet') !== cut) n.classList.toggle('undersheet', cut); } }
     if (sw !== stripW) { stripW = sw; strip.style.maxWidth = sw; strip.style.width = sw; strip.classList.toggle('beside', !!sw); } // three columns there, so every name and count fits

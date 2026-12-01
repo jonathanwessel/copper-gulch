@@ -101,7 +101,7 @@ test('the strip walks Tar Seep to its win and back, and the Mesa sends the playe
   assert.deepEqual(ids, ['t-tower', 't-rubber', 't-three', 't-win', 't-back']);
   assert.ok(GOALS.filter(x => x.town === 'tarseep').every(x => x.within && !x.side), 'the active player\'s road checks them');
   const seep = GOALS.find(x => x.id === 'm-seep');
-  assert.equal(seep.text, 'Tap Map, then tap Tar Seep');
+  assert.equal(seep.text, 'Tap Map, then tap Tar Seep and beat wave 15');
   // in order: right after the pirate step
   const order = GOALS.map(x => x.id);
   assert.equal(order.indexOf('m-seep'), order.indexOf('m-pirate') + 1);

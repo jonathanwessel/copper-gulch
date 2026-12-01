@@ -23,9 +23,14 @@ export const AIR_TITLE = 'Airfield · Thunder Mesa';
 export const AIR_WHAT = AIR.planes + ' planes fly over one of your towns. They shoot raiders on the road and in the sky.';
 export const AIR_GO = 'Build the Airfield';
 // each side of a plane's choice says what it does, once (games/CLAUDE.md, choices say what they do)
-export const JOB_WORDS = { patrol: ['Patrol', 'Shoots raiders over one town'], freight: ['Freight', 'Brings goods to buildings that run out'] };
+export const JOB_WORDS = { patrol: ['Patrol', 'Shoots raiders over one town'], freight: ['Freight', 'Brings goods that run out. Can cost coins'] };
+// the Freight side says it can cost coins on the choice itself, not only on the card's last trip (clarity fix 8ag)
 // "Patrol over" read as "the patrol is over" (fresh-eyes read of 2026.11.30-1)
 export const PATROL_HEAD = 'Where to patrol';
+/* How many planes patrol a place now, 0 when none: the plane mark on its map label and the line on its map card, from
+   patrolOf as the sheet's gold pick (clarity fix 8ag: the place the planes flew over said nothing of them on the map). */
+export const patrolHere = (game, id) => (patrolOf(game) === id ? jobCount(game, 'patrol') : 0);
+export const patrolLine = n => (n === 1 ? 'A plane from the Airfield patrols here.' : n + ' planes from the Airfield patrol here.');
 // Auto patrol acts on every town you have, and says so (games/CLAUDE.md, say where a thing applies)
 // what happens to the vault, not a number (fresh-eyes read of 2026.11.30-1: "the lowest vault" read as coins or health;
 // Auto picks by the share left, so not "the fewest hits", which counts)

@@ -84,7 +84,7 @@ test('a price reads in whole coins from 1 up and sits on the price bar, not in t
   assert.equal(each(1.02), '1 coin each');
   assert.equal(each(13.4), '13 coins each');
   assert.equal(each(.6), 'under 1 coin each');
-  assert.equal(goodsLine({ have: 122, kept: 122, selling: true, price: 2 }), '122 in stock · 122 for towers · 0 spare');
+  assert.equal(goodsLine({ have: 122, kept: 122, selling: true, price: 2 }), '122 in stock · All for towers');
   assert.equal(priceLabel(2), '2 coins each');
   assert.equal(priceLabel(.001), 'Under 1 coin each'); // since 2026.11.20-9 one form under 1 coin
   assert.equal(goodsSwitch({ selling: true }), 'Sell spare · ' + MODE_LINES.always);

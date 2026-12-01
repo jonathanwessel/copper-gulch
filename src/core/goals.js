@@ -288,7 +288,9 @@ export const INST_WORDS = {
 export const REBUILD_WORDS = {
   build: (pad, name) => 'Tap the ' + pad + ' and build ' + aName(name) + ' again',
   swap: (now, name) => 'Tap the ' + now + ', tap Sell, then build ' + aName(name) + ' there',
-  play: town => 'Tap Map, then tap ' + town,
+  // an outpost not won yet says why the strip sends you there, its wave to beat (clarity fix 8ak: "Tap Map, then tap Pine
+  // Hollow" beside a card asking for the Gulch's Kiln; "to win it" read odd beside a place the map shows as yours)
+  play: (town, goal = 0) => 'Tap Map, then tap ' + town + (goal ? ' and beat wave ' + goal : ''),
 };
 export function rebuildStep(game, town) {
   if (!town || town.won || !Array.isArray(town.plan) || !town.plan.length) return null;
@@ -328,7 +330,7 @@ export function playStep(game, outposts = false) {
       // or a goal that waits on its locked lot, which the strip there turns into the step that opens it (lockedStep)
       return !g.ready || g.ready(c) || !!lockedStep(game, t, g);
     });
-    if (has) return { id: 'play:' + id, away: true, text: REBUILD_WORDS.play(TOWNS[id].name), at: () => ({ el: game.back === id ? '#backBtn' : '#mapBtn', go: id }), done: () => false };
+    if (has) return { id: 'play:' + id, away: true, text: REBUILD_WORDS.play(TOWNS[id].name, isOutpost(t) ? t.def.goal : 0), at: () => ({ el: game.back === id ? '#backBtn' : '#mapBtn', go: id }), done: () => false };
   }
   return null;
 }
@@ -426,7 +428,11 @@ function stallStep(game, town, g, P, depth) {
    the player to build that one (inputStep), and a built workshop whose good nothing makes gets its own step once no goal
    of the town is left (deadStep). Both have stallStep's shape, so feedStep in the maker's town asks for it too. */
 function awayStep(game, town, g, id, good, m) {
-  const tn = TOWNS[m.town].short || TOWNS[m.town].name, act = m.built ? 'upgrade the ' + bname(m.id) : 'build ' + aName(bname(m.id));
+  // a maker whose lot is still locked there: the first thing to do there, the step that opens it, as that town's own
+  // strip then asks (clarity fix 8ak: "Tap Map, Copper Gulch, then build a Toolsmith" read as a step no one could take)
+  const src = game.towns[m.town], lock = !m.built && src ? missing(src, m.id)[0] : null;
+  const opens = lock ? (src.level(lock.id) > 0 ? 'upgrade the ' + bname(lock.id) + ' to level ' + lock.level : 'build ' + aName(bname(lock.id))) + ' to open the ' + bname(m.id) : null;
+  const tn = TOWNS[m.town].short || TOWNS[m.town].name, act = opens || (m.built ? 'upgrade the ' + bname(m.id) : 'build ' + aName(bname(m.id)));
   return { id: g.id + '~' + m.town + ':' + m.id, town: g.town, text: 'Tap Map, ' + tn + ', then ' + act + '. The ' + bname(id) + ' needs more ' + GOODS[good].name.toLowerCase(), done: g.done, step: true, stall: id, feeds: { town: town.id, id, good }, there: [m.town, m.id], at: c => ({ el: c.back === m.town ? '#backBtn' : '#mapBtn', go: m.town }) };
 }
 function inputStep(game, town, g, P) {
@@ -615,7 +621,10 @@ function viaBack(game, town, g) {
   const short = /^Tap Map, then tap ([^,]+)$/.exec(g.text || '');
   if (short && typeof g.at === 'function') {
     const at = g.at(goalContext(game, town)), t = at && TOWNS[at.go];
-    return at && at.el === '#backBtn' ? 'Tap ◂ ' + ((t && (t.short || t.name)) || short[1]) : g.text;
+    if (!at || at.el !== '#backBtn') return g.text;
+    // what follows the place's name stays ("and beat wave 15", clarity fix 8ak)
+    const tail = t && short[1].startsWith(t.name) ? short[1].slice(t.name.length) : '';
+    return 'Tap ◂ ' + ((t && (t.short || t.name)) || short[1]) + tail;
   }
   const m = /^Tap Map, ([^,]+), then (.+)$/.exec(g.text || '');
   if (!m || typeof g.at !== 'function') return g.text;

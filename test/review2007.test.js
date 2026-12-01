@@ -19,10 +19,10 @@ import { textIssues } from '../tools/audit.js';
 const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 
 test('a good kept for towers says how many are spare, so Sell spare never looks idle', () => {
-  assert.equal(goodsLine({ have: 84, kept: 84, selling: true }), '84 in stock · 84 for towers · 0 spare');
+  assert.equal(goodsLine({ have: 84, kept: 84, selling: true }), '84 in stock · All for towers');
   assert.equal(goodsLine({ have: 122, kept: 84, selling: true }), '122 in stock · 84 for towers · 38 spare');
   assert.equal(goodsLine({ have: 40, kept: 5, selling: false }), '40 in stock · 5 for towers · 35 spare', 'not for sale: the second line still shows (review of 2026.11.20-10)');
-  assert.equal(goodsLine({ have: 40, kept: 0, selling: true }), '40 in stock · 0 for towers · 40 spare');
+  assert.equal(goodsLine({ have: 40, kept: 0, selling: true }), '40 in stock · All spare');
   for (const t of [goodsLine({ have: 122, kept: 84, selling: true })]) assert.deepEqual(textIssues(t), []);
 });
 

@@ -50,7 +50,9 @@ export function goodsLine({ have, kept = 0, selling = true, price = 0, open = fa
   // what the towers keep, then the spare that Sell spare sells (review of 2026.11.20-7: "84 kept for towers" beside a lit
   // Sell spare read as a switch with nothing to do; "0 spare" says so)
   // on every row, selling or not (review of 2026.11.20-10: Iron Ridge's rows with Sell spare off had no second line)
-  const saved = ' · ' + fmtLive(k) + ' for towers · ' + fmtLive(n - k) + ' spare';
+  // none in stock says nothing more, and a share that is all of it says All (clarity fix 8ak: "0 for towers" read as an
+  // unclear count, after five wordings of the stock switch, so the zero goes, not the words)
+  const saved = !n ? '' : !k ? ' · All spare' : k >= n ? ' · All for towers' : ' · ' + fmtLive(k) + ' for towers · ' + fmtLive(n - k) + ' spare';
   // the price moved to the front of the price bar, priceLabel (review of 2026.11.20-6: "2 / coins each" wrapped on a
   // phone, and a price beside "122 kept for towers" read as selling what is kept)
   return fmtLive(n) + ' in stock' + saved;

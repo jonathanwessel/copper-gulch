@@ -6,7 +6,9 @@
 import * as THREE from 'three';
 import { part, cached } from './kit.js';
 import { AIR, AIR_UPS } from '../data/air.js';
+import { blobMesh } from './dress.js';
 
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 // the most planes the Airfield can have (its More planes upgrade, the airfield part 3), each drawn evenly round the loop
 const MOST = AIR.planes + AIR_UPS.planes.levels.length;
 
@@ -61,6 +63,10 @@ export class Planes {
     this.group = new THREE.Group(); this.group.name = 'planes';
     this.list = Array.from({ length: MOST }, () => { const g = plane().clone(); this.group.add(g); return g; });
     for (const g of this.list) g.scale.setScalar(scale);
+    // a soft shadow on the ground under each plane, so it reads as flying over the town, not as a speck on it (clarity
+    // fix 8ag): one draw call for all of them, the raiders' own soft blob (src/render/dress.js), wing-wide and faint
+    this.shadows = blobMesh(MOST, .45); this.shadows.count = 0; this.shadows.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.shadows.name = 'planeShadows'; this.group.add(this.shadows); this.size = scale;
     this.group.visible = false; this.a = 0;
   }
   /* Circle over this point (the map: the place they patrol). */
@@ -71,15 +77,18 @@ export class Planes {
     const n = on === true ? this.list.length : Math.max(0, Math.min(this.list.length, +on || 0));
     if (this.group.visible !== n > 0) this.group.visible = n > 0;
     this.list.forEach((g, k) => { if (g.visible !== k < n) g.visible = k < n; });
+    this.shadows.count = n;
     if (!n) return;
     this.a += dt * .42;
     this.list.forEach((g, k) => {
       const a = this.a + k * 2 * Math.PI / n, r = this.r * (k % 2 ? .8 : 1);
       g.position.set(this.c.x + Math.cos(a) * r, this.h + (k % 2 ? .25 : 0) + Math.sin(this.a * 2 + k) * .08, this.c.z + Math.sin(a) * r);
       g.rotation.set(0, -a, 0); g.rotateZ(.35); // nose along the circle, banked into the turn
+      _m.compose(_p.set(g.position.x, .05, g.position.z), _q.setFromAxisAngle(_up, -a), _s.set(.8 * this.size, 1, .55 * this.size)); this.shadows.setMatrixAt(k, _m);
     });
+    this.shadows.instanceMatrix.needsUpdate = true;
   }
   /* Where plane k is drawn now (for its shot), into v. */
   pos(k, v) { const g = this.list[k % this.list.length]; return v.copy(g.position); }
-  dispose() { this.group.removeFromParent(); }
+  dispose() { this.group.removeFromParent(); this.shadows.geometry.dispose(); this.shadows.material.dispose(); this.shadows.dispose(); }
 }

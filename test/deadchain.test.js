@@ -26,13 +26,16 @@ function ridge() {
 test('a goal to build a workshop whose good no building makes first asks for that building, there and here', () => {
   const { g, r, gu } = ridge();
   const s = goalNow(g);
-  assert.equal(s.text, 'Tap Map, Copper Gulch, then build a Toolsmith. The Locomotive Works needs more tools');
+  assert.equal(s.text, 'Tap Map, Copper Gulch, then upgrade the Sawmill to level 10 to open the Toolsmith. The Locomotive Works needs more tools'); // the first thing to do there (clarity fix 8ak)
   assert.deepEqual(s.there, ['gulch', 'toolsmith']);
   g.active = 'gulch';
   const f = goalNow(g);
   assert.equal(f.text, 'Tap the Sawmill and upgrade it to level 10 to open the Toolsmith', 'the Gulch asks for the step that opens it');
   gu.buildings.saw = 10; gu.buildings.smelter = 5;
   assert.equal(goalNow(g).text, 'Tap the Toolsmith lot, then tap Build. Iron Ridge needs more tools');
+  g.active = 'ridge';
+  assert.equal(goalNow(g).text, 'Tap Map, Copper Gulch, then build a Toolsmith. The Locomotive Works needs more tools', 'with its lot open, the Ridge asks for the Toolsmith itself');
+  g.active = 'gulch';
   gu.buildings.toolsmith = 1;
   g.active = 'ridge';
   assert.equal(goalNow(g).id, 'r-loco', 'with the Toolsmith up, the goal itself');
@@ -45,7 +48,7 @@ test('a built workshop whose good nothing makes gets its own step once the town 
   for (const x of GOALS) if (x.town === 'ridge') g.shared.goals.done[x.id] = true;
   run(r, 40);
   const s = goalNow(g);
-  assert.equal(s.text, 'Tap Map, Copper Gulch, then build a Toolsmith. The Locomotive Works needs more tools');
+  assert.equal(s.text, 'Tap Map, Copper Gulch, then upgrade the Sawmill to level 10 to open the Toolsmith. The Locomotive Works needs more tools'); // the first thing to do there (clarity fix 8ak)
   g.active = 'gulch';
   assert.equal(goalNow(g).text, 'Tap the Sawmill and upgrade it to level 10 to open the Toolsmith');
   g.active = 'ridge';

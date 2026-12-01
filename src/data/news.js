@@ -3,6 +3,16 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.11.30-7',
+    lines: [
+      'On the map, a small plane after a town name shows where your Airfield planes patrol. Its card says so too.',
+      'Planes cast a soft shadow on the ground.',
+      'The Freight button says it can cost coins. On a big screen the Airfield list is taller.',
+      'In the Goods list, a good with nothing kept says All spare, and a price arrow says Low or High.',
+      'The Goal says which wave to beat when it sends you to an outpost, and names the first thing to build when a lot is still locked.',
+    ],
+  },
+  {
     v: '2026.11.30-6',
     lines: [
       'To start Radium Springs, first sign the charter in Thunder Mesa, then beat wave 30 there.',

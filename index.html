@@ -369,6 +369,10 @@ html.flat .tag { position: static; transform: none !important; }
 /* a good's price now on the Goods sheet, a tap unfolds its causes over it (src/ui/sheets.js paysBox, clarity fix 8x) */
 .explain .paysrow { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 30px; padding: 3px 0 0; font: inherit; text-align: left; background: none; border: 0; border-top: 2px solid var(--line); cursor: pointer; }
 .explain.folded .paysrow { margin-top: 0; padding-top: 0; border-top: 0; }
+/* folded, a price reads as the closed rows' own price line, with its arrow, its word and the open mark (clarity fix 8ak: a
+   dark box on one row only) */
+.explain.why.paysbox.folded { padding: 0; background: none; border: 0; } .explain.paysbox.folded .paysrow span { color: var(--ink); font-size: .8rem; }
+.arrows .wayword { margin-left: 3px; font-size: .78rem; font-weight: 700; } .arrows.down .wayword { color: #ff8f78; } .arrows.up .wayword { color: #7fe08a; }
 .explain .paysrow span { flex: 1; min-width: 0; } /* may wrap: with its arrow it once ran wider than the sheet (clarity fix 8aa) */
 /* an open-or-closed chevron, a line and not a solid arrow, so it never reads as the price's own arrow beside it */
 .explain .paysrow::after { content: ""; flex: none; width: 6px; height: 6px; margin: 0 4px 0 2px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); }
@@ -567,6 +571,7 @@ html.flat .tag { position: static; transform: none !important; }
 .mapbadge .mstate[hidden], .mapbadge .sbar[hidden] { display: none; }
 .mapbadge .smark { display: inline-block; width: 9px; height: 9px; flex: none; }
 .mapbadge .smark svg { display: block; width: 100%; height: 100%; fill: currentColor; }
+.mapbadge b .mplane { display: inline-block; vertical-align: 0; margin-left: 4px; color: var(--ink); } .mapbadge b .mplane[hidden] { display: none; } /* the planes on patrol here (clarity fix 8ag) */
 .mapbadge b .mwon { display: inline-block; vertical-align: 0; margin-right: 4px; color: var(--gold); } .mapbadge b .mwon[hidden] { display: none; } /* a won outpost's star (clarity fix 8ai) */
 .mapbadge .sword { display: inline-block; width: 12ch; text-align: left; font-variant-numeric: tabular-nums; }
 .mapbadge .mstate[data-state="fight"] { color: var(--copper-hi); }
@@ -615,7 +620,7 @@ html.flat .tag { position: static; transform: none !important; }
 .scrim { position: absolute; inset: 0; background: rgba(14, 9, 6, .45); z-index: 24; animation: fade .2s both; }
 .sheet {
   position: absolute; left: 50%; bottom: var(--stripup, 0px); transform: translateX(-50%); z-index: 25; /* above the goods strip, so no count is cut */
-  width: min(100%, 480px); max-height: min(calc(82% - var(--stripup, 0px)), 720px, max(50%, calc(100% - var(--sidebot, 0px) - var(--stripup, 0px)))); display: flex; flex-direction: column;
+  width: min(100%, 480px); max-height: min(calc(82% - var(--stripup, 0px)), 720px, max(50%, calc(100% - var(--sheetside, 0px) - var(--stripup, 0px)))); display: flex; flex-direction: column;
   background: var(--panel); border: 2px solid var(--line);
   box-shadow: inset 2px 2px 0 var(--bevel), inset -2px 0 0 #24170f, 0 -4px 0 rgba(22, 15, 11, .5);
   animation: riseX .22s both;
@@ -641,8 +646,11 @@ html.flat .tag { position: static; transform: none !important; }
 .explain.airprice { grid-template-columns: 1fr 1fr; column-gap: 18px; } /* its price in two columns, so a short part is never under the fold in landscape */
 .seg.stockseg > .btn { display: grid; justify-items: start; align-content: start; gap: 1px; margin-left: 0; padding: 5px 8px; text-align: left; white-space: normal; }
 .seg.stockseg > .btn > small { font-weight: normal; font-size: .76rem; line-height: 1.2; opacity: .9; }
+.seg.airjobs > .btn > small { font-size: .84rem; opacity: 1; } /* a plane's Patrol and Freight lines read whole on a phone (clarity fix 8ag) */
 /* rows and Orders snap below the pinned choices, now about 95 px tall (the 54 px left an open row's name under them) */
 .sheetbody:has(> .stockrow > .stockseg) .goods > .option, .sheetbody:has(> .stockrow > .stockseg) .orders { scroll-margin-top: 104px; }
+/* a sell picker open: the choices scroll with the list, so the good and its four modes fit whole (clarity fix 8ak) */
+.sheetbody.picking > .stockrow:has(> .stockseg) { position: static; margin: 0; padding: 0 0 4px; } .sheetbody.picking .goods > .option { scroll-margin-top: 4px; }
 /* a short landscape sheet has no room to pin the taller choices: they scroll with the goods, so Orders shows under them */
 @media (orientation: landscape) and (max-height: 500px) { .sheetbody > .stockrow:has(> .stockseg) { position: static; margin: 0; padding: 0 0 4px; } .sheetbody:has(> .stockrow > .stockseg) .goods > .option, .sheetbody:has(> .stockrow > .stockseg) .orders { scroll-margin-top: 0; } }
 .seg > .btn + .btn { margin-left: -2px; } /* two buttons that read as one choice, the picked one gold (review of 2026.11.20-15: the copper pill did not look tappable) */
