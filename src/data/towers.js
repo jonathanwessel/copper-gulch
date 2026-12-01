@@ -45,7 +45,10 @@ export const TOWERS = {
      group, so it grows like the Cannon (grow). It opens at the Mesa's wave 4, a few minutes in, with its own card. */
   tesla: {
     name: 'Tesla Coil', about: 'Its spark hits up to 3 raiders. It can hit airships.',
-    coins: 100, goods: { mesa: { aluminum: 5, rubber: 4 }, radium: { tubes: 5, helium: 4 } }, dmg: 24, rate: .8, range: 2.5, arcs: 2, fall: .8, grow: 1.24, air: true, opens: 4,
+    // Mesa aluminum 3 (was 5): the towers' reserve held the Mesa's aluminum from its Airship Works 34% of its first-hour
+    // minutes for the active player; 3 reads 22% pooled over six seeds with the Mesa's wave 10 and damage shares unchanged
+    // (the aluminum box, PLAN.md M6b, 2026-12-01; a faster Aluminum Works needs a faster Bauxite Pit, a change to the economy)
+    coins: 100, goods: { mesa: { aluminum: 3, rubber: 4 }, radium: { tubes: 5, helium: 4 } }, dmg: 24, rate: .8, range: 2.5, arcs: 2, fall: .8, grow: 1.24, air: true, opens: 4,
   },
 };
 /* The Tesla Coil's spark: how far it jumps from one raider to the next (each jump's hit as a share of the last is the

@@ -11,6 +11,8 @@ import { decode } from '../src/core/save.js';
 import { foundTown, canFound } from '../src/core/empire.js';
 import { goalNow } from '../src/core/goals.js';
 import { TOWNS } from '../src/data/towns/index.js';
+import { BUILDINGS } from '../src/data/buildings.js';
+import { stallOf } from '../src/core/stall.js';
 import { newcomer } from './firstplay.js';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
@@ -35,7 +37,7 @@ export function mesaNewcomer(seed, minutes = MINUTES) {
   if (!canFound(g, 'mesa')) return { seed, err: 'cannot found the Mesa' };
   foundTown(g, 'mesa'); g.go('mesa');
   const t0 = g.stats.steps * .25, min = () => (g.stats.steps * .25 - t0) / 60;
-  const r = { seed, flew: 0, leaked: 0, fell: 0, eFell: 0, eLeaked: 0, bare: 0, stepAt: null, stepDone: null, firstTesla: null, inMesa: 0, steps: 0, tsAt: null, tsWon: null };
+  const r = { seed, flew: 0, leaked: 0, fell: 0, eFell: 0, eLeaked: 0, bare: 0, stepAt: null, stepDone: null, firstTesla: null, inMesa: 0, steps: 0, tsAt: null, tsWon: null, stalls: {} };
   const emit = g.bus.emit.bind(g.bus);
   g.bus.emit = (type, e) => {
     if (e && e.town === 'mesa') {
@@ -52,6 +54,11 @@ export function mesaNewcomer(seed, minutes = MINUTES) {
     // Tar Seep (part 3): when the strip took the newcomer there, and when it won it (from the Mesa's founding)
     if (gm.active === 'tarseep' && r.tsAt == null) r.tsAt = min();
     if (r.tsWon == null && gm.towns.tarseep && gm.towns.tarseep.won) r.tsWon = min();
+    // each minute, every Mesa workshop built: [stalled, built, held for the towers] (the aluminum box, PLAN.md M6b)
+    if (r.steps % 240 === 0) for (const id of TOWNS.mesa.buildings) if (gm.towns.mesa.level(id) > 0 && Object.keys(BUILDINGS[id].inputs).length) {
+      const x = r.stalls[id] ||= [0, 0, 0], st = stallOf(gm, gm.towns.mesa, id); x[1]++;
+      if (st) { x[0]++; if (st.held) x[2]++; }
+    }
     if (r.steps % 4) return false;
     if (TRACE && r.steps % 240 === 0) { const s0 = goalNow(gm); const m = gm.towns.mesa; console.log(`  ${min().toFixed(0)} min in ${gm.active}: ${s0 ? s0.id + ' ' + (s0.text || '') : '-'} | Mesa wave ${m.wave} vault ${Math.round(m.vault.hp)}/${m.vault.max} teslas ${m.towers.filter(t => t.kind === 'tesla').map(t => t.level).join(',')}`); }
     const s = gm.active === 'mesa' ? goalNow(gm) : null;
@@ -79,7 +86,7 @@ if (process.argv[1] && process.argv[1].endsWith('mesa-newcomer.js')) {
     const f = x => x == null ? 'never' : x.toFixed(1) + ' min';
     const miss = r.eShare >= AIR_MOST || (r.stepAt != null && r.stepDone == null) || r.tsWon == null || r.tsWon > TS_MOST;
     if (miss) bad++;
-    console.log(`seed ${seed}: Tesla step shown ${f(r.stepAt)}, cleared ${f(r.stepDone)}, first Tesla ${f(r.firstTesla)}; airships in waves 11-${EARLY_TO} ${r.eLeaked} of ${r.eFlew} through (${Math.round(100 * r.eShare)}%, want under ${100 * AIR_MOST}%), ${r.bare} through with no Tesla, all hour ${Math.round(100 * r.share)}%; Tar Seep reached ${f(r.tsAt)}, won ${f(r.tsWon)}; best wave ${r.best}, in the Mesa ${Math.round(100 * r.inMesa)}% of the time; towers ${r.towers}${miss ? '  MISS' : ''}`);
+    console.log(`seed ${seed}: Tesla step shown ${f(r.stepAt)}, cleared ${f(r.stepDone)}, first Tesla ${f(r.firstTesla)}; airships in waves 11-${EARLY_TO} ${r.eLeaked} of ${r.eFlew} through (${Math.round(100 * r.eShare)}%, want under ${100 * AIR_MOST}%), ${r.bare} through with no Tesla, all hour ${Math.round(100 * r.share)}%; Tar Seep reached ${f(r.tsAt)}, won ${f(r.tsWon)}; best wave ${r.best}, in the Mesa ${Math.round(100 * r.inMesa)}% of the time; towers ${r.towers}; stalled (held for towers) of built minutes: ${Object.entries(r.stalls).map(([id, [a, b, c]]) => id + ' ' + a + ' (' + c + ')/' + b).join(', ') || 'none'}${miss ? '  MISS' : ''}`);
   }
   console.log(bad ? 'mesa-newcomer: ' + bad + ' miss' : 'mesa-newcomer ok');
   process.exit(bad ? 1 : 0);

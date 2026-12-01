@@ -3,7 +3,7 @@
 // and a single seed only far over it. Readings below are the release runs' own (tools/sold-gate.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { soldVerdict, SOLD_MOST, SOLD_ONE } from '../tools/sold-gate.js';
+import { soldVerdict, heldVerdict, SOLD_MOST, SOLD_ONE } from '../tools/sold-gate.js';
 
 const run = (seed, ship) => ({ seed, stalls: { tireworks: [0, 58, 0], airshipworks: ship } });
 
@@ -42,4 +42,14 @@ test('the pool near its line reads close', () => {
   const v = soldVerdict([1, 2, 3, 4, 5, 6].map(seed => run(seed, [10, 40, 5.5])));
   assert.deepEqual(v.misses, []);
   assert.equal(v.close.length, 1);
+});
+
+// the towers' hold (the aluminum box, 2026-12-01): the last release's Airship Works read 10-14 of 27-41 minutes a seed
+test('a workshop held for the towers over a third of its pooled minutes fails, under it passes', () => {
+  const was = [[11, 36], [14, 41], [11, 38], [10, 27], [13, 37], [13, 34]].map(([h, b], i) => ({ seed: i + 1, stalls: { airshipworks: [h + 1, b, 0, h] } }));
+  assert.match(heldVerdict(was).misses.join(), /airshipworks was held for the towers 72 of 213 minutes over 6 seeds/);
+  const now = [[6, 40], [3, 41], [9, 39], [15, 37], [9, 37], [9, 34]].map(([h, b], i) => ({ seed: i + 1, stalls: { airshipworks: [h + 1, b, 0, h] } }));
+  assert.deepEqual(heldVerdict(now).misses, []);
+  // an older reading with no held count is not judged
+  assert.deepEqual(heldVerdict([{ seed: 1, stalls: { airshipworks: [30, 40, 0] } }]).pooled, {});
 });

@@ -28,3 +28,24 @@ export function soldVerdict(runs) {
   }
   return { misses, close, pooled };
 }
+
+/* The towers' hold (the aluminum box, PLAN.md M6b, 2026-12-01): a Mesa workshop held back for the towers' reserve
+   (stallOf's held) in over HELD_MOST of its minutes, pooled over the seeds as above. A tower's goods grow 1.35 times a
+   level, so a few high towers keep thousands of a good a workshop needs too; seen twice (the Ridge Still's iron,
+   2026.11.21-8, and the Mesa's aluminum, 34% of the Airship Works' minutes until the Tesla took 3 aluminum, not 5). The
+   fourth number of each reading is the held minutes. */
+export const HELD_MOST = 1 / 3;
+export function heldVerdict(runs) {
+  const misses = [], close = [], pooled = {};
+  for (const { stalls } of runs) for (const [id, [, b, , h]] of Object.entries(stalls || {})) {
+    if (b < STALL_FROM || h == null) continue;
+    const p = pooled[id] ||= [0, 0, 0];
+    p[0] += h; p[1] += b; p[2]++;
+  }
+  for (const [id, [h, b, n]] of Object.entries(pooled)) {
+    const words = `the Mesa's ${id} was held for the towers ${h} of ${b} minutes over ${n} seeds`;
+    if (h / b > HELD_MOST) misses.push(`${words} (want at most a third)`);
+    else if (h / b > HELD_MOST * .8) close.push(words);
+  }
+  return { misses, close, pooled };
+}

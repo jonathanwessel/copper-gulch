@@ -24,7 +24,7 @@ import { TOWNS } from '../src/data/towns/index.js';
 import { GOALS } from '../src/data/goals.js';
 import { BUILDINGS } from '../src/data/buildings.js';
 import { stallOf } from '../src/core/stall.js';
-import { soldVerdict } from './sold-gate.js';
+import { soldVerdict, heldVerdict } from './sold-gate.js';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const k = n => n >= 1e9 ? (n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : Math.round(n / 1e3) + 'K';
@@ -92,7 +92,11 @@ if (arg('seed') == null) {
   // no workshop waits for a good the market sold meanwhile, judged on the pool of every seed's minutes (tools/sold-gate.js)
   { const v = soldVerdict(runs.filter(x => x.r).map(({ seed, r }) => ({ seed, stalls: r.stalls })));
     console.log('Mesa first hour, minutes a workshop waited for a good sold meanwhile, over every seed: ' + Object.entries(v.pooled).map(([id, [c, b]]) => id + ' ' + c + '/' + b).join(', '));
-    misses.push(...v.misses); close.push(...v.close); }
+    misses.push(...v.misses); close.push(...v.close);
+    // and none is held for the towers' reserve over a third of its minutes (the aluminum box)
+    const h = heldVerdict(runs.filter(x => x.r).map(({ seed, r }) => ({ seed, stalls: r.stalls })));
+    console.log('Mesa first hour, minutes a workshop was held for the towers, over every seed: ' + Object.entries(h.pooled).map(([id, [c, b]]) => id + ' ' + c + '/' + b).join(', '));
+    misses.push(...h.misses); close.push(...h.close); }
   // the variety report for the Mesa's first hour (part 2a): what each kind did over every seed, and where the Tesla Coil
   // was built; no kind does more than SHARE_MAX of the damage (the town gate of tools/balance.js)
   const dealt = {}, built = {};
@@ -141,15 +145,16 @@ if (arg('seed') == null) {
     const m = g2.towns.mesa, at = Math.floor(now() / 60);
     if (!m || at === lastMin) return;
     lastMin = at;
-    // [stalled, built, stalled while the market sold its good this minute]. A minute held for the towers counts only
+    // [stalled, built, stalled while the market sold its good this minute, held for the towers]. A minute held for the towers counts only
     // when another place sold the good: the Mesa's own market never sells under its tower reserve, but a route that
     // leaves the Mesa's yard under what its towers hold while the maker sells the rest is the bug this gate is for (the
     // sold-meanwhile gate's luck box: with held minutes left out, the old route rule's Tire Works read 1 of 58 minutes)
     const sold = { ...((g2.shared.market || {}).sold || {}) }, els = {};
     for (const id of TOWNS.mesa.buildings) if (m.level(id) > 0 && Object.keys(BUILDINGS[id].inputs).length) {
-      const x = stalls[id] ||= [0, 0, 0], st = stallOf(g2, m, id); x[1]++;
+      const x = stalls[id] ||= [0, 0, 0, 0], st = stallOf(g2, m, id); x[1]++;
       if (!st) continue;
       x[0]++;
+      if (st.held) x[3]++;
       if (st.held) { const e = els[st.good] ??= soldElse(g2, st.good); if (e - (else0[st.good] ?? e) > 0) x[2]++; }
       else if ((sold[st.good] || 0) - (sold0[st.good] ?? sold[st.good] ?? 0) > 1) x[2]++;
     }

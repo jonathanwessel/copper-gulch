@@ -3,6 +3,12 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.01-1',
+    lines: [
+      'In Thunder Mesa, Tesla Coils take less aluminum to build and upgrade. More is left for your Airship Works to use.',
+    ],
+  },
+  {
     v: '2026.11.30-7',
     lines: [
       'On the map, a small plane after a town name shows where your Airfield planes patrol. Its card says so too.',
