@@ -411,7 +411,10 @@ export const STRATEGIES = {
   // bossSave: from this many waves before a boss the towers come before the town, and it keeps its coins for the
   // upgrade it wants when it cannot pay yet (PLAN.md M6a, minmax's wave 20: with the town first it bought buildings
   // through waves 16-19, met the war wagon with 854 coins and its Cannons a level short at 895, and lost on 2 of 6 seeds)
-  minmax: { want: w => Math.min(7, 1 + Math.ceil(w / 4)), level: w => 2 + w / 2, ups: true, most: 2, one: ['cannon', 'frost', 'still'], bossSave: 3 },
+  // wall: at a wall of vault falls (no new best wave between them) it adds a tower for each fall, up to this many: its
+  // seven towers at levels 26-29 in Thunder Mesa waited on goods for every level and lost the vault on most waves from
+  // 53 to 59 for four hours, so it signed the Mesa's charter for Radium Springs 3.5 h after the others (part 1c)
+  minmax: { want: w => Math.min(7, 1 + Math.ceil(w / 4)), level: w => 2 + w / 2, ups: true, most: 2, one: ['cannon', 'frost', 'still'], bossSave: 3, wall: 3 },
   // full: once every pad holds a tower, a swarm player has nowhere to put a new one and raises them all evenly on this
   // curve (PLAN.md M6a, the swarm's Ridge wall: at 1 + w / 4 its 23 Ridge towers stopped at level 13-15 by wave 46
   // with 300-700K coins in the purse, and it never opened Silver Falls on any of 6 seeds)
@@ -485,6 +488,8 @@ export function play(seed, minutes = MINUTES, strategy = 'active', watch = null,
   on('kill', e => { const x = e.kind && FOES[e.kind] && FOES[e.kind].air ? g.towns[e.town] : null; if (x) seeAir(x, 'flew'); });
   on('wave:start', e => { const x = g.towns[e.town]; if (x && x.def.board && x.def.board.sky) seeAir(x, 'wave'); });
   on('breach', e => { if (mine(e) && e.why === 'boss') r.bossLost = (r.bossLost || 0) + 1; });
+  // vault falls since the town's best wave last moved (S.wall: a strategy that adds a tower for each, Radium Springs part 1c)
+  on('breach', e => { if (!mine(e) || e.why !== 'vault') return; if (t.bestWave > (r.wallBest ?? -1)) { r.wallBest = t.bestWave; r.wall = 0; } r.wall = (r.wall || 0) + 1; });
   on('wave:clear', e => { if (mine(e) && bossWave(t, e.wave)) r.bossLost = 0; });
   on('wave:clear', e => {
     if (!mine(e)) return;
@@ -513,7 +518,7 @@ export function play(seed, minutes = MINUTES, strategy = 'active', watch = null,
   // also waits until a raider got through in the last two waves, once it has its first towers)
   // urgent: short of towers, a tower more than a level behind, or the vault below 60%
   const defend = (urgent = false) => {
-    const w = t.wave, want = S.want(w) + (r.bossLost || 0);
+    const w = t.wave, want = S.want(w) + (r.bossLost || 0) + (S.wall ? Math.min(S.wall, r.wall || 0) : 0);
     let lv = S.level(w, r) + bossExtra(t, r, S);
     // every pad full (no tower can be built anywhere): a strategy with a `full` curve raises its towers on it instead
     if (S.full && !options(t, standFor(S, t)).some(o => !o.up)) lv = Math.max(lv, S.full(w) + bossExtra(t, r, S));
@@ -884,7 +889,7 @@ function toFalls(seed, g, strategy, out, now) {
    soon as it can pay (checked every step), and the active player (every strategy but idle) sends the patrol to its weakest place, the one
    running waves (not held, not a won outpost) whose vault has the least left, the town in play on a tie. The idle
    player leaves it where it is. The planes' jobs (the airfield, part 2): the economy player flies every plane on
-   freight, the others keep them on patrol; FREIGHT_PLANES (env CG_FREIGHT, for tools/freight-probe.js --ab) puts that
+   freight (on patrol while a boss blocks the town in play, since Radium Springs part 1c), the others keep them on patrol; FREIGHT_PLANES (env CG_FREIGHT, for tools/freight-probe.js --ab) puts that
    many of every strategy's planes on freight. The patrol's move is Auto patrol's own rule (autoPick, src/core/air.js).
    The upgrades (the airfield, part 3): a player who is not saving starts the one worth most for its price (airUpPick)
    once the purse holds its coins. Records out.air = { built: seconds, moves, where: { town: minutes }, ups: [[id,
@@ -930,6 +935,12 @@ export function airTick(g, t, r, strategy, out, now) {
     for (let k = AIR.planes; k < planeCount(g); k++) if (n >= k + 1) setJob(g, k, 'freight');
   }
   if (!airBuilt(g) || Math.round(t.t) % 60 !== 0) return;
+  // the economy player's planes fly freight, but while the town in play is losing (a boss got through and is not down
+  // yet, or the vault fell since its best wave last moved) they fly patrol, and go back to freight once it climbs again
+  // (Radium Springs part 1c, 2026-12-01: with every plane on freight the Mesa's pirate airship held its wave 50 for
+  // 1.5-2 hours, and on seed 2 Radium Springs came 1.5 h later; patrol only while a boss blocked it won back 0.2 h)
+  const losing = r.bossLost > 0 || (r.wall > 0 && t.bestWave <= r.wallBest);
+  if (FREIGHT_PLANES == null && strategy === 'economy') { const job = losing ? 'patrol' : 'freight'; for (let k = 0; k < planeCount(g); k++) setJob(g, k, job); }
   if (strategy !== 'idle') {
     // move when the weakest has less left than where the planes are, or where they are is held or won
     const to = autoPick(g);

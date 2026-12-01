@@ -69,7 +69,9 @@ if (arg('seed') == null) {
   process.exitCode = misses.length ? 1 : 0;
 } else {
   const SEED = +arg('seed'), STRATEGY = arg('strategy', 'active'), t0 = Date.now();
-  const snapFile = path.join('.checks', 'radium-snap-' + SEED + '.json');
+  // --from <file>: another Mesa-hour game, such as a strategy's own (.checks/strat-snap-<who>-<seed>.json, kept by
+  // tools/strategy-empire.js)
+  const snapFile = arg('from') || path.join('.checks', 'radium-snap-' + SEED + '.json');
   if (!fs.existsSync(snapFile)) { console.log(`seed ${SEED}: no ${snapFile} (run node tools/mesa-road.js first)`); process.exit(1); }
   const g = loadGame(decode(fs.readFileSync(snapFile, 'utf8')).game);
   const F = TOWNS.radium.found;
