@@ -500,7 +500,8 @@ const MESA = [
 // Radium Springs (M6b, Radium Springs part 1a): its map card in sight, founding it, its fissure, its buildings at a few
 // levels, the Tube Works card with its import and its power line, and the map with it open. A real late empire: the
 // active bot's game an hour into Thunder Mesa (tools/fixtures/mesa-hour.json, tools/radium-probe.js on seed 1's
-// .checks/radium-snap-1.json); only the University's upgrades and the purse are added.
+// .checks/radium-snap-1.json); only the University's upgrades, the purse and the deeds of the Mesa's charter (part 1b's
+// founding rule; the bot signs it at 13.0-13.8 h, after the fixture's hour) are added.
 const RADIUM = [
   ['radium-sight', async () => { const wait = ms => new Promise(r => setTimeout(r, ms));
     const n = document.getElementById('newsOk'); if (n) n.click();
@@ -508,6 +509,7 @@ const RADIUM = [
     const g = CG.game; g.towns.mesa.bestWave = Math.max(g.towns.mesa.bestWave, 31);
     if (!g.shared.tree.founded.includes('university')) g.shared.tree.founded.push('university');
     g.shared.tree.nodes.university = 2; g.shared.purse.coins = Math.max(g.shared.purse.coins, 5e7);
+    g.shared.charter.deeds = Math.max(g.shared.charter.deeds, (await import('./src/data/towns/index.js')).TOWNS.radium.found.deeds);
     const { setHold } = await import('./src/core/defense.js'); for (const t of Object.values(g.towns)) if (t.waves && t.waves.hold) setHold(g, t, false);
     CG.openMap(); for (let i = 0; i < 60 && !(CG.mapui && CG.map && CG.map.frames > 10); i++) await wait(100);
     CG.mapui.openSite('radium'); await wait(1000);
@@ -622,8 +624,9 @@ async function shot(pg, f, size) {
   // radium-sight-land and falls-map-phone (2026.11.30-4, with the fifth town's site on the map): a busy place hides while
   // a calmer one keeps its full label in the only spot it had (the Mesa's "Wave in 0:13" in the Gulch's, in radium-sight),
   // twice each; three more went the same way until an unfounded town's map box became its camp's. Box 8am fixes the
-  // placement, then these come off
-  const LEFT = { 'map-retry-land.png': ['capital has no label'], 'radium-sight-land.png': ['gulch has no label'], 'falls-map-phone.png': ['sandybend has no label'] };
+  // placement, then these come off. In radium-sight-land since 2026.11.30-6 the founding card has a deeds row, and the
+  // taller card covers most of Silver Falls; its river edge stays in view with no free spot for its label (box 8am)
+  const LEFT = { 'map-retry-land.png': ['capital has no label'], 'radium-sight-land.png': ['gulch has no label', 'falls has no label'], 'falls-map-phone.png': ['sandybend has no label'] };
   if (loud) {
     const known = LEFT[path.basename(f)] || [], left = loud.split(', ').filter(x => !known.includes(x));
     if (left.length) errs.push(size + ': ' + path.basename(f) + ' map labels: ' + left.join(', '));

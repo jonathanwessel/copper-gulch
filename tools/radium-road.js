@@ -1,0 +1,115 @@
+// node tools/radium-road.js: the active player's road from Thunder Mesa to Radium Springs (PLAN.md M6b, Radium Springs
+// part 1b), one of the release bots in tools/bots.js, after mesa-road. It runs 6 seeds side by side (each a child of this
+// file, into .checks/radium-road-<seed>.txt) and gates them: Radium Springs founded inside RADIUM_AT hours of play on
+// every seed, never before the Mesa era's firsts (the Airship Works, the Airfield and the Mesa's charter), its wave 10 at 7-9 minutes from
+// getting there with no breach in waves 1-3, and every Radium strip step done within its `within` (src/data/goals.js).
+// Each seed starts from the game an hour into the Mesa that tools/mesa-road.js keeps in .checks/radium-snap-<seed>.json
+// (tools/radium-probe.js --fresh makes one from .checks/mesa-snap-<seed>.json), plays on in the Mesa with toRadium
+// (tools/balance.js), and prints one line each hour of play: the purse, what every town earned in the last minute, the
+// Mesa's best wave, the University's upgrades, the deeds held, what the Mesa's charter would pay and how many new things
+// came that hour (a building, a research level, a goal, an upgrade), then the last new things and when they came.
+// node tools/radium-road.js --seed N [--block] [--hours H] [--coins C] [--wave W] [--save M]: one seed. --block never
+// founds Radium Springs, to see when the Mesa era runs out of new things; --coins and --wave try another founding rule in
+// this process only, --save the minutes of income the save waits for.
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { capitalPick, toRadium, RADIUM_PLAY, RADIUM_AT } from './balance.js';
+import { loadGame } from '../src/core/setup.js';
+import { decode } from '../src/core/save.js';
+import { TOWNS } from '../src/data/towns/index.js';
+import { GOALS } from '../src/data/goals.js';
+import { BUILDINGS } from '../src/data/buildings.js';
+import { goalNow } from '../src/core/goals.js';
+import { goalBuilding } from './balance.js';
+
+const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
+const k = n => n >= 1e9 ? (n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : Math.round(n / 1e3) + 'K';
+export const RADIUM_W10 = [7, 9], SEEDS = 6;
+// the Mesa era's firsts, which Radium Springs never comes before (as the Mesa never comes before the Telegraph Works
+// and the Falls' charter): its top workshop, the Airfield and its charter
+export const ERA_FIRSTS = ['b mesa airshipworks', 'airfield', 'charter mesa'];
+/* A save held over twice its price over the median income while it saved, plus SAVE_SLACK minutes, is traced for what
+   spent the purse (PLAN.md rule 60; the Mesa's own check is in tools/strategy-empire.js). */
+export const SAVE_SLACK = 10;
+const RADIUM_GOALS = GOALS.filter(x => x.town === 'radium' && x.within);
+
+if (arg('seed') == null) {
+  const me = fileURLToPath(import.meta.url), t0 = Date.now(), pass = process.argv.slice(2);
+  fs.mkdirSync('.checks', { recursive: true });
+  const runs = await Promise.all(Array.from({ length: +arg('seeds', SEEDS) }, (_, i) => new Promise(done => {
+    const s = i + 1, file = path.join('.checks', 'radium-road-' + (arg('tag') ? arg('tag') + '-' : '') + s + '.txt'), out = fs.openSync(file, 'w');
+    const p = spawn(process.execPath, [me, '--seed', String(s), ...pass], { stdio: ['ignore', out, out] });
+    p.on('exit', code => {
+      fs.closeSync(out);
+      const txt = fs.readFileSync(file, 'utf8'), line = txt.split(/\r?\n/).find(l => l.startsWith('result '));
+      done({ seed: s, code, r: line ? JSON.parse(line.slice(7)) : null, tail: txt.trim().split(/\r?\n/).slice(-3).join(' | ') });
+    });
+  })));
+  const misses = [], close = [];
+  console.log('Radium Springs from the active player\'s road (seed | Mesa founded | Radium founded | held to save | wave 10 | breaches 1-3 | last new thing before it):');
+  for (const { seed, code, r, tail } of runs) {
+    if (!r) { misses.push(`seed ${seed}: no result (exit ${code}): ${tail}`); continue; }
+    const h = r.found == null ? null : r.found / 3600;
+    console.log(`  ${seed} | ${r.mesa == null ? '?' : (r.mesa / 3600).toFixed(2) + ' h'} | ${h == null ? 'never' : h.toFixed(2) + ' h'} | ${Math.round(r.held / 60)} min | ${r.w10 == null ? 'never' : (r.w10 / 60).toFixed(1) + ' min'} | ${r.early.join(',') || 'none'} | ${r.lastNew ? (r.lastNew[0] / 3600).toFixed(2) + ' h ' + r.lastNew[1] : 'none'}`);
+    console.log(`     each hour (purse, a minute, new things): ${r.log.map(([hh, p, all, , , , , n]) => hh + 'h ' + k(p) + ' ' + k(all) + ' +' + n).join(', ')}`);
+    if (process.argv.includes('--block')) continue;
+    if (h == null || h < RADIUM_AT[0] || h > RADIUM_AT[1]) misses.push(`seed ${seed}: Radium Springs founded at ${h == null ? 'never' : h.toFixed(2) + ' h'} (window ${RADIUM_AT[0]}-${RADIUM_AT[1]} h)`);
+    else if (h < RADIUM_AT[0] * 1.05 || h > RADIUM_AT[1] * .95) close.push(`seed ${seed}: Radium founded at ${h.toFixed(2)} h`);
+    if (h == null) continue;
+    for (const f of ERA_FIRSTS) if (r.firsts[f] == null || r.firsts[f] > r.found) misses.push(`seed ${seed}: Radium Springs came before ${f}`);
+    if (r.price != null && r.held > (2 * r.price + SAVE_SLACK) * 60) misses.push(`seed ${seed}: held ${Math.round(r.held / 60)} min to save a price of ${Math.round(r.price)} min of its income`);
+    if (r.w10 == null || r.w10 < RADIUM_W10[0] * 60 || r.w10 > RADIUM_W10[1] * 60) misses.push(`seed ${seed}: Radium wave 10 at ${r.w10 == null ? 'never' : (r.w10 / 60).toFixed(1) + ' min'} (want ${RADIUM_W10[0]}-${RADIUM_W10[1]})`);
+    if (r.early.length) misses.push(`seed ${seed}: Radium Springs breached in waves ${r.early.join(',')}`);
+    for (const x of RADIUM_GOALS) if (r.goals[x.id] == null || r.goals[x.id] > x.within * 60) misses.push(`seed ${seed}: goal ${x.id} not done within ${x.within} min`);
+  }
+  for (const c of close) console.log('close ' + c);
+  console.log((misses.length ? 'FAIL ' + misses.join('; ') : 'ok Radium Springs founded at ' + RADIUM_AT.join('-') + ' h on every seed, after the Airship Works, the Airfield and the Mesa charter, wave 10 at 7-9 min') + ` (${((Date.now() - t0) / 60000).toFixed(1)} min)`);
+  process.exitCode = misses.length ? 1 : 0;
+} else {
+  const SEED = +arg('seed'), STRATEGY = arg('strategy', 'active'), t0 = Date.now();
+  const snapFile = path.join('.checks', 'radium-snap-' + SEED + '.json');
+  if (!fs.existsSync(snapFile)) { console.log(`seed ${SEED}: no ${snapFile} (run node tools/mesa-road.js first)`); process.exit(1); }
+  const g = loadGame(decode(fs.readFileSync(snapFile, 'utf8')).game);
+  const F = TOWNS.radium.found;
+  for (const x of ['wave', 'coins', 'deeds']) if (arg(x) != null) F[x] = +arg(x);
+  // --price rocketworks=2000000,radioworks=500000: try other building prices in this process only
+  for (const kv of (arg('price') || '').split(',').filter(Boolean)) { const [id, v] = kv.split('='); BUILDINGS[id].cost = +v; }
+  const now = () => g.stats.steps * .25, out = { capital: now() }, goals = {}, firsts = {};
+  // when each strip goal was done, in play time from the new game (a goal's `within` counts from there, as the Mesa's)
+  g.bus.on('goal:done', e => { goals[e.id] ??= now(); });
+  g.bus.on('build', e => { if (e.level === 1) firsts['b ' + e.town + ' ' + e.id] ??= now(); if (e.town === 'radium') (out.rsBuilt ||= []).push([Math.round(g.towns.radium.t / 60), e.id, e.level]); });
+  // what the game already had counts from the start
+  for (const t of Object.values(g.towns)) for (const id of Object.keys(t.buildings || {})) if (t.level(id)) firsts['b ' + t.id + ' ' + id] = now();
+  if (g.shared.air && g.shared.air.built) firsts.airfield = now();
+  g.bus.on('air:build', () => { firsts.airfield ??= now(); });
+  g.bus.on('charter:sign', e => { firsts['charter ' + e.town] ??= now(); });
+  const mesaAt = now() - g.towns.mesa.t;
+  out.pick = capitalPick(g, out, now, t => Object.values(g.towns).filter(x => x !== t));
+  console.log(`founding rule: Mesa wave ${F.wave}, deeds ${F.deeds || 0}, coins ${k(F.coins)}, University ${F.nodes.university}`);
+  console.log(`seed ${SEED}: from ${(now() / 3600).toFixed(2)} h of play (the Mesa founded at ${(mesaAt / 3600).toFixed(2)} h), purse ${k(g.town.coins)}, Mesa best wave ${g.towns.mesa.bestWave}`);
+  const hours = +arg('hours', 0), block = process.argv.includes('--block');
+  toRadium(SEED, g, STRATEGY, out, now, {
+    block, playMinutes: +arg('play', RADIUM_PLAY),
+    // --trace: what the strip shows in Radium Springs each minute, for the bot (held off) and for a player (held on)
+    trace: process.argv.includes('--trace') ? (g2, t, r) => { const a = goalNow(g2, false), b = goalNow(g2, true), gb = goalBuilding(g2, t); console.log(`  radium ${Math.round((t.t - g2.towns.radium.t + t.t) / 60)}: coins ${k(t.coins)}, a minute ${k(r.all || 0)}, bot strip ${a ? a.text : '-'} | player strip ${b ? b.text : '-'} | goal building ${gb ? gb.town.id + ' ' + gb.id : '-'}, wave ${t.wave}${t.waves.hold ? ' held' : ''}`); } : null, maxMinutes: hours ? now() / 60 + hours * 60 : undefined, saveMinutes: arg('save') == null ? undefined : +arg('save'),
+    log: ([h, purse, all, best, uni, deeds, pays, fresh]) => console.log(`  ${h} h: purse ${k(purse)}, ${k(all)} a minute, Mesa best wave ${best}, University ${uni}, deeds ${deeds}, the Mesa's charter pays ${pays}, ${fresh} new`),
+  });
+  const byHour = {};
+  for (const [at, what] of out.rNew) (byHour[Math.floor(at / 3600)] ||= []).push(what);
+  for (const [hh, list] of Object.entries(byHour)) console.log(`  new in hour ${hh}: ${list.join(', ')}`);
+  const found = out.radiumFound;
+  const lastNew = out.rNew.filter(([at]) => found == null || at <= found).slice(-1)[0] || null;
+  console.log(`seed ${SEED} ${STRATEGY}: Radium Springs founded at ${found == null ? 'never' : (found / 3600).toFixed(2) + ' h'}, held ${Math.round((out.rHeld || 0) / 60)} min to save (the price is ${out.rPriceMin == null ? '?' : out.rPriceMin.toFixed(0)} min of the median income while it saved), Radium wave 10 at ${out.radium && out.radium.w10 != null ? (out.radium.w10 / 60).toFixed(1) + ' min' : 'never'} after ${+arg('play', RADIUM_PLAY)} min there, took ${((Date.now() - t0) / 60000).toFixed(1)} min`);
+  if (firsts['charter mesa'] != null) console.log(`  signed the Mesa's charter at ${(firsts['charter mesa'] / 3600).toFixed(2)} h${out.rSigned ? ', wave ' + out.rSigned.wave + ', ' + out.rSigned.deeds + ' deeds' : ''}`);
+  if (out.radium) {
+    const rt = g.towns.radium;
+    console.log(`  Radium breaches ${out.radium.breaches.join(',') || 'none'}, best wave ${rt.bestWave}, towers ${rt.towers.map(t => t.kind[0] + t.level).join(' ')}`);
+    console.log(`  buildings ${TOWNS.radium.buildings.filter(b => rt.level(b)).map(b => b + ' ' + rt.level(b)).join(', ')}`);
+    console.log(`  Radium builds (minute, building, level): ${(out.rsBuilt || []).filter(([, id, L]) => L === 1 || L % 5 === 0 || ['radioworks', 'rocketworks'].includes(id)).map(x => x.join(' ')).join(', ')}`);
+    console.log(`  Radium coins a minute every 10 min: ${Object.entries(out.radium.life).filter(([m]) => m % 10 === 0).map(([m]) => m + ' ' + k(out.radium.allAt ? out.radium.allAt[m] || 0 : 0)).join(', ')}`);
+    console.log(`  Radium goals (minutes from getting there): ${Object.entries(goals).filter(([id]) => id.startsWith('rs-')).map(([id, s]) => id + ' ' + ((s - found) / 60).toFixed(0)).join(', ')}`);
+  }
+  console.log('result ' + JSON.stringify({ seed: SEED, mesa: mesaAt, found, held: out.rHeld || 0, price: out.rPriceMin ?? null, w10: out.radium ? out.radium.w10 : null, early: out.radium ? out.radium.breaches.filter(w => w <= 3) : [], log: out.rLog, lastNew, goals, firsts }));
+}

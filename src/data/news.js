@@ -3,6 +3,14 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.11.30-6',
+    lines: [
+      'To start Radium Springs, first sign the charter in Thunder Mesa, then beat wave 30 there.',
+      'Starting Radium Springs costs 6M coins, not 30M.',
+      'The Radio Works costs 300K coins and the Rocket Works 1.5M coins.',
+    ],
+  },
+  {
     v: '2026.11.30-5',
     lines: [
       'On a tower card, tap Damage, then tap the gold Wave row. It says how long your towers hit 3 times harder.',

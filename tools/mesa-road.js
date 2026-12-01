@@ -136,6 +136,8 @@ if (arg('seed') == null) {
   console.log(`founding rule: Falls wave ${F.wave}, deeds ${F.deeds || 0}, coins ${k(F.coins)}, Rail Office ${F.nodes.transport}`);
   console.log(`seed ${SEED}: from ${(now() / 3600).toFixed(2)} h of play, purse ${k(g.town.coins)}`);
   toMesa(SEED, g, STRATEGY, out, now, { saveMinutes: arg('save') == null ? undefined : +arg('save'), log: ([h, purse, all, best, rail, deeds, pays]) => console.log(`  ${h} h: purse ${k(purse)}, ${k(all)} a minute, Falls best wave ${best}, Rail Office ${rail}, deeds ${deeds}, the Falls' charter pays ${pays}`) });
+  // the game an hour into the Mesa, which tools/radium-road.js plays on from (Radium Springs part 1b)
+  if (out.mesa && STRATEGY === 'active') fs.writeFileSync(path.join('.checks', 'radium-snap-' + SEED + '.json'), encode(g, 0));
   const found = out.mesaFound == null ? 'never' : (out.mesaFound / 3600).toFixed(2) + ' h';
   const w10 = out.mesa && out.mesa.w10 != null ? (out.mesa.w10 / 60).toFixed(1) + ' min' : 'never';
   console.log(`seed ${SEED} ${STRATEGY}: Thunder Mesa founded at ${found} (want ${MESA_AT[0]}-${MESA_AT[1]} h), held ${Math.round((out.mHeld || 0) / 60)} min to save, Mesa wave 10 at ${w10} (want ${MESA_W10[0]}-${MESA_W10[1]}) after ${MESA_PLAY} min there, took ${((Date.now() - t0) / 60000).toFixed(1)} min`);

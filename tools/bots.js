@@ -10,10 +10,11 @@ import { root } from './serve.js';
 const [dir, ...pick] = process.argv.slice(2);
 if (!dir) { console.error('usage: node tools/bots.js <dir> [balance firstplay idle]'); process.exit(2); }
 fs.mkdirSync(dir, { recursive: true });
-const names = pick.length ? pick : ['balance', 'firstplay', 'idle', 'climb-probe', 'strategy-empire', 'mesa-road', 'mesa-newcomer', 'stall-probe'];
+const names = pick.length ? pick : ['balance', 'firstplay', 'idle', 'climb-probe', 'strategy-empire', 'mesa-road', 'mesa-newcomer', 'radium-road', 'stall-probe'];
 /* A bot that reads what another writes starts once that one ends (2026.11.27-9: mesa-newcomer reads the Falls-era
    games mesa-road keeps in .checks/mesa-snap-N.json, and started beside it, so it judged the last run's build). */
-const AFTER = { 'mesa-newcomer': 'mesa-road' };
+// radium-road plays on from the Mesa-hour games mesa-road keeps in .checks/radium-snap-N.json (Radium Springs part 1b)
+const AFTER = { 'mesa-newcomer': 'mesa-road', 'radium-road': 'mesa-road' };
 const started = {};
 const run1 = name => new Promise(done => {
   const file = path.join(dir, name + '.txt'), out = fs.openSync(file, 'w'), t0 = Date.now();

@@ -22,10 +22,14 @@ export const RADIUM = {
   boss: 'wagon', // the Iron Colossus comes in part 2
   research: ['deepbores', 'steamvents', 'glassblowers', 'leadwalls', 'spotters', 'bathhouse', 'nightshift'], // src/data/research.js
   researchOpens: 'saltworks',
-  // founding it (src/core/empire.js): Thunder Mesa's best wave, the University's fourth upgrade and coins from the
-  // purse (GDD.md, Towns: Mesa wave 30 + University node 4). The coins are a first price; part 1b tunes it with the
-  // bots that play the Mesa era to it, as part 1b did for the Mesa.
-  found: { from: 'mesa', wave: 30, coins: 3e7, nodes: { university: 4 }, shows: 20 },
+  // founding it (src/core/empire.js): Thunder Mesa's best wave, the deeds of a Mesa charter, the University's fourth
+  // upgrade and coins from the purse (GDD.md, Towns). Set by part 1b with tools/radium-road.js, which plays the Mesa era
+  // on from its first hour: by then the active player has the Mesa's wave 30 and all 5 University upgrades, and the
+  // Mesa era's last new thing comes at 18.7-19.5 h with nothing new from 20 h to 31 h. A price alone (the first 30M)
+  // held the Mesa's waves 134-135 minutes for the save and founded it at 15 h. The deeds ask for the Mesa's charter, as
+  // the Mesa asks for the Falls' (22: the 12 the Mesa needed and 10 from the Mesa's charter, which the bot signs at its
+  // wave 63, 13.0-13.8 h), then the climb back to wave 30, and 6M is a save of 20-22 minutes, the Mesa's own.
+  found: { from: 'mesa', wave: 30, deeds: 22, coins: 6e6, nodes: { university: 4 }, shows: 20 },
   // The board: the road comes out of a glowing fissure in the north-east and switches back across the town four times
   // (west, east, west, then east to the vault in the south-east), the Mesa's road turned the other way. Workshops stand
   // between the passes; the pads between them reach two passes, and the ones outside the bends reach the bend.

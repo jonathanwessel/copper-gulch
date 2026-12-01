@@ -26,6 +26,9 @@ const FALLS_GOAL = 600;
 /* Thunder Mesa (M6b part 1b): within MESA_GOAL minutes of a new game, the top of the Mesa's 20-30 h window and the
    hour the player plays there (tools/mesa-road.js checks them). */
 const MESA_GOAL = 1860;
+/* Radium Springs (M6b, Radium Springs part 1b): within RADIUM_GOAL minutes of a new game, the top of its 12-17 h window
+   and the hour the player plays there (tools/radium-road.js checks them). */
+const RADIUM_GOAL = 1080;
 /* The Mesa's Tesla step (M6b): from wave TESLA_FROM, TESLA_ASK Tesla Coils before the airships of wave 11. One: asked
    for two, the active player's Tesla Coils did 36% of the Mesa's first-hour damage, over the variety line (2026.11.27-2),
    and one with the path step kept the newcomer's airships of waves 11-20 to 0-12% through. */
@@ -168,15 +171,16 @@ export const GOALS = [
   { id: 'm-dynamo', town: 'mesa', within: MESA_GOAL, text: 'Tap Map, Silver Falls, then build a Dynamo Works', doneText: 'Dynamo Works built in Silver Falls', done: c => c.lvIn('falls', 'dynamo') >= 1, ready: c => c.lv('airshipworks') >= 1, at: goTo('falls'), there: ['falls', 'dynamo'] },
   // Radium Springs (PLAN.md M6b, Radium Springs part 1a): the way up its chain to the Rocket Works. The Tube Works uses
   // Falls glass, the Radio Works Mesa aluminum and the Rocket Works Mesa motors and fuel, so a missing maker there sends
-  // the player to that town. side until part 1b's bots play the Mesa era to it.
-  { id: 'rs-pitch4', town: 'radium', side: true, text: 'Upgrade the Pitchblende Mine to level 4', doneText: 'Pitchblende Mine is level 4', done: c => c.lv('pitchmine') >= 4, at: () => ({ plot: 'pitchmine' }) },
-  { id: 'rs-geyser', town: 'radium', side: true, text: 'Tap the Geyser Works lot, then tap Build', doneText: 'Geyser Works built', done: c => c.lv('geyser') >= 1, ready: c => c.unlocked('geyser'), at: () => ({ plot: 'geyser' }) },
-  { id: 'rs-helium', town: 'radium', side: true, text: 'Tap the Helium Well lot, then tap Build', doneText: 'Helium Well built', done: c => c.lv('heliumwell') >= 1, ready: c => c.unlocked('heliumwell'), at: () => ({ plot: 'heliumwell' }) },
-  { id: 'rs-salts', town: 'radium', side: true, text: 'Tap the Radium Works lot, then tap Build', doneText: 'Radium Works built', done: c => c.lv('saltworks') >= 1, ready: c => c.unlocked('saltworks'), at: () => ({ plot: 'saltworks' }) },
-  { id: 'rs-tubes', town: 'radium', side: true, text: 'Tap the Tube Works lot, then tap Build', doneText: 'Tube Works built', done: c => c.lv('tubeworks') >= 1, ready: c => c.unlocked('tubeworks'), at: () => ({ plot: 'tubeworks' }) },
-  { id: 'rs-glass', town: 'radium', side: true, text: 'Tap Map, Silver Falls, then build a Glassworks', doneText: 'Glassworks built in Silver Falls', done: c => c.lvIn('falls', 'glassworks') >= 1, ready: c => c.lv('tubeworks') >= 1, at: goTo('falls'), there: ['falls', 'glassworks'] },
-  { id: 'rs-radios', town: 'radium', side: true, text: 'Tap the Radio Works lot, then tap Build', doneText: 'Radio Works built', done: c => c.lv('radioworks') >= 1, ready: c => c.unlocked('radioworks'), at: () => ({ plot: 'radioworks' }) },
-  { id: 'rs-rockets', town: 'radium', side: true, text: 'Tap the Rocket Works lot, then tap Build', doneText: 'Rocket Works built', done: c => c.lv('rocketworks') >= 1, ready: c => c.unlocked('rocketworks'), at: () => ({ plot: 'rocketworks' }) },
-  { id: 'rs-motors', town: 'radium', side: true, text: 'Tap Map, Thunder Mesa, then build a Motor Works', doneText: 'Motor Works built in Thunder Mesa', done: c => c.lvIn('mesa', 'motorworks') >= 1, ready: c => c.lv('rocketworks') >= 1, at: goTo('mesa'), there: ['mesa', 'motorworks'] },
+  // the player to that town. Timed by tools/radium-road.js since part 1b (the Rocket Works 26 minutes after getting
+  // there on seed 1, at its 1.5M price).
+  { id: 'rs-pitch4', town: 'radium', within: RADIUM_GOAL, text: 'Upgrade the Pitchblende Mine to level 4', doneText: 'Pitchblende Mine is level 4', done: c => c.lv('pitchmine') >= 4, at: () => ({ plot: 'pitchmine' }) },
+  { id: 'rs-geyser', town: 'radium', within: RADIUM_GOAL, text: 'Tap the Geyser Works lot, then tap Build', doneText: 'Geyser Works built', done: c => c.lv('geyser') >= 1, ready: c => c.unlocked('geyser'), at: () => ({ plot: 'geyser' }) },
+  { id: 'rs-helium', town: 'radium', within: RADIUM_GOAL, text: 'Tap the Helium Well lot, then tap Build', doneText: 'Helium Well built', done: c => c.lv('heliumwell') >= 1, ready: c => c.unlocked('heliumwell'), at: () => ({ plot: 'heliumwell' }) },
+  { id: 'rs-salts', town: 'radium', within: RADIUM_GOAL, text: 'Tap the Radium Works lot, then tap Build', doneText: 'Radium Works built', done: c => c.lv('saltworks') >= 1, ready: c => c.unlocked('saltworks'), at: () => ({ plot: 'saltworks' }) },
+  { id: 'rs-tubes', town: 'radium', within: RADIUM_GOAL, text: 'Tap the Tube Works lot, then tap Build', doneText: 'Tube Works built', done: c => c.lv('tubeworks') >= 1, ready: c => c.unlocked('tubeworks'), at: () => ({ plot: 'tubeworks' }) },
+  { id: 'rs-glass', town: 'radium', within: RADIUM_GOAL, text: 'Tap Map, Silver Falls, then build a Glassworks', doneText: 'Glassworks built in Silver Falls', done: c => c.lvIn('falls', 'glassworks') >= 1, ready: c => c.lv('tubeworks') >= 1, at: goTo('falls'), there: ['falls', 'glassworks'] },
+  { id: 'rs-radios', town: 'radium', within: RADIUM_GOAL, text: 'Tap the Radio Works lot, then tap Build', doneText: 'Radio Works built', done: c => c.lv('radioworks') >= 1, ready: c => c.unlocked('radioworks'), at: () => ({ plot: 'radioworks' }) },
+  { id: 'rs-rockets', town: 'radium', within: RADIUM_GOAL, text: 'Tap the Rocket Works lot, then tap Build', doneText: 'Rocket Works built', done: c => c.lv('rocketworks') >= 1, ready: c => c.unlocked('rocketworks'), at: () => ({ plot: 'rocketworks' }) },
+  { id: 'rs-motors', town: 'radium', within: RADIUM_GOAL, text: 'Tap Map, Thunder Mesa, then build a Motor Works', doneText: 'Motor Works built in Thunder Mesa', done: c => c.lvIn('mesa', 'motorworks') >= 1, ready: c => c.lv('rocketworks') >= 1, at: goTo('mesa'), there: ['mesa', 'motorworks'] },
   { id: 'f-telegraph', town: 'falls', text: 'Tap the Telegraph Works lot, then tap Build', doneText: 'Telegraph Works built', done: c => c.lv('telegraph') >= 1, ready: c => c.unlocked('telegraph'), at: () => ({ plot: 'telegraph' }), within: FALLS_GOAL },
 ];

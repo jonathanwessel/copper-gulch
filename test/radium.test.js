@@ -20,18 +20,20 @@ import { RESEARCH } from '../src/data/research.js';
 
 const run = (g, seconds) => { for (let i = 0; i < seconds * 4; i++) g.step(STEP); };
 const F = TOWNS.radium.found;
-/* A game with Thunder Mesa at `wave`, `coins` in the purse and `nodes` University upgrades bought. */
-function mesa(seed, { wave = F.wave, coins = F.coins * 1.1, nodes = 4 } = {}) {
+/* A game with Thunder Mesa at `wave`, `coins` in the purse, `deeds` held and `nodes` University upgrades bought. */
+function mesa(seed, { wave = F.wave, coins = F.coins * 1.1, nodes = 4, deeds = F.deeds } = {}) {
   const g = newGame(seed, 'gulch');
   g.addTown('ridge'); g.addTown('falls'); g.addTown('mesa');
-  g.towns.mesa.bestWave = wave; g.town.coins = coins;
+  g.towns.mesa.bestWave = wave; g.town.coins = coins; g.shared.charter.deeds = deeds;
   g.shared.tree.founded.push('university'); g.shared.tree.nodes.university = nodes;
   return g;
 }
 function radium(seed) { const g = mesa(seed); assert.ok(foundTown(g, 'radium')); g.go('radium'); return g; }
 
-test('Radium Springs needs a Mesa wave, the coins and 4 University upgrades, and the map lists them all', () => {
+test('Radium Springs needs a Mesa wave, the deeds of a Mesa charter, the coins and 4 University upgrades, and the map lists them all', () => {
   assert.deepEqual([F.from, F.nodes], ['mesa', { university: 4 }]);
+  assert.ok(F.deeds > TOWNS.mesa.found.deeds, 'more deeds than the Mesa took, so a Mesa charter comes first');
+  assert.equal(canFound(mesa('r1', { deeds: F.deeds - 1 }), 'radium'), false, 'one deed short');
   assert.deepEqual(nextTowns(mesa('r1', { wave: F.shows - 1 })), [], 'out of sight before the Mesa reaches it');
   assert.deepEqual(nextTowns(mesa('r1', { wave: F.shows, nodes: 1 })).map(n => [n.id, n.ready, n.nodesOk]), [['radium', false, false]]);
   assert.equal(canFound(mesa('r1', { nodes: 3 }), 'radium'), false, 'one upgrade short');
@@ -39,8 +41,8 @@ test('Radium Springs needs a Mesa wave, the coins and 4 University upgrades, and
   assert.equal(canFound(mesa('r1', { wave: F.wave - 1 }), 'radium'), false, 'one wave short');
   assert.equal(canFound(mesa('r1'), 'radium'), true);
   const lr = lockedRules(mesa('r1', { nodes: 1 }), 'radium');
-  assert.deepEqual(lr.rules.map(r => [r.kind, r.done]), [['wave', true], ['nodes', false], ['coins', true]]);
-  assert.deepEqual([lr.rules[1].name, lr.rules[1].have, lr.rules[1].nodes], ['University', 1, 4]);
+  assert.deepEqual(lr.rules.map(r => [r.kind, r.done]), [['wave', true], ['deeds', true], ['nodes', false], ['coins', true]]);
+  assert.deepEqual([lr.rules[2].name, lr.rules[2].have, lr.rules[2].nodes], ['University', 1, 4]);
 });
 
 test('founding Radium Springs pays from the purse and keeps the upgrades', () => {
@@ -114,4 +116,18 @@ test('a game saved in Radium Springs loads back the same', () => {
   const h = loadGame(decode(encode(g, 0)).game);
   assert.equal(h.towns.radium.level('geyser'), 2);
   assert.equal(h.town.id, 'radium');
+});
+
+import { GOALS } from '../src/data/goals.js';
+import { goalCheck, RADIUM_AT } from '../tools/balance.js';
+// part 1b: tools/radium-road.js times every Radium step from a new game, and the Falls-era bots leave them out
+test('every Radium Springs strip step is timed for the road bot, and the earlier bots leave them out', () => {
+  const r = GOALS.filter(x => x.town === 'radium');
+  assert.ok(r.length >= 9 && r.every(x => !x.side && x.within >= RADIUM_AT[1] * 60), 'each has a within past the Radium window');
+  const camp = { goals: {}, dc: { seed: 1 } };
+  assert.ok(goalCheck([camp], true, ['mesa', 'tarseep', 'radium']).rows.every(r2 => !r2.id.startsWith('rs-')));
+});
+test('the Rocket Works costs what the town saves in minutes, not ten times the Mesa top', () => {
+  // part 1b: at 6M the active player never built it in 150 minutes; Radium earns about 300-400K a minute in its first hour
+  assert.ok(BUILDINGS.rocketworks.cost <= 2e6 && BUILDINGS.radioworks.cost <= 5e5);
 });

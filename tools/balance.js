@@ -644,13 +644,15 @@ export function play(seed, minutes = MINUTES, strategy = 'active', watch = null,
     if (t.waves.autoHold) { r.heldAt ??= t.t; if (t.t - r.heldAt >= RETRY) { setHold(g, t, false); r.heldAt = null; r.retries = (r.retries || 0) + 1; } }
     if (r.saving && !r.savingNow) for (const id of Object.keys(t.foremen)) setForeman(t, id, true);
     // the goal strip asks for a building (with goals on, once the first boss is down): build it, or save for it
+    // r.goalSave: the coins wait for the strip's building this step (toRadium's helpers read it)
+    r.goalSave = false;
     if (goals && t.bestWave >= 10) {
       // not calm while a boss is next or beat it last time (the vault refills after a loss, so it would save for the goal
       // and never get ready for the boss: four lost trains at the Ridge's wave 20)
       const gb = goalBuilding(g, t), calm = t.towers.length > 0 && t.vault.hp >= .6 * t.vault.max && !bossWave(t, t.wave) && !(r.bossLost > 0);
       if (gb && calm) {
         if (t.coins >= cost(gb.town, gb.id)) { if (build(g, gb.town, gb.id)) continue; }
-        else if (cost(gb.town, gb.id) <= GOAL_SAVE_MINUTES * (r.all || 0)) continue; // the vault holds: the towers wait
+        else if (cost(gb.town, gb.id) <= GOAL_SAVE_MINUTES * (r.all || 0)) { r.goalSave = true; continue; } // the vault holds: the towers wait
       }
     }
     // a building that pays for itself within the strategy's payback time comes before the towers
@@ -980,6 +982,80 @@ export function toMesa(seed, g, strategy, out, now, { log = null, saveMinutes = 
   out.mesa = play(seed, MESA_PLAY, strategy, null, { game: g, sign: false, goals: true, tick: (g2, t, r) => { out.pick(g2, t, r); airTick(g2, t, r, strategy, out, now); } });
   out.mesa.air = out.air || null; out.mesa.airDealt = (g.airDealt || {}).mesa || {};
   out.mesa.w10 = out.mesa.wave10 === null ? null : out.mesa.wave10 - from;
+}
+/* M6b Radium Springs part 1b: the player plays on in Thunder Mesa from its first hour (after toMesa) with goals on, the
+   imports tended, the Airfield and its upgrades bought, the institutions and Empire tree upgrades as before, signs the
+   Mesa's charter once it pays the deeds Radium Springs still needs (if its rule asks for any), and once the Mesa's wave
+   and the University's upgrades are there and the price is no more than RADIUM_SAVE_MINUTES of what every town earns, it
+   saves for Radium Springs like the Mesa (its waves held, every foreman off), until maxMinutes of play from the new game
+   (RADIUM_MAX; `block` never founds it, to see the Mesa era run out). Then it founds Radium Springs and plays it
+   RADIUM_PLAY minutes with goals on. out.rLog: one row each hour of play, [hour, purse, empire coins a minute, Mesa best
+   wave, University upgrades, deeds held, the Mesa's charter pays, new things that hour]. out.rNew: [seconds, what] for
+   every first (a building's level 1 anywhere, a research item done, a strip goal done, an Empire tree or Airfield
+   upgrade, a charter, a tower kind's first build in a town). radiumFound is play time from the new game; Radium's wave 10
+   (out.radium.w10) counts from when the player gets there. */
+export const RADIUM_SAVE_MINUTES = 30, RADIUM_MAX = 80 * 60, RADIUM_PLAY = 60;
+/* Radium Springs' window in hours of play (GDD.md, Pacing targets; it was 50-80 h until part 1b), gated by
+   tools/radium-road.js: the active player founds it at 13.6-14.4 h on this build, after its Mesa charter at 13.0-13.8 h,
+   and the Mesa era's last new thing comes at 18.7-19.5 h with nothing new from 20 h on (radium-road --block). */
+export const RADIUM_AT = [12, 17];
+export function toRadium(seed, g, strategy, out, now, { log = null, saveMinutes = RADIUM_SAVE_MINUTES, maxMinutes = RADIUM_MAX, block = false, playMinutes = RADIUM_PLAY, trace = null } = {}) {
+  const F = TOWNS.radium.found, imp = { run: {}, built: {}, short: {}, raised: [], at: {} };
+  if (g.town.id !== 'mesa') g.go('mesa');
+  const nodesOk = () => Object.entries(F.nodes || {}).every(([id, n]) => nodesHeld(g, id) >= n);
+  const short = () => Math.max(0, (F.deeds || 0) - deedsHeld(g));
+  const rs = (t, r) => !block && (!!r.savingNow || (nodesOk() && short() === 0 && t.bestWave >= F.wave && F.coins <= saveMinutes * (r.all || 0)));
+  out.rLog = []; out.rNew = [];
+  const seen = new Set(), first = (key, what) => { if (seen.has(key)) return; seen.add(key); out.rNew.push([Math.round(now()), what]); };
+  // what the game already has does not count as new
+  for (const t of Object.values(g.towns)) { for (const id of Object.keys(t.buildings || {})) if (t.level(id)) seen.add('b ' + t.id + ' ' + id); for (const x of t.towers || []) seen.add('k ' + t.id + ' ' + x.kind); }
+  const offs = [
+    g.bus.on('build', e => { if (e.level === 1) first('b ' + e.town + ' ' + e.id, e.town + ' ' + e.id); }),
+    g.bus.on('research:done', e => first('r ' + e.town + ' ' + e.id + ' ' + e.level, 'research ' + e.town + ' ' + e.id + ' ' + e.level)),
+    g.bus.on('goal:done', e => first('g ' + e.id, 'goal ' + e.id)),
+    g.bus.on('node:buy', e => out.rNew.push([Math.round(now()), 'tree ' + e.id + ' ' + e.level])),
+    g.bus.on('air:up', e => out.rNew.push([Math.round(now()), 'airfield ' + (e.id || '') + ' ' + (e.level || '')])),
+    g.bus.on('charter:sign', e => out.rNew.push([Math.round(now()), 'charter ' + e.town])),
+    g.bus.on('institution:found', e => first('i ' + e.id, 'institution ' + e.id)),
+    g.bus.on('tower:build', e => first('k ' + e.town + ' ' + e.kind, 'tower ' + e.town + ' ' + e.kind)),
+  ];
+  let hour = Math.ceil(now() / 3600 + 1e-9), lastNew = 0;
+  const tick = (g2, t, r) => {
+    r.noInst = !!r.savingNow; out.pick(g2, t, r); fallsTick(t, imp); airTick(g2, t, r, strategy, out, now);
+    if (r.savingNow && Math.round(t.t) % 60 === 0 && r.all > 0) (out.rRates ||= []).push(r.all);
+    if (!r.savingNow && Math.round(t.t) % 60 === 0) tendImports(g2, t, imp);
+    if (now() >= hour * 3600) {
+      const fresh = out.rNew.length - lastNew; lastNew = out.rNew.length;
+      const row = [hour, Math.round(g2.town.coins), Math.round(r.all || 0), g2.towns.mesa.bestWave, nodesHeld(g2, 'university'), deedsHeld(g2), deedsFor(g2.towns.mesa), fresh];
+      out.rLog.push(row); if (log) log(row); hour++;
+    }
+  };
+  const mesa = g.towns.mesa;
+  out.rSave = play(seed, Math.max(1, maxMinutes - now() / 60), strategy, null, { game: g, sign: short() > 0, signAt: Math.max(1, short()), goals: true, save: rs, tick, until: () => !block && canFound(g, 'radium') });
+  for (const off of offs) off();
+  out.rSigned = out.rSave.signed ? { at: now() - (mesa.t - out.rSave.signed.at), deeds: out.rSave.signed.deeds, wave: out.rSave.signed.wave } : null;
+  out.rImports = imp;
+  if (out.rRates && out.rRates.length) { const a = out.rRates.slice().sort((x, y) => x - y); out.rPriceMin = F.coins / a[a.length >> 1]; }
+  if (block || !canFound(g, 'radium')) { out.radiumFound = null; return; }
+  out.radiumFound = now(); out.rHeld = out.rSave.saving === undefined ? 0 : out.rSave.until - out.rSave.saving;
+  foundTown(g, 'radium');
+  setHold(g, mesa, false); for (const x of Object.values(g.towns)) for (const id of Object.keys(x.foremen || {})) setForeman(x, id, true);
+  g.go('radium');
+  out.radiumSnap = encode(g, 0);
+  const rt = g.towns.radium, from = rt.t;
+  // what every town earned in the last minute, each minute from getting there
+  const allAt = {};
+  // While the town saves for the strip's building (r.goalSave), the helpers that spend the purse wait too, as they do
+  // for a town's save (PLAN.md, rule 60): the Rocket Works' 1.5M was never saved on 5 of 6 seeds, since tending the
+  // other towns, the Airfield's upgrades and the imports spent it as it came (2026-11-30 trace).
+  out.radium = play(seed, playMinutes, strategy, null, { game: g, sign: false, goals: true, tick: (g2, t, r) => {
+    const rr = r.goalSave ? Object.assign(Object.create(r), { savingNow: true, noInst: true }) : r;
+    out.pick(g2, t, rr); fallsTick(t, imp);
+    if (Math.round(t.t) % 60 === 0) { if (!r.goalSave) tendImports(g2, t, imp); allAt[Math.round((t.t - from) / 60)] = r.all || 0; if (trace) trace(g2, t, r); }
+    airTick(g2, t, rr, strategy, out, now);
+  } });
+  out.radium.allAt = allAt;
+  out.radium.w10 = out.radium.wave10 === null ? null : out.radium.wave10 - from;
 }
 /* A strategy's run of the Falls from the active player's game as it got there (out.fallsSnap): FALLS_STRATEGY minutes
    with goals on and the imports tended. Returns the play() record with w10 and imports. */
@@ -1404,7 +1480,7 @@ if (process.argv[1] && process.argv[1].replace(/\\/g, '/').endsWith('tools/balan
   misses.push(...gc.misses);
   const emp = [];
   for (const k of Object.keys(STRATEGIES)) for (let s = 1; s <= (k === 'active' ? SEEDS : RIDGE_SEEDS); s++) { const e = empire(s, k, { capital: k === 'active', falls: k === 'active' }); e.strategy = k; emp.push(e); }
-  const actives = emp.filter(e => e.strategy === 'active'), lg = goalCheck(actives, true, ['mesa', 'tarseep']);
+  const actives = emp.filter(e => e.strategy === 'active'), lg = goalCheck(actives, true, ['mesa', 'tarseep', 'radium']);
   for (const r of lg.rows) console.log('  ' + r.id + ' | ' + r.times.map(t => t === null ? 'never' : (t / 60).toFixed(1)).join(' '));
   misses.push(...lg.misses);
   const mm = x => x == null ? 'never' : (x / 60).toFixed(1) + ' min';

@@ -53,8 +53,8 @@ export const BUILDINGS = {
   geyser: { name: 'Geyser Works', town: 'radium', makes: 'power', inputs: {}, rate: 1, cost: 60000, growth: 1.15, needs: { pitchmine: 4 }, model: 'geyser' },
   saltworks: { name: 'Radium Works', town: 'radium', makes: 'salts', inputs: { pitchblende: 2, power: 1 }, rate: .5, cost: 150000, growth: 1.17, needs: { pitchmine: 5, geyser: 1 }, model: 'saltworks' },
   tubeworks: { name: 'Tube Works', town: 'radium', makes: 'tubes', inputs: { glass: 1, helium: 1, power: 1 }, rate: .4, cost: 300000, growth: 1.17, needs: { heliumwell: 3, geyser: 1 }, model: 'tubeworks' },
-  radioworks: { name: 'Radio Works', town: 'radium', makes: 'radios', inputs: { tubes: 2, salts: 1, aluminum: 1 }, rate: .2, cost: 800000, growth: 1.2, needs: { tubeworks: 3, saltworks: 3 }, model: 'radioworks' },
-  rocketworks: { name: 'Rocket Works', town: 'radium', makes: 'rockets', inputs: { motors: 1, fuel: 2, radios: 1 }, rate: .05, cost: 6000000, growth: 1.2, needs: { radioworks: 5 }, model: 'rocketworks' },
+  radioworks: { name: 'Radio Works', town: 'radium', makes: 'radios', inputs: { tubes: 2, salts: 1, aluminum: 1 }, rate: .2, cost: 300000, growth: 1.2, needs: { tubeworks: 3, saltworks: 3 }, model: 'radioworks' },
+  rocketworks: { name: 'Rocket Works', town: 'radium', makes: 'rockets', inputs: { motors: 1, fuel: 2, radios: 1 }, rate: .05, cost: 1500000, growth: 1.2, needs: { radioworks: 5 }, model: 'rocketworks' },
   // Sandy Bend, the third outpost
   sandwash: { name: 'Sand Wash', town: 'sandybend', makes: 'sand', inputs: {}, rate: .9, cost: 15, growth: 1.15, model: 'sandwash' },
   quartzdig: { name: 'Quartz Diggings', town: 'sandybend', makes: 'quartz', inputs: {}, rate: .6, cost: 40, growth: 1.15, needs: { sandwash: 2 }, model: 'quartzdig' },
