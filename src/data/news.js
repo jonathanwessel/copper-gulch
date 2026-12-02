@@ -3,6 +3,13 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.02-2',
+    lines: [
+      'In Radium Springs the Goal now stays with you through the first airships.',
+      'After your first Tesla Coil there, it asks you to raise one to level 5 and pick its upgrade. When nothing is left to build, it asks you to stop the war wagon at wave 20.',
+    ],
+  },
+  {
     v: '2026.12.02-1',
     lines: [
       'In Silver Falls the river ends at a stone landing in front of the vault. Boats tie up there.',

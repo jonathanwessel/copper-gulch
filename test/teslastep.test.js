@@ -78,3 +78,72 @@ test('a board with no sky reaches nothing', () => {
   const g = newGame('no-sky', 'gulch');
   assert.equal(skyReach(g.towns.gulch, 0), 0);
 });
+
+// Radium Springs part 2a2: Radium's strip goes on past its Tesla step as the Mesa's does, a Tesla Coil to its path and
+// then the wave-20 boss, so a newcomer stays for the first airship waves (tools/radium-newcomer.js)
+test('Radium Springs asks for a Tesla path and its wave-20 boss after its Tesla step', () => {
+  const R = TOWNS.radium.found, g = newGame('tesla-radium', 'gulch');
+  g.addTown('ridge'); g.addTown('falls'); g.addTown('mesa');
+  g.towns.mesa.bestWave = R.wave; g.town.coins = R.coins * 1.1; g.shared.charter.deeds = R.deeds;
+  g.shared.tree.founded.push('university'); g.shared.tree.nodes.university = 4;
+  assert.ok(foundTown(g, 'radium')); g.go('radium');
+  const t = g.towns.radium, c = () => goalContext(g, t);
+  t.flags['open:tesla'] = true;
+  const ids = GOALS.filter(x => x.town === 'radium').map(x => x.id);
+  assert.deepEqual(ids.slice(0, 3), ['rs-tesla', 'rs-teslapath', 'rs-boss20'], 'right after the Tesla step');
+  assert.equal(step('rs-teslapath').text, step('m-teslapath').text, 'the same words as in the Mesa');
+  t.bestWave = TESLA_PATH_FROM - 1;
+  t.towers.push(tw(0, 'tesla', 4));
+  assert.equal(step('rs-teslapath').ready(c()), false);
+  assert.equal(step('rs-boss20').ready(c()), false);
+  t.bestWave = TESLA_PATH_FROM;
+  assert.equal(step('rs-teslapath').ready(c()), true);
+  assert.equal(step('rs-teslapath').at(c()).tower, 0);
+  // the strip in play shows the path step once the Tesla is built
+  g.shared.goals.done['rs-tesla'] = true;
+  const s = goalNow(g);
+  assert.ok(s && s.id.startsWith('rs-teslapath'), 'strip shows ' + (s && s.id));
+  t.towers[0].level = 5; t.towers[0].path = 'a';
+  assert.equal(step('rs-teslapath').done(c()), true);
+  assert.equal(step('rs-boss20').done(c()), false);
+  t.bestWave = 20;
+  assert.equal(step('rs-boss20').done(c()), true);
+});
+
+// Seen twice (the Mesa, 2026.11.27-2, then Radium Springs, part 2a2): a town with airships whose strip stopped after its
+// Tesla step left a newcomer's first airship waves to level-1 Teslas. Every town with a sky lane carries the three
+// steps, in order, before its other steps.
+test('every town with a sky lane asks for a Tesla, its path and the wave-20 boss, in that order', () => {
+  const sky = Object.keys(TOWNS).filter(id => TOWNS[id].board && TOWNS[id].board.sky);
+  assert.ok(sky.length >= 2, 'the Mesa and Radium Springs have a sky lane');
+  for (const id of sky) {
+    const mine = GOALS.filter(x => x.town === id);
+    const tesla = mine.findIndex(x => x.kind === 'tesla'), path = mine.findIndex(x => x.text === step('m-teslapath').text);
+    assert.ok(tesla >= 0, id + ' asks for a Tesla Coil');
+    assert.equal(path, tesla + 1, id + ' asks for its path next');
+    const boss = mine[path + 1];
+    assert.ok(boss && boss.done({ bestWave: 20 }) && !boss.done({ bestWave: 19 }), id + ' then asks for wave 20');
+  }
+});
+
+// The wave-20 step is a filler: while a Radium building waits to be opened (the Rocket Works behind the Radio Works'
+// level 5), the strip shows the way to open it, and the boss step only when no lot is waiting (part 2a2: ahead of the
+// opener it held the active player's Rocket Works past its hour on seed 4)
+test('Radium\'s wave-20 step gives way to a building waiting to be opened', () => {
+  const R = TOWNS.radium.found, g = newGame('tesla-radium-fill', 'gulch');
+  g.addTown('ridge'); g.addTown('falls'); g.addTown('mesa');
+  g.towns.mesa.bestWave = R.wave; g.town.coins = R.coins * 1.1; g.shared.charter.deeds = R.deeds;
+  g.shared.tree.founded.push('university'); g.shared.tree.nodes.university = 4;
+  assert.ok(foundTown(g, 'radium')); g.go('radium');
+  const t = g.towns.radium;
+  assert.equal(step('rs-boss20').filler, true);
+  t.bestWave = TESLA_PATH_FROM;
+  for (const x of GOALS) if (x.town === 'radium' && x.id !== 'rs-boss20') g.shared.goals.done[x.id] = true;
+  // every other step done and no lot waiting: the boss step shows
+  let s = goalNow(g, false);
+  assert.ok(s && s.id.startsWith('rs-boss20'), 'strip shows ' + (s && s.id));
+  // with the Rocket Works step still open and its lot locked, the way to open it comes first
+  delete g.shared.goals.done['rs-rockets'];
+  s = goalNow(g, false);
+  assert.ok(s && !s.id.startsWith('rs-boss20'), 'strip shows ' + (s && s.id));
+});

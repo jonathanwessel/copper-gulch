@@ -226,10 +226,13 @@ export function goalNow(game, held = true) {
   if (again) return again;
   const fed = feedStep(game, town);
   if (fed) return fed;
-  let c = null, shut = null;
+  let c = null, shut = null, fill = null;
   for (const g of GOALS) {
     if (g.town !== town.id || sh.done[g.id]) continue;
     c = c || goalContext(game, town);
+    // a filler step (Radium's wave-20 boss, part 2a2) shows only when no building of the town waits to be opened, so it
+    // keeps a newcomer in the town between its building steps without taking the place of "upgrade X to open Y"
+    if (g.filler) { if (!fill && g.ready(c)) fill = g; continue; }
     if (!g.ready || g.ready(c)) return stepFor(game, town, g);
     shut = shut || lockedStep(game, town, g);
   }
@@ -237,6 +240,7 @@ export function goalNow(game, held = true) {
   // left to open, the older towns' strips asked for a Silver Falls charter toward it, and the newcomer reached Tar Seep
   // 27-32 minutes after founding the Mesa, not in its first minute; the GDD has the player win the new outpost first).
   // Not before the Capital: right after the Ridge the strip counts the Gulch's waves to it, as the bots were tuned on
+  if (fill && !shut) return stepFor(game, town, fill);
   const nx = nextStep(game), outpost = nx && nx.next !== 'capital' && nx.next !== 'institution' && nx.next !== 'contract' ? playStep(game, true) : null;
   return firstInstitution(game) || deadStep(game, town) || outpost || nx || playStep(game) || shut || wallStep(game) || climbStep(game, town);
 }

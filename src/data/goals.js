@@ -176,6 +176,13 @@ export const GOALS = [
   // airships fly over Radium Springs from wave 11 too (part 2a), and a Tesla Coil built in the Mesa does nothing here,
   // so from wave 7 the strip asks for one here first, as the Mesa's does
   { id: 'rs-tesla', town: 'radium', within: RADIUM_GOAL, text: TESLA_WORDS.text, doneText: TESLA_WORDS.done, kind: 'tesla', wait: 'tesla', done: c => c.towers.some(t => t.kind === 'tesla'), ready: c => c.open('tesla') && c.bestWave >= TESLA_FROM, at: c => ({ spot: c.skySpot() }) },
+  // then one of them to its path, and the boss of wave 20, as the Mesa's (part 2a2): without them Radium's strip ran out
+  // of steps after the Tesla, and tools/radium-newcomer.js let 17-45% of the first airships through on 3 of 6 seeds while
+  // the newcomer climbed the older towns. The boss is the war wagon until the Iron Colossus (part 2c) renames the step.
+  // The boss step is a filler (src/core/goals.js goalNow): ahead of "upgrade the Radio Works to open the Rocket Works" it
+  // held the active player's Rocket Works from minute 14 to never on seed 4 (tools/radium-road.js).
+  { id: 'rs-teslapath', town: 'radium', within: RADIUM_GOAL, text: TESLA_WORDS.path, doneText: TESLA_WORDS.pathDone, done: c => c.towers.some(t => t.kind === 'tesla' && t.path), ready: c => c.built('tesla') && c.bestWave >= TESLA_PATH_FROM, at: c => ({ tower: c.topOf('tesla') }) },
+  { id: 'rs-boss20', town: 'radium', within: RADIUM_GOAL, filler: true, text: 'Stop the war wagon at wave 20', doneText: 'War wagon stopped', done: c => c.bestWave >= 20, ready: c => c.bestWave >= TESLA_PATH_FROM },
   { id: 'rs-pitch4', town: 'radium', within: RADIUM_GOAL, text: 'Upgrade the Pitchblende Mine to level 4', doneText: 'Pitchblende Mine is level 4', done: c => c.lv('pitchmine') >= 4, at: () => ({ plot: 'pitchmine' }) },
   { id: 'rs-geyser', town: 'radium', within: RADIUM_GOAL, text: 'Tap the Geyser Works lot, then tap Build', doneText: 'Geyser Works built', done: c => c.lv('geyser') >= 1, ready: c => c.unlocked('geyser'), at: () => ({ plot: 'geyser' }) },
   { id: 'rs-helium', town: 'radium', within: RADIUM_GOAL, text: 'Tap the Helium Well lot, then tap Build', doneText: 'Helium Well built', done: c => c.lv('heliumwell') >= 1, ready: c => c.unlocked('heliumwell'), at: () => ({ plot: 'heliumwell' }) },
