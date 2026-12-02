@@ -70,6 +70,9 @@ if (arg('seed') == null) {
     if (!flew) misses.push(`seed ${seed}: no airships flew over Radium Springs in waves up to ${AIR_TO}`);
     else if (r.air.got / flew >= AIR_MOST) misses.push(`seed ${seed}: ${r.air.got} of ${flew} airships of Radium's waves up to ${AIR_TO} got through (want under ${AIR_MOST * 100}%)`);
     else if (r.air.got / flew >= AIR_MOST * .8) close.push(`seed ${seed}: ${r.air.got} of ${flew} Radium airships through`);
+    // the Jammers (part 2b) are seen working: from wave 12 they ride, and their pulses stop some towers in the hour
+    if (r.jam) console.log(`     Jammers: ${r.jam.got} of ${r.jam.fell + r.jam.got} through, ${r.jam.pulses} pulses stopped ${r.jam.towers} towers`);
+    if (!r.jam || !(r.jam.towers > 0)) misses.push(`seed ${seed}: no Jammer stopped a tower in Radium's hour`);
     for (const x of RADIUM_GOALS) if (r.goals[x.id] == null || r.goals[x.id] > x.within * 60) misses.push(`seed ${seed}: goal ${x.id} not done within ${x.within} min`);
   }
   for (const c of close) console.log('close ' + c);
@@ -91,8 +94,16 @@ if (arg('seed') == null) {
   g.bus.on('goal:done', e => { goals[e.id] ??= now(); });
   // Radium's airships of its first airship waves that fell and that got through (part 2a)
   const air = { fell: 0, got: 0 }, emit = g.bus.emit.bind(g.bus);
+  // Radium's Jammers over its whole hour (part 2b): their pulses, the towers those stopped, and the Jammers that fell
+  // and got through, so the release run shows what they did (the result's jam)
+  const jam = { pulses: 0, towers: 0, fell: 0, got: 0 };
   g.bus.emit = (type, e) => {
     const rt = g.towns.radium;
+    if (rt && e && e.town === 'radium') {
+      if (type === 'jam') { jam.pulses++; jam.towers += e.spots.length; }
+      if (type === 'kill' && e.kind === 'jammer') jam.fell++;
+      if (type === 'leak') { const f = rt.waves.foes.find(x => x.id === e.foe); if (f && f.kind === 'jammer') jam.got++; }
+    }
     if (rt && e && e.town === 'radium' && rt.wave <= AIR_TO) {
       if (type === 'kill' && FOES[e.kind] && FOES[e.kind].air) air.fell++;
       if (type === 'leak') { const f = rt.waves.foes.find(x => x.id === e.foe); if (f && FOES[f.kind].air) air.got++; }
@@ -125,11 +136,11 @@ if (arg('seed') == null) {
   if (firsts['charter mesa'] != null) console.log(`  signed the Mesa's charter at ${(firsts['charter mesa'] / 3600).toFixed(2)} h${out.rSigned ? ', wave ' + out.rSigned.wave + ', ' + out.rSigned.deeds + ' deeds' : ''}`);
   if (out.radium) {
     const rt = g.towns.radium;
-    console.log(`  Radium breaches ${out.radium.breaches.join(',') || 'none'}, best wave ${rt.bestWave}, towers ${rt.towers.map(t => t.kind[0] + t.level).join(' ')}, airships up to wave ${AIR_TO} ${air.got} of ${air.fell + air.got} through`);
+    console.log(`  Radium breaches ${out.radium.breaches.join(',') || 'none'}, best wave ${rt.bestWave}, towers ${rt.towers.map(t => t.kind[0] + t.level).join(' ')}, airships up to wave ${AIR_TO} ${air.got} of ${air.fell + air.got} through, Jammers ${jam.got} of ${jam.fell + jam.got} through, ${jam.pulses} pulses stopped ${jam.towers} towers`);
     console.log(`  buildings ${TOWNS.radium.buildings.filter(b => rt.level(b)).map(b => b + ' ' + rt.level(b)).join(', ')}`);
     console.log(`  Radium builds (minute, building, level): ${(out.rsBuilt || []).filter(([, id, L]) => L === 1 || L % 5 === 0 || ['radioworks', 'rocketworks'].includes(id)).map(x => x.join(' ')).join(', ')}`);
     console.log(`  Radium coins a minute every 10 min: ${Object.entries(out.radium.life).filter(([m]) => m % 10 === 0).map(([m]) => m + ' ' + k(out.radium.allAt ? out.radium.allAt[m] || 0 : 0)).join(', ')}`);
     console.log(`  Radium goals (minutes from getting there): ${Object.entries(goals).filter(([id]) => id.startsWith('rs-')).map(([id, s]) => id + ' ' + ((s - found) / 60).toFixed(0)).join(', ')}`);
   }
-  console.log('result ' + JSON.stringify({ seed: SEED, mesa: mesaAt, found, held: out.rHeld || 0, price: out.rPriceMin ?? null, w10: out.radium ? out.radium.w10 : null, air, early: out.radium ? out.radium.breaches.filter(w => w <= 3) : [], log: out.rLog, lastNew, goals, firsts }));
+  console.log('result ' + JSON.stringify({ seed: SEED, mesa: mesaAt, found, held: out.rHeld || 0, price: out.rPriceMin ?? null, w10: out.radium ? out.radium.w10 : null, air, jam, early: out.radium ? out.radium.breaches.filter(w => w <= 3) : [], log: out.rLog, lastNew, goals, firsts }));
 }

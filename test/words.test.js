@@ -29,7 +29,7 @@ test('the words on screen today', async () => {
   assert.deepEqual(MODE_LINES, { always: 'Sells spare goods whenever you have some.', skip: 'Stops selling while the price is down.', boom: 'Sells only while the price is up.', off: 'Never sells spare goods.' });
   assert.equal(goodsSwitch({ selling: true }), 'Sell spare · Sells spare goods whenever you have some.');
   // the raider card (owner, 2026-11-22)
-  assert.deepEqual(EFFECT_WORDS, { frozen: 'Frozen', poison: 'Poisoned', rot: 'Rotting', spread: 'Spreads poison', fire: 'On fire', slow: 'Slowed', brittle: 'Takes more damage' });
+  assert.deepEqual(EFFECT_WORDS, { frozen: 'Frozen', poison: 'Poisoned', rot: 'Rotting', spread: 'Spreads poison', fire: 'On fire', slow: 'Slowed', brittle: 'Takes more damage', jam: 'Jams towers' });
   assert.equal(fxLeft(null), 'No end'); assert.equal(fxLeft(3.2), '4s');
   for (const s of Object.values(EFFECT_WORDS)) assert.deepEqual(textIssues(s), [], s);
   // the boss bar's stages (owner, 2026-11-22)

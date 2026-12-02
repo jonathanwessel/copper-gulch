@@ -200,6 +200,7 @@ export function requiredFeatures() {
   for (const t of TOWN_ORDER) f.add('welcome:' + t);                                  // every town says hello
   for (const x of Object.values(FOES)) if (x.boss) f.add(x === FOES.wagon ? 'boss' : 'boss:' + Object.keys(FOES).find(k => FOES[k] === x));
   if (Object.keys(PATHS).length) f.add('path');
+  if (TOWN_ORDER.some(t => TOWNS[t].waves && TOWNS[t].waves.jamEvery)) f.add('jam'); // a town with Jammers teaches them (Radium part 2b)
   if (TOWN_ORDER.some(t => TOWNS[t].board && TOWNS[t].board.sky)) f.add('sky'); // a town with a sky lane teaches its airships (part 2b)
   for (const k of Object.keys(FORKS)) f.add(k === 'still' ? 'fork' : 'fork:' + k); // the second fork at level 20, one card per kind
   if (Object.values(FOES).some(x => x.boss)) f.add('boss');

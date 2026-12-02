@@ -2216,6 +2216,72 @@ async function run() {
     failed += bad.length ? 1 : 0;
   } finally { await bS.close(); srvS.close(); }
 
+  // Jammers (Radium part 2b): in Radium Springs a Jammer on the road sends a pulse that stops the Crossbows beside it;
+  // the pulse draws its green ring, a stopped tower crackles, its card says "Jammed" with when it fires again, a real
+  // tap on the Jammer opens its card with its effect, and once the jam ends the tower's card drops the row. At phone
+  // size and in landscape (that no other town's waves bring one is test/jam.test.js).
+  const srvJ = await start(0), bJ = await chromium.launch();
+  try {
+    const bad = [];
+    for (const [name, vp] of Object.entries({ phone: [400, 860], land: [860, 400] })) {
+      const page = await bJ.newPage({ viewport: { width: vp[0], height: vp[1] } }), errs = [];
+      page.on('pageerror', e => errs.push(e.message));
+      await page.goto(srvJ.url + '?coach=off&start=radium'); await waitFor(page, () => window.CG && CG.ready);
+      await page.evaluate(() => { const ok = document.getElementById('newsOk'); if (ok) ok.click(); localStorage.clear(); document.getElementById('play').click(); });
+      await waitFor(page, () => window.CG && CG.town && CG.town.frames > 5);
+      const r = await page.evaluate(async () => {
+        const wait = ms => new Promise(res => setTimeout(res, ms)), v = CG.town, t = CG.game.town, cv = document.getElementById('view'), out = {};
+        const D = await import(new URL('src/core/defense.js', location.href).href), hp = 1e12;
+        CG.play.close(); t.waves.hold = true;
+        for (const s of [14, 15, 16, 17, 18]) t.towers.push({ spot: s, kind: 'crossbow', level: 8, path: 'a', fork: null, cd: 0, spent: 1, pulses: 0 });
+        t.wave = D.wavesOf(t).jamFrom; t.bestWave = t.wave;
+        Object.assign(t.waves, { phase: 'wave', timer: 999, queue: [] });
+        const foe = (id, kind, s, more = {}) => ({ id, kind, lane: 0, hp, max: hp, s, slow: 0, slowT: 0, frozenT: 0, poison: 0, poisonT: 0, rot: 0, eat: 0, brittle: 0, ...more });
+        t.waves.foes.push(foe(9501, 'raider', 44), foe(9502, 'jammer', 45, { jamCd: .3 }), foe(9503, 'jammer', 30, { jamCd: 99, frozenT: 1e9 }));
+        const rings = v.fxDrawn('jamring'), sparks = v.fxDrawn('jamspark');
+        const jams = []; const off = CG.game.bus.on('jam', e => { if (e.foe === 9502) jams.push(e.spots); });
+        for (let i = 0; i < 30 && !jams.length; i++) await wait(100);
+        off(); out.spots = jams[0] || []; await wait(500);
+        out.ring = v.fxDrawn('jamring') - rings; out.crackle = v.fxDrawn('jamspark') - sparks;
+        out.jammed = t.towers.filter(x => D.jamLeft(x) > 0).map(x => x.spot);
+        if (out.spots.length) {
+          CG.play.openSpot(out.spots[0]); await wait(400);
+          const rows = [...document.querySelectorAll('#card .statline, #card .statrow')].map(n => [...n.children].map(c => c.textContent).join(' '));
+          out.row = rows.find(x => x.startsWith('Jammed')) || null; out.first = rows[0];
+          // the jam ends: the row goes (the card repaints with the tower's state)
+          t.towers.forEach(x => { x.jamT = 0; }); t.waves.foes.forEach(f => { f.jamCd = 99; }); await wait(700);
+          out.after = [...document.querySelectorAll('#card .statline, #card .statrow')].some(n => n.textContent.startsWith('Jammed'));
+          CG.play.close();
+        }
+        // a real tap on the frozen Jammer opens its card with its effect
+        await wait(300);
+        const p = v.projectFoe(9503);
+        if (p) {
+          const rc = cv.getBoundingClientRect(), x = rc.left + p.x, y = rc.top + p.y - 6;
+          for (const type of ['pointerdown', 'pointerup']) cv.dispatchEvent(new PointerEvent(type, { pointerId: 1, clientX: x, clientY: y, bubbles: true, isPrimary: true, pointerType: 'touch' }));
+          await wait(400);
+          const card = document.getElementById('card');
+          out.card = { open: !card.hidden && card.classList.contains('foecard'), name: (card.querySelector('h2') || {}).textContent, fx: [...card.querySelectorAll('.fx .fxword')].map(n => n.textContent) };
+        }
+        CG.play.close();
+        return out;
+      });
+      if (!(r.spots && r.spots.length)) bad.push(name + ': the Jammer\'s pulse stopped no tower beside it ' + JSON.stringify(r));
+      else {
+        if (!(r.ring >= 1)) bad.push(name + ': no green ring drawn for the pulse');
+        if (!(r.crackle >= 2)) bad.push(name + ': no crackle on the jammed towers (' + r.crackle + ' sparks)');
+        if (!r.row || !/^Jammed Fires again in [1-3]s$/.test(r.row)) bad.push(name + ': the jammed tower\'s card has no Jammed row ' + JSON.stringify(r.row));
+        if (r.first !== r.row) bad.push(name + ': the Jammed row is not the card\'s first ' + JSON.stringify(r.first));
+        if (r.after) bad.push(name + ': the Jammed row stayed after the jam ended');
+      }
+      if (!r.card || !r.card.open || r.card.name !== 'Jammer' || !r.card.fx.includes('Jams towers')) bad.push(name + ': a tap on the Jammer did not open its card with its effect ' + JSON.stringify(r.card));
+      if (errs.length) bad.push(name + ': ' + errs[0]);
+      await page.close();
+    }
+    console.log('jam', bad.length ? 'FAIL ' + bad.join('; ') : 'ok');
+    failed += bad.length ? 1 : 0;
+  } finally { await bJ.close(); srvJ.close(); }
+
   // Automation: once the War Office stands, the Auto button comes out with a dot and its card; the sheet has Foremen,
   // Auto-towers and Auto-research; switching Auto-towers on raises a tower; at phone, landscape and desktop sizes
   const srvA = await start(0), bA = await chromium.launch();

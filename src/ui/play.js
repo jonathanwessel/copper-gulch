@@ -9,7 +9,7 @@ import { explainMade, explainTower, explainWindow, incomeWindow, paysEach, usedB
 import { stallOf, stallFix, shortInput, makerOf as stallMaker } from '../core/stall.js';
 import { explainBox, incomeSheet, vaultSheet, reachWord, shotsWord, blastWord, foremanLine, keepLine } from './explain.js';
 import { TOWERS, PATHS, PATH_LEVEL, FORKS, SELL_BACK, EATS_ARMOR, eatWords, hurtWords } from '../data/towers.js';
-import { vaultMax, forkNext, buildTower, upgradeTower, sellTower, towerCost, towerStats, towerAt, canPay, callEarly, canCall, setHold, isPit, fitsSpot, towerOpen, towerIn, setReserve, shortfall, bossWave, oldGround, normalTowers, crowdOf } from '../core/defense.js';
+import { vaultMax, forkNext, buildTower, upgradeTower, sellTower, towerCost, towerStats, towerAt, canPay, callEarly, canCall, setHold, isPit, fitsSpot, towerOpen, towerIn, setReserve, shortfall, bossWave, oldGround, normalTowers, crowdOf, jamLeft } from '../core/defense.js';
 import { WAVE_TYPES, FOES, STAGE_LINES } from '../data/foes.js';
 import { TOWNS } from '../data/towns/index.js';
 import { nextTowns } from '../core/empire.js';
@@ -40,7 +40,7 @@ import { setSwitch } from './switch.js';
 import { waveSheet, waveBar, waveTitle, barTitle } from './wave.js';
 import { markEl, setMark } from './state.js';
 import { trimBy } from './cardfoot.js';
-import { foeCard } from './foe.js';
+import { foeCard, jamWords } from './foe.js';
 import { bossBar } from './boss.js';
 import { workerCard } from './worker.js';
 import { contractDone, contractMissed, capitalSheet, capitalReadyWords } from './capital.js';
@@ -507,7 +507,7 @@ export function mountPlay(root, game, viewApi, shell = {}) {
   function paintSpot(i, force) {
     const t = towerAt(town, i), pit = isPit(town, i), kinds = Object.keys(TOWERS).filter(k => towerIn(town, k) && fitsSpot(town, i, k));
     const shorts = t ? shortText(towerCost(town, t.kind, t.level)) : kinds.map(k => shortText(towerCost(town, k, 0)));
-    const now = ['spot', i, t ? [t.kind, t.level, t.path, t.fork, whyStat, fmtDmg(towerStats(town, t).dmg)] : '', ...(t ? [canPay(town, towerCost(town, t.kind, t.level)), haveSig(towerCost(town, t.kind, t.level))] : kinds.map(k => canPay(town, towerCost(town, k, 0)) + towerOpen(town, k) + haveSig(towerCost(town, k, 0)))), JSON.stringify(shorts)].join();
+    const now = ['spot', i, t ? [t.kind, t.level, t.path, t.fork, whyStat, fmtDmg(towerStats(town, t).dmg), Math.ceil(jamLeft(t) - 1e-9)] : '', ...(t ? [canPay(town, towerCost(town, t.kind, t.level)), haveSig(towerCost(town, t.kind, t.level))] : kinds.map(k => canPay(town, towerCost(town, k, 0)) + towerOpen(town, k) + haveSig(towerCost(town, k, 0)))), JSON.stringify(shorts)].join();
     if (!force && now === sig) return;
     sig = now;
     card.replaceChildren();
@@ -557,6 +557,8 @@ export function mountPlay(root, game, viewApi, shell = {}) {
       r.dataset.why = key; r.setAttribute('aria-expanded', String(whyStat === key)); r.classList.toggle('on', whyStat === key);
       r.addEventListener('click', () => { whyStat = whyStat === key ? null : key; showWhy = !!whyStat; paintCard(); });
     };
+    // a Jammer's pulse stopped it (Radium Springs part 2b): first, with the seconds until it fires again
+    if (jamLeft(t) > 0) line('Jammed', jamWords(jamLeft(t)));
     line('Damage', fmtDmg(st.dmg) + ' a hit' + (st.poison || st.rot ? ' + ' + fmtDmg(st.poison || st.rot) + ' poison a second' : ''), 'dmg'); // in words like Shots (review of 2026.11.23-9: "105/s poison" beside "1.4 a second")
     if (st.rot) line('Poison lasts', 'Until the raider falls');
     // poison eats armor (M6a): from its level, and before it what the level brings

@@ -14,10 +14,12 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 
 /* The word for each effect, in the order foeStatus lists them. Each says what happens to the raider (clarity fix 8af:
    "Extra damage 1s" did not say who takes it). */
-export const EFFECT_WORDS = { frozen: 'Frozen', poison: 'Poisoned', rot: 'Rotting', spread: 'Spreads poison', fire: 'On fire', slow: 'Slowed', brittle: 'Takes more damage' };
+export const EFFECT_WORDS = { frozen: 'Frozen', poison: 'Poisoned', rot: 'Rotting', spread: 'Spreads poison', fire: 'On fire', slow: 'Slowed', brittle: 'Takes more damage', jam: 'Jams towers' };
 const pct = x => Math.round(x * 100) + '%';
 /* Seconds left, at most 3 characters ("4s", "12s"), or "No end" for an effect that lasts until the raider falls. */
 export const fxLeft = s => (s === null || s === undefined ? 'No end' : Math.min(99, Math.max(1, Math.ceil(s - 1e-9))) + 's');
+/* A jammed tower's row on its card (Radium Springs part 2b): when it fires again, in the effects' seconds. */
+export const jamWords = s => 'Fires again in ' + fxLeft(s);
 const coins = n => { const r = Math.max(1, Math.round(n)); return 'Worth ' + fmt(r) + (r === 1 ? ' coin.' : ' coins.'); };
 
 /* What the card shows for one raider (pure, for the tests and the words check). store: what raiders ride for in this
@@ -32,7 +34,7 @@ export function foeView(town, f, store = 'vault') {
     // what armor does, not a bare share (clarity fix 8m: "Armor 35%")
     armor: st.armorFull > 0 ? { text: 'Blocks ' + pct(st.armor) + (st.eaten > 0 ? ', was ' + pct(st.armorFull) : ''), share: st.armor, full: st.armorFull } : null,
     // a boss's stage leads its effects, in the boss bar's words (one state, one source: both read foeStatus)
-    effects: [...(st.stage ? [{ key: 'stage', word: STAGE_LINES[st.stage], left: '' }] : []), ...st.effects.map(e => ({ key: e.key, word: EFFECT_WORDS[e.key], left: e.key === 'spread' ? '' : fxLeft(e.left) }))],
+    effects: [...(st.stage ? [{ key: 'stage', word: STAGE_LINES[st.stage], left: '' }] : []), ...st.effects.map(e => ({ key: e.key, word: EFFECT_WORDS[e.key], left: e.key === 'spread' || e.key === 'jam' ? '' : fxLeft(e.left) }))],
     worth: coins(st.worth), best: bestView(town, f.kind, f),
     gone: st.gone === 'down' ? F.name + ' down!' : st.gone === 'through' ? 'It got to the ' + store + '.' : null,
   };
@@ -59,6 +61,7 @@ const PIX = {
   slow: ['#.....#', '.#...#.', '..#.#..', '...#...', '#.....#', '.#...#.', '..#.#..'],
   stage: ['...#...', '..###..', '..###..', '..###..', '...#...', '.......', '...#...'],
   brittle: ['....#..', '...#...', '..##...', '...##..', '....#..', '...#...', '..#....'],
+  jam: ['...#...', '..#.#..', '.#...#.', '#..#..#', '.#...#.', '..#.#..', '...#...'],
 };
 const PATHS = Object.fromEntries(Object.entries(PIX).map(([k, rows]) => [k, rows.map((row, y) => [...row].map((c, x) => (c === '#' ? `M${x} ${y}h1v1h-1z` : '')).join('')).join('')]));
 function mark(key) {

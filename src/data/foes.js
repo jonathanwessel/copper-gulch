@@ -37,9 +37,19 @@ export const FOES = {
   skypirate: { name: 'Pirate airship', hp: 8, speed: .65, bounty: 30, leak: 8, armor: .2, from: 10, boss: true, air: true,
     stages: [{ at: .5, key: 'bail', drop: 'pirate', n: 4, speed: .8, low: true }] },
   pirate: { name: 'Sky pirate', many: 'Sky pirates', hp: .55, speed: 1.5, bounty: 1, leak: 1, armor: 0, from: 10, only: true },
+  // the Jammer (Radium Springs part 2b, the static field): a raider with a crackling coil on its back. Every JAM.every
+  // seconds it sends out a pulse that stops every tower within JAM.reach from firing for JAM.seconds. A tower farther
+  // off keeps firing, and a frozen Jammer sends nothing. So where towers stand, and how many crowd one stretch, matters.
+  jammer: { name: 'Jammer', many: 'Jammers', hp: 1.4, speed: 1, bounty: 2, leak: 1, armor: 0, from: 1, jam: true },
   steamer: { name: 'Ironclad steamer', hp: 18, speed: .62, bounty: 40, leak: 10, armor: .45, from: 10, boss: true, water: true,
     stages: [{ at: 1 / 3, key: 'steam', speed: 1.1 }] },
 };
+/* The Jammer's pulse: the first comes `first` seconds after it rides out, then one every `every` seconds; each stops
+   the towers within `reach` (world units) from firing for `seconds`. Radium's pads stand 1.15-2.0 from the road and its
+   mortar pits 3.1-4.6, so a Jammer never reaches a pit, and at 2.2 a pad set back from the road (2.0) is stopped far
+   less often than one beside it (1.15-1.6). At 1.8 it reached almost no pad, and at 2.4 (every pad, often) the active
+   player let a fifth of its airships through on seed 3 (PLAN.md, Radium Springs part 2b). */
+export const JAM = { first: 2, every: 6, reach: 2.2, seconds: 3 };
 /* What the boss bar says once a boss reaches each stage: a few words. */
 /* What happened and what it changed, in three words (review of 2026.11.23-7: the lines named only what happened). */
 /* The same stage on the raider card, in a sentence: the bar has a picture and an arrow beside its few words, the card a

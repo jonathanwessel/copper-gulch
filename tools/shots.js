@@ -546,6 +546,30 @@ const RADIUM = [
     Object.assign(t.waves, { phase: 'wave', timer: 999, queue: [] });
     [2.6, 9, 17, 25].forEach((s, i) => t.waves.foes.push({ id: 9300 + i, kind: 'airship', lane: 1, hp: hp * (i === 1 ? .55 : 1), max: hp, s, slow: 0, slowT: 0, frozenT: 0, poison: 0, poisonT: 0, rot: 0, eat: 0, brittle: 0 }));
   }],
+  // the Jammers (Radium part 2b): Crossbows on the pads beside the middle passes, tough raiders and two Jammers among
+  // them on the road, the Jammer's card the first time (the cards wake for it alone), its raider card, then a pulse with
+  // the card of a tower it stopped open
+  ['radium-jam-intro', async () => {
+    const t = CG.game.town, D = await import(new URL('src/core/defense.js', location.href).href), hp = D.wavesOf(t).hp(t.wave) * 60;
+    CG.play.close(); CG.town.rig.reset(); t.waves.foes = t.waves.foes.filter(f => f.kind !== 'airship');
+    let spent = 0; for (let L = 0; L < 8; L++) spent += D.towerCost(t, 'crossbow', L).coins; // its real spend, so its Sell price is real
+    for (const s of [14, 15, 16, 17, 18]) if (!t.towers.some(x => x.spot === s)) t.towers.push({ spot: s, kind: 'crossbow', level: 8, path: 'a', fork: null, cd: 0, spent, pulses: 0 });
+    t.wave = Math.max(t.wave, D.wavesOf(t).jamFrom); t.bestWave = Math.max(t.bestWave || 0, t.wave);
+    Object.assign(t.waves, { phase: 'wave', timer: 999, queue: [] });
+    [['raider', 34], ['brute', 36], ['jammer', 39], ['raider', 41.5], ['jammer', 44.5], ['runner', 47]].forEach(([kind, s], i) => t.waves.foes.push({ id: 9400 + i, kind, lane: 0, hp, max: hp, s, slow: 0, slowT: 0, frozenT: 0, poison: 0, poisonT: 0, rot: 0, eat: 0, brittle: 0, jamCd: 30 }));
+    const { EXPLAINERS } = await import(new URL('src/data/explainers.js', location.href).href), seen = CG.game.shared.seen;
+    for (const e of EXPLAINERS) seen[e.id] = e.id !== 'jammer'; delete seen.jammer; CG.game.cardAt = null; CG.coach.wake();
+    for (let i = 0; i < 60 && CG.coach.current !== 'jammer'; i++) await new Promise(r => setTimeout(r, 100));
+  }],
+  ['radium-jam-card', () => { CG.coach.dismiss(); CG.coach.wake(false); const f = CG.game.town.waves.foes.find(x => x.kind === 'jammer' && x.hp > 0); if (f) CG.play.openFoe(f.id); }],
+  ['radium-jam', async () => {
+    const t = CG.game.town, j = t.waves.foes.find(x => x.kind === 'jammer' && x.hp > 0);
+    CG.play.close(); if (!j) return;
+    // the first pulse picks the tower whose card opens; the second, a second later, is the ring in the picture
+    const hit = await new Promise(res => { const off = CG.game.bus.on('jam', e => { if (e.foe === j.id) { off(); res(e.spots); } }); j.jamCd = .3; setTimeout(() => res([]), 3000); });
+    if (hit.length) CG.play.openSpot(hit[hit.length - 1]);
+    j.jamCd = 1;
+  }],
 ];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const ONLY = process.argv[3]; // optional: only this run (gulch, outpost, ridge, falls, mesa or radium)

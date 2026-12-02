@@ -3,6 +3,14 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.01-7',
+    lines: [
+      'Radium Springs has a new raider from wave 12, the Jammer. It carries a coil with a green light on its back.',
+      'Every few seconds it sends out a green pulse that jams the towers close to it. A jammed tower stops firing for 3 seconds.',
+      'A jammed tower crackles green, and its card says when it fires again.',
+    ],
+  },
+  {
     v: '2026.12.01-6',
     lines: [
       'On the map, a town that is fighting or needs you keeps its label, even with a town card open. Quieter places make room for it.',

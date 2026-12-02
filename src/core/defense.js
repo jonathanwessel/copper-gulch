@@ -17,7 +17,7 @@
    A won outpost (town.won, src/core/outpost.js) keeps fighting: its raids stay at its last wave's strength without the
    boss, one every town.def.raid seconds, and a breach there takes part of its goods, never its waves. */
 import { TOWERS, PATHS, PATH_LEVEL, FORKS, FORK_LEVEL, HURT, ROCKETS, PIERCE, EATS_ARMOR, SLOW_SECONDS, POISON_SECONDS, SELL_BACK, PER_LEVEL, HIGH_LEVEL, FIRE, FREEZE, EXTRA_TOWER, SLOW_MOST, ARC } from '../data/towers.js';
-import { FOES, WAVE_TYPES, WAVE } from '../data/foes.js';
+import { FOES, WAVE_TYPES, WAVE, JAM } from '../data/foes.js';
 import { makePath, pointAt, dist } from './path.js';
 import { demand, output, buildingsOf } from './economy.js';
 import { BUILDINGS } from '../data/buildings.js';
@@ -83,6 +83,10 @@ export function skyReach(town, spot, kind = 'tesla') {
 }
 /* Does wave w bring airships here? A town with a sky lane sends every waves.airEvery-th raider by air from waves.airFrom. */
 export const airWave = (town, w) => { const W = wavesOf(town), b = town.def && town.def.board; return !!(W.airEvery && b && b.sky && w >= (W.airFrom || 1)); };
+/* Does wave w bring Jammers here (Radium Springs part 2b)? Every waves.jamEvery-th raider from waves.jamFrom. */
+export const jamWave = (town, w) => { const W = wavesOf(town); return !!(W.jamEvery && w >= (W.jamFrom || 1)); };
+/* The seconds a tower stays jammed (0 when it fires): the tower card and the drawing both read it. */
+export const jamLeft = t => Math.max(0, (t && t.jamT) || 0);
 
 // --- towers: stats and costs -----------------------------------------------------------------------------------------
 /* The second fork a tower took at FORK_LEVEL (t.fork, 'a' or 'b'), or {}. */
@@ -194,6 +198,8 @@ export function planWave(town, w, type) {
   if (every && town.def.board && town.def.board.river) for (let i = every - 1; i < q.length; i += every) q[i] = 'boat';
   // a town with a sky sends every airEvery-th raider by air (the same way: no random draw, so the stream is untouched)
   if (airWave(town, w)) { const air = wavesOf(town).airEvery; for (let i = air - 1; i < q.length; i += air) q[i] = 'airship'; }
+  // and every jamEvery-th a Jammer (part 2b), never in an airship's place
+  if (jamWave(town, w)) { const J = wavesOf(town).jamEvery; for (let i = J - 1; i < q.length; i += J) if (q[i] !== 'airship' && q[i] !== 'boat') q[i] = 'jammer'; }
   if (bossWave(town, w)) q.push(bossKind(town, w));
   return q;
 }
@@ -336,6 +342,8 @@ export function foeStatus(town, f) {
     }
     if (f.slowT > 0 && f.slow > 0) fx.push({ key: 'slow', left: f.slowT });
     if (f.slowT > 0 && f.brittle > 0) fx.push({ key: 'brittle', left: f.slowT });
+    // what it does to others: a Jammer stops the towers near it (part 2b), for as long as it rides
+    if (F.jam) fx.push({ key: 'jam', left: null });
   }
   return { id: f.id, kind: f.kind, boss: !!F.boss, hp: Math.max(0, f.hp), max: f.max, armor: full * (1 - eat), armorFull: full, eaten: eat, effects: fx, worth: bountyOf(town, f.kind), gone, stage: stage ? stage.key : null };
 }
@@ -456,10 +464,23 @@ export function fight(game, town, dt) {
     }
   }
   ws.fires = ws.fires.filter(fi => fi.t > 1e-9);
+  // Jammers (Radium Springs part 2b): each one on the road sends a pulse every JAM.every seconds that stops the towers
+  // within JAM.reach from firing for JAM.seconds; a frozen one sends nothing (its clock waits)
+  for (const f of ws.foes) {
+    if (!FOES[f.kind].jam || f.hp <= 0 || f.leaked || f.frozenT > 0) continue;
+    f.jamCd = (f.jamCd ?? JAM.first) - dt;
+    if (f.jamCd > 1e-9) continue;
+    f.jamCd += JAM.every;
+    const p = pos.get(f), spots = [];
+    for (const t of town.towers) if (dist(town.def.board.spots[t.spot], p) <= JAM.reach) { t.jamT = Math.max(jamLeft(t), JAM.seconds); spots.push(t.spot); }
+    game.bus.emit('jam', { town: town.id, foe: f.id, at: p, reach: JAM.reach, spots });
+  }
   // towers
   for (const t of town.towers) {
     firing = t;
     const st = towerStats(town, t), at = town.def.board.spots[t.spot];
+    // a jammed tower holds its fire until the jam ends, and is ready to fire the moment it does
+    if (t.jamT > 0) { t.jamT = Math.max(0, t.jamT - dt); t.cd = Math.max(0, t.cd - dt); continue; }
     t.cd -= dt;
     while (t.cd <= 0) {
       const inReach = ws.foes.filter(f => { if (f.hp <= 0 || !canHit(st, f)) return false; const d = dist(at, pos.get(f)); return d <= st.range && d >= st.minRange; });
@@ -569,6 +590,7 @@ export function fight(game, town, dt) {
    the player decides when to try the boss again. */
 export function fall(game, town, why = 'vault') {
   const ws = town.waves;
+  unjam(town);
   town.vault.hp = town.vault.max;
   town.breaches = (town.breaches || 0) + 1;
   if (town.won) {
@@ -593,6 +615,9 @@ export function fall(game, town, why = 'vault') {
   game.bus.emit('breach', { town: town.id, wave: from, lost, why, back: town.wave, held, away: gone });
 }
 
+/* A wave over: no tower stays jammed through the break (Jammers, part 2b). */
+function unjam(town) { for (const t of town.towers) t.jamT = 0; }
+
 /* A town at its wall (the Gulch's loss loop, PLAN.md M6a): it holds after a loss, and it lost WALL times in a row
    with no new best wave between. On seed 5 the newcomer's Gulch fell 58 times at waves 30-33 during the Ridge's climb,
    about 355K coins: each time the strip sent the player back to resume it, a few upgrades went in, and it fell again
@@ -605,6 +630,7 @@ export const atWall = town => !!(town && !town.won && town.waves && town.waves.h
    is beaten and the next one comes after the wave pace. */
 function waveEnd(game, town) {
   const ws = town.waves;
+  unjam(town);
   if (ws.bossLeaked && !town.won) { fall(game, town, 'boss'); return; }
   ws.bossLeaked = false;
   town.bestWave = Math.max(town.bestWave, town.wave);
@@ -641,7 +667,7 @@ export function waveRun(town, planes = 0, payload = 0) {
   c.vault = { hp: 1e15, max: 1e15 };
   c.arms = { t: 0, cd: 0, clock: 0 }; // a run is kept and replayed for this wave's towers: the militia never counts in it
   Object.assign(c.waves, { foes: [], shells: [], fires: [], age: 0, timer: 0, bossLeaked: false });
-  for (const t of c.towers) t.cd = 0;
+  for (const t of c.towers) { t.cd = 0; t.jamT = 0; }
   const run = { ev: [], age: 0, dealt: {} };
   // exactly `planes` on patrol over the copy (the Airfield's other planes fly freight), at their Bigger loads level
   const more = Math.max(0, planes - AIR.planes), jobs = Array.from({ length: AIR.planes + more }, (_, k) => (k < planes ? 'patrol' : 'freight'));

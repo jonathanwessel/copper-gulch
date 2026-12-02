@@ -4,7 +4,7 @@
    has its picture and the tower that hits it hardest (review of 2026.11.19-14). */
 import { FOES, WAVE_TYPES } from '../data/foes.js'; // WAVE_TYPES: which raiders a wave can bring
 import { TOWERS } from '../data/towers.js';
-import { bossWave, wavesOf, towerOpen, airWave, bossKind, oldGround } from '../core/defense.js';
+import { bossWave, wavesOf, towerOpen, airWave, jamWave, bossKind, oldGround } from '../core/defense.js';
 import { oldWavesWords } from '../core/explain.js';
 import { drawFoe } from '../art/foes.js';
 import { WON_LINE, clock, holdWords } from './state.js';
@@ -98,6 +98,7 @@ export function waveInfo(town) {
   if (!kinds.size) kinds.add('raider');
   if (wavesOf(town).boatEvery && town.def.board && town.def.board.river) kinds.add('boat');
   if (airWave(town, w)) kinds.add('airship');
+  if (jamWave(town, w)) kinds.add('jammer');
   if (bossWave(town, w)) kinds.add(boss);
   return { lines, kinds: [...kinds].map(kind => ({ kind, n: null })), can: true };
 }

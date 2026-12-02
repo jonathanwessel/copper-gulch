@@ -17,7 +17,7 @@ import { unlocked } from '../core/economy.js';
 import { BUILDINGS } from '../data/buildings.js';
 import { charterOffered, perksToPick } from '../core/charter.js';
 import { isOutpost } from '../core/economy.js';
-import { towerIn, normalTowers, crowdOf, forkNext, foeStatus, lanesOf, nextBoss } from '../core/defense.js';
+import { towerIn, normalTowers, crowdOf, forkNext, foeStatus, lanesOf, nextBoss, jamLeft } from '../core/defense.js';
 import { isPitSpot, laneHides, laneIndex } from '../data/towns/index.js';
 import { bossName } from './lost.js';
 import { tabs, dots } from '../core/reveal.js';
@@ -60,6 +60,14 @@ export function helper(town, game = null) {
       const half = out.length ? lanesOf(town)[laneIndex(B, 'sky')].length / 2 : 0, mid = s => Math.abs(s - half);
       return out.length ? out.reduce((a, b) => (mid(b.s) < mid(a.s) ? b : a)).id : null;
     })(),
+    // a Jammer out of its entrance (Radium Springs part 2b), for its explainer: the one that jammed a tower if any, else
+    // the first one out
+    jamOut: (() => {
+      const B = town.def && town.def.board, hide = B ? laneHides(B) : [0];
+      const out = (ws.foes || []).filter(x => x.hp > 0 && FOES[x.kind] && FOES[x.kind].jam && x.s > hide[x.lane || 0] + 1.5);
+      return out.length ? out[0].id : null;
+    })(),
+    jammed: town.towers.some(t => jamLeft(t) > 0), // a tower is jammed now
     // a building whose workers are out on the road (Call to arms), for the workers' card explainer
     workerOut: town.arms && town.arms.t > 1 ? (militia(town)[0] || {}).id || null : null,
     // a boss on the road, with its bar showing, for the boss bar's explainer

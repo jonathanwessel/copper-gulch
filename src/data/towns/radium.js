@@ -20,7 +20,9 @@ export const RADIUM = {
   // at 70 s at 7.6-8.8 (tools/radium-probe.js, 2026.11.30-4)
   // airships from wave 11 as in the Mesa (part 2a): after the first boss, so the wave-10 gate of every strategy is the
   // road's alone, and every airEvery-th raider flies the sky lane, where only the Tesla Coil reaches it
-  waves: { pace: 70, rushMore: 6, airEvery: 5, airFrom: 11 },
+  // Jammers from wave 12 (part 2b, the static field): every jamEvery-th raider, one wave after the first airships, so
+  // the two new threats come one at a time
+  waves: { pace: 70, rushMore: 6, airEvery: 5, airFrom: 11, jamEvery: 7, jamFrom: 12 },
   boss: 'wagon', // the Iron Colossus comes in part 2c
   research: ['deepbores', 'steamvents', 'glassblowers', 'leadwalls', 'spotters', 'bathhouse', 'nightshift'], // src/data/research.js
   researchOpens: 'saltworks',

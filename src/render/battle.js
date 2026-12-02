@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { makeTower } from '../assets/models/units.js';
 import { FoeBatches } from './foe-batch.js';
 import { part, mergeStatic, mergeMeshes, relMatrix } from './kit.js';
-import { lanesOf, speedOf } from '../core/defense.js';
+import { lanesOf, speedOf, jamLeft } from '../core/defense.js';
 import { isPitSpot, laneDefs, laneHides } from '../data/towns/index.js';
 import { polyDist } from './terrain.js';
 import { bridgeLift } from './board.js';
@@ -37,6 +37,9 @@ const FX = {
   rocket: new THREE.MeshBasicMaterial({ color: '#d9573c' }),
   trail: new THREE.MeshBasicMaterial({ color: '#e8dcc8', transparent: true, depthWrite: false }),
   spark: new THREE.MeshBasicMaterial({ color: '#d8f2ff', transparent: true, depthWrite: false }),
+  // a Jammer's pulse and the crackle on a jammed tower (Radium Springs part 2b), in the fissure's green
+  jam: new THREE.MeshBasicMaterial({ color: '#7dff9a', transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+  jamspark: new THREE.MeshBasicMaterial({ color: '#b8ffc4', transparent: true, depthWrite: false }),
   mark: new THREE.MeshBasicMaterial({ color: '#2a1408', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, fog: false }),
   fire: new THREE.MeshBasicMaterial({ color: '#ff8a2a', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, fog: false }),
 };
@@ -45,7 +48,7 @@ const KINDS = {
   bolt: ['bolt', 'bolt', false], ball: ['ball', 'ball', false], flask: ['flask', 'flask', false],
   ring: ['ring', 'frost', true], boom: ['boom', 'boom', true], cloud: ['cloud', 'cloud', true],
   shell: ['shell', 'ball', false], mark: ['mark', 'mark', true], rocket: ['rocket', 'rocket', false], trail: ['cloud', 'trail', true],
-  spark: ['spark', 'spark', true],
+  spark: ['spark', 'spark', true], jamring: ['ring', 'jam', true], jamspark: ['spark', 'jamspark', true],
 };
 const GEO = {
   bolt: new THREE.BoxGeometry(.32, .03, .03), ball: new THREE.IcosahedronGeometry(.08, 1), boom: new THREE.IcosahedronGeometry(1, 1),
@@ -110,6 +113,8 @@ export class Battle {
       game.bus.on('leak', e => { if (e.town === this.town.id) this.shake = .4; }),
       // a boss reaches a stage (src/data/foes.js, stages): a puff of dust where its crew jumps off or its plates fall
       game.bus.on('stage', e => { if (e.town === this.town.id) this.staged.push(e.foe); }),
+      // a Jammer's pulse (part 2b): a green ring out to its reach and a spark to each tower it stopped
+      game.bus.on('jam', e => { if (e.town === this.town.id) this.jam(e); }),
     ];
   }
   sync() {
@@ -198,6 +203,20 @@ export class Battle {
     else if (e.kind === 'cannon') this.add('ball', { from, to, life: .45, arc: .9, then: 'boom' });
     else if (e.kind === 'still') this.add('flask', { from, to, life: .5, arc: 1.1, then: 'cloud' });
     else if (e.kind === 'frost') { const f = this.add('ring', { life: .5, ring: e.ring ? Math.max(.6, e.ring - .3) : 2.1 }); f.mesh.position.set(fx, .12, fz); }
+  }
+  /* A Jammer's pulse: a green ring from where it is drawn out to its reach, and a bent spark to each tower it stopped. */
+  jam(e) {
+    if (this.fx.length > 110) return;
+    const u = this.foes.get(e.foe), x = u ? u.obj.position.x : e.at[0], z = u ? u.obj.position.z : e.at[1];
+    // two rings side by side read as one thick one on the sand (fresh-eyes read of part 2b: one thin pale ring was missed)
+    for (const d of [.3, .42]) { const r = this.add('jamring', { life: .7, ring: Math.max(.6, e.reach - d) }); r.mesh.position.set(x, .14, z); }
+    const a = new THREE.Vector3(x, .95, z);
+    for (const spot of e.spots) {
+      const tw = this.towers.get(spot); if (!tw || this.fx.length > 116) continue;
+      const b = new THREE.Vector3(tw.obj.position.x, .8, tw.obj.position.z), m = a.clone().lerp(b, .5);
+      m.x += (b.z - a.z) * .12; m.z -= (b.x - a.x) * .12; m.y += .15;
+      for (const [p, q] of [[a, m], [m, b]]) { const s = this.add('jamspark', { life: .3, seg: true }); s.mesh.position.copy(p).lerp(q, .5); s.mesh.lookAt(q); s.mesh.scale.set(1.3, 1.3, Math.max(.01, p.distanceTo(q))); }
+    }
   }
   /* An effect from the pool, put on a list of live effects (this.fx unless given). */
   add(kind, f, list = this.fx) {
@@ -348,7 +367,17 @@ export class Battle {
     for (const [spot, tw] of this.towers) if (spot === this.lift || Math.abs(tw.obj.position.y - .06) > 1e-3) loose.add(spot);
     let bk = this.towerSet + (this.mergeOn ? '|' : '|off|'); for (const s of loose) bk += s + ',';
     if (bk !== this.baseKey) { this.baseKey = bk; this.mergeBases(loose); }
+    // a jammed tower crackles green over its head until it fires again (part 2b): a short spark now and then
+    const jammed = new Set(this.town.towers.filter(x => jamLeft(x) > 0).map(x => x.spot));
     for (const [spot, tw] of this.towers) {
+      // and a green ring throbs on the ground round its base (fresh-eyes read of part 2b: nothing on the map showed it)
+      if (jammed.has(spot) && (tw.throb = (tw.throb || 0) + dt) > .45 && this.fx.length < 110) { tw.throb = 0; const r = this.add('jamring', { life: .45, ring: .55 }); r.mesh.position.set(tw.obj.position.x, .1, tw.obj.position.z); }
+      if (jammed.has(spot) && (tw.crackle = (tw.crackle || 0) + dt) > .07 && this.fx.length < 110) {
+        tw.crackle = 0;
+        const a = (t * 7.3 + spot * 2.1) % 6.283, p = new THREE.Vector3(tw.obj.position.x + Math.cos(a) * .22, .7 + ((spot * 13 + Math.floor(t * 9)) % 5) * .08, tw.obj.position.z + Math.sin(a) * .22);
+        const q = p.clone().add(new THREE.Vector3(Math.cos(a + 2) * .2, .14, Math.sin(a + 2) * .2)), s = this.add('jamspark', { life: .14, seg: true });
+        s.mesh.position.copy(p).lerp(q, .5); s.mesh.lookAt(q); s.mesh.scale.set(1.8, 1.8, p.distanceTo(q) * 1.4);
+      }
       const up = spot === this.lift ? .14 : 0, dy = loose.has(spot) ? (.06 + up - tw.obj.position.y) * Math.min(1, dt * 14) : 0; tw.obj.position.y += dy;
       const h = tw.obj.userData.head; let da = tw.aim - h.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da));
       h.rotation.y += da * Math.min(1, dt * 12);

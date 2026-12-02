@@ -12,7 +12,7 @@ import { ARMS } from './arms.js';
 import { GOODS } from './goods.js';
 import { BUILDINGS } from './buildings.js';
 import { BOOM } from '../core/market.js';
-import { FOES, STAGE_AHEAD } from './foes.js';
+import { FOES, STAGE_AHEAD, JAM } from './foes.js';
 /* What a boss's card shows, the card its bar opens (src/ui/foe.js: health, armor, what it is weak to). */
 export const BOSS_CARD = 'Tap its bar at the top to see how hurt it is, its armor and what it is weak to.';
 export const EXPLAINERS = [
@@ -534,6 +534,15 @@ export const EXPLAINERS = [
     title: 'Welcome to Radium Springs',
     text: 'This town digs pitchblende and builds radios and rockets. Start with the Pitchblende Mine. Crossbows here are built with pitchblende.',
     when: () => true, at: () => ({ plot: 'pitchmine' }),
+  },
+  {
+    // the Jammer (Radium Springs part 2b, the static field): the first time one is out of the fissure
+    id: 'jammer', town: 'radium', now: true, covers: ['jam'],
+    title: 'Jammers',
+    // one word for one thing: the tower card says Jammed and the Jammer's card Jams towers (fresh-eyes read of part 2b:
+    // "stops", "spark" and "Jammed" read as three things, and "Towers farther away are not hit" said it twice)
+    text: 'A Jammer is coming down the road. Every few seconds it sends out a green pulse. It jams the towers close to it, and a jammed tower stops firing for ' + JAM.seconds + ' seconds.',
+    when: h => h.jamOut != null, at: h => (h.jamOut != null ? { foe: h.jamOut } : null),
   },
   {
     id: 'sb-welcome', town: 'sandybend', now: 1, covers: ['welcome:sandybend'],

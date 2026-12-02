@@ -36,6 +36,17 @@ const FOE = {
   crew: () => person({ shirt: 'cloth', vest: 'black', pants: 'black', hat: 'cap', hatC: 'iron', extra: gun }),
   // the pirate airship's crew (M6b part 2c): a red head scarf and a striped shirt; they slide down ropes to the road
   pirate: () => person({ shirt: 'white', vest: 'paintR', pants: 'black', hat: 'bandana', hatC: 'paintR', extra: k => { gun(k); k.box(.035, .58, .068, .05, .04, .012, 'ink', { ao: false }); } }),
+  // the Jammer (Radium Springs part 2b): a dark coat and a bowler, a copper coil on its back and a rod up from it with
+  // a glowing green tip, the fissure's green, so the thing that sends the spark reads from the far view
+  jammer: () => person({ shirt: 'iron', vest: 'black', pants: 'black', hat: 'bowler', hatC: 'black', extra: k => {
+    k.box(0, .24, -.12, .18, .3, .08, 'woodD', { ao: false });
+    k.cyl(0, .22, -.19, .065, .3, 'copper', { seg: 8, ao: false });
+    // glowing green bands round the coil and a big green light on the rod, so it reads apart from the raiders beside it
+    // at phone size (fresh-eyes read of part 2b: a few dark pixels with a small bulb, taken for the purple raider next to it)
+    for (let i = 0; i < 3; i++) k.cyl(0, .26 + i * .08, -.19, .08, .03, '#7dff9a', { seg: 8, mat: 'glow', ao: false });
+    k.box(0, .52, -.19, .025, .4, .025, 'steel', { ao: false });
+    k.ball(0, .98, -.19, .1, '#7dff9a', { mat: 'glow', det: 1, ao: false });
+  } }),
   brute: () => person({ shirt: 'paintP', pants: 'black', hat: 'bandana', hatC: 'ink', wide: 1.35, skin: 'skinD', extra: k => { k.cyl(.22, .1, .1, .04, .4, 'woodD', { r2: .07, rx: .5, seg: 6, ao: false }); } }),
 };
 function horse(k, c = 'woodD') {

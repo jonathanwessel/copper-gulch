@@ -3,7 +3,7 @@
    outline; show it scaled up with image-rendering: pixelated, at a whole-number scale. */
 const PAL = {
   k: '#1d120c', h: '#5a3a22', s: '#e0a878', r: '#b8402e', b: '#3d5a80', n: '#8a5a32', w: '#a0703c', d: '#6b4426',
-  g: '#6b6f78', l: '#a9adb5', y: '#e8c050', c: '#e8dcc0', u: '#3a7ab8', o: '#2b2830', e: '#e38d4e',
+  g: '#6b6f78', l: '#a9adb5', y: '#e8c050', c: '#e8dcc0', u: '#3a7ab8', o: '#2b2830', e: '#e38d4e', v: '#7dff9a', p: '#c87a48',
 };
 
 export const FOE_ART = {
@@ -20,6 +20,20 @@ export const FOE_ART = {
     '...dd..dd...',
     '...dd..dd...',
     '..ddd..ddd..',
+  ],
+  jammer: [ // the Jammer: a bowler, a dark coat and a copper coil on its back with a glowing green tip
+    '.........v..',
+    '....kk...k..',
+    '...kkkk..k..',
+    '..kkkkkk.k..',
+    '....ssss.k..',
+    '...ooooopp..',
+    '..oooooopp..',
+    '..sooooopp..',
+    '...ooooopp..',
+    '...oo..oo...',
+    '...oo..oo...',
+    '..kkk..kkk..',
   ],
   crew: [ // the war wagon's crew: an iron cap, a black vest
     '............',
