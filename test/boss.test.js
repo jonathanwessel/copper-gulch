@@ -11,7 +11,7 @@ import { bossOn, bossView, bossLines } from '../src/ui/boss.js';
 import { textIssues } from '../tools/audit.js';
 
 /* A town on its boss wave with the boss alone on the road (no towers, so nothing hurts it but the test). */
-function onRoad(id, w = id === 'mesa' ? 20 : 10) {
+function onRoad(id, w = id === 'mesa' || id === 'radium' ? 20 : 10) {
   const g = newGame('boss-' + id, id === 'drycreek' ? undefined : 'gulch');
   if (id !== 'drycreek' && id !== 'gulch') { g.addTown(id); g.active = id; }
   const t = g.towns[id];
@@ -23,7 +23,7 @@ function onRoad(id, w = id === 'mesa' ? 20 : 10) {
   assert.ok(f && FOES[f.kind].boss, 'the boss is on the road in ' + id);
   return { g, t, f };
 }
-const STAGED = [['drycreek', 'bandits'], ['gulch', 'wagon'], ['ridge', 'train'], ['falls', 'steamer'], ['mesa', 'skypirate']];
+const STAGED = [['drycreek', 'bandits'], ['gulch', 'wagon'], ['ridge', 'train'], ['falls', 'steamer'], ['mesa', 'skypirate'], ['radium', 'giant']];
 
 test('every boss has a stage with its words, and every drop is a raider that only rides off a boss or a wave raider', () => {
   for (const [k, F] of Object.entries(FOES)) if (F.boss) {

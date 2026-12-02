@@ -33,9 +33,9 @@ test('the words on screen today', async () => {
   assert.equal(fxLeft(null), 'No end'); assert.equal(fxLeft(3.2), '4s');
   for (const s of Object.values(EFFECT_WORDS)) assert.deepEqual(textIssues(s), [], s);
   // the boss bar's stages (owner, 2026-11-22)
-  assert.deepEqual(STAGE_WORDS, { crew: 'Crew off, slower', horsemen: 'Horsemen off, slower', plates: 'Plates off, faster', steam: 'Full steam, faster', bail: 'Crew off, sinking' });
+  assert.deepEqual(STAGE_WORDS, { crew: 'Crew off, slower', horsemen: 'Horsemen off, slower', plates: 'Plates off, faster', steam: 'Full steam, faster', bail: 'Crew off, sinking', vent: 'Plates off, faster' });
   // clarity fix 8b: the raider card says the stage in a sentence, a bonus says how much it adds, a boom says its time with a noun
-  assert.deepEqual(STAGE_LINES, { crew: 'The crew jumped off. The wagon is slower.', horsemen: 'The horsemen rode off. The wagon is slower.', plates: 'Its plates fell off. It is faster.', steam: 'It is at full steam. It is faster.', bail: 'The crew slid down to the road. The airship flies low now, and every tower can hit it.' });
+  assert.deepEqual(STAGE_LINES, { crew: 'The crew jumped off. The wagon is slower.', horsemen: 'The horsemen rode off. The wagon is slower.', plates: 'Its plates fell off. It is faster.', steam: 'It is at full steam. It is faster.', bail: 'The crew slid down to the road. The airship flies low now, and every tower can hit it.', vent: 'Its boiler blew the plates off. It is faster.' });
   for (const s of Object.values(STAGE_LINES)) assert.deepEqual(textIssues(s), [], s);
   assert.deepEqual([1.5, 1.1, .9].map(moreWord), ['50% more', '10% more', '10% less']);
   assert.deepEqual([boomWords(1.6, '1:11'), boomWords(.6, '0:30')], ['Price up for 1:11 more', 'Price down for 0:30 more']);
@@ -173,7 +173,7 @@ test('the boss tip card names the boss on the bar, never the word boss, clarity 
   // clarity fix 8y: what its stage does, then what its card shows
   assert.equal(e.say({ boss: 'armored train', bossKind: 'train' }), 'At half health its armor plates fall off, and it speeds up. Tap its bar at the top to see how hurt it is, its armor and what it is weak to.');
   assert.equal(e.say({ boss: 'bandit wagon', bossKind: 'bandits' }), 'At half health two horsemen ride off it, and the wagon slows down. Tap its bar at the top to see how hurt it is, its armor and what it is weak to.');
-  for (const s of [e.title, e.text, ...['wagon', 'bandits', 'train', 'steamer', 'skypirate'].map(k => e.say({ boss: k, bossKind: k })).filter(Boolean)]) { assert.ok(!/boss/i.test(s), s); assert.deepEqual(textIssues(s), [], s); }
+  for (const s of [e.title, e.text, ...['wagon', 'bandits', 'train', 'steamer', 'skypirate', 'giant'].map(k => e.say({ boss: k, bossKind: k })).filter(Boolean)]) { assert.ok(!/boss/i.test(s), s); assert.deepEqual(textIssues(s), [], s); }
 });
 
 test('the words of clarity fixes 8j and 8k', async () => {
@@ -231,6 +231,7 @@ test('the Mesa strip asks for Tesla Coils before the airships', async () => {
     text: 'Tap a stone pad and build a Tesla Coil', done: 'Tesla Coil built',
     path: 'Raise a Tesla Coil to level 5, pick its upgrade', pathDone: 'Tesla Coil upgrade picked',
     pirate: 'Stop the pirate airship at wave 20', pirateDone: 'Pirate airship stopped',
+    giant: 'Stop the steam giant at wave 20', giantDone: 'Steam giant stopped',
   });
   for (const w of Object.values(TESLA_WORDS)) assert.deepEqual(textIssues(w), []);
 });

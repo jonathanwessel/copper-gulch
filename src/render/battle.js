@@ -313,7 +313,7 @@ export class Battle {
         if (boss) obj.scale.setScalar(1.4);
         obj.traverse(o => { if (o.isMesh) o.castShadow = false; }); // a soft shadow under it instead (foeBlobs), on every tier
         // the bar's height over the raider's feet (in the raider's own size, so a boss's sits higher), drawn by this.bars
-        this.group.add(obj); u = { obj, barY: boss ? 1.25 : 1.05, hp: 1, w, boss, phase: Math.random() * 6, s0: f.s, s1: f.s }; this.foes.set(f.id, u);
+        this.group.add(obj); u = { obj, barY: obj.userData.barY || (boss ? 1.25 : 1.05), hp: 1, w, boss, phase: Math.random() * 6, s0: f.s, s1: f.s }; this.foes.set(f.id, u);
       }
       if (moved) { u.s0 = u.s1; u.s1 = f.s; }
       const s = u.s0 + (u.s1 - u.s0) * alpha;

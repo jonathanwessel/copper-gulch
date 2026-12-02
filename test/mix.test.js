@@ -34,7 +34,7 @@ function run(id, seed, level, boss = null) {
   return { stages, ended: s < 4 * 900, towers: t.towers.length };
 }
 
-for (const [id, boss] of [['drycreek'], ['gulch'], ['ridge'], ['falls'], ['mesa', 'skypirate']]) for (const seed of [1, 2, 3, 4, 5, 6]) test(`${id} ${boss || ''} boss wave against every tower finish, seed ${seed}`, () => {
+for (const [id, boss] of [['drycreek'], ['gulch'], ['ridge'], ['falls'], ['mesa', 'skypirate'], ['radium', 'giant']]) for (const seed of [1, 2, 3, 4, 5, 6]) test(`${id} ${boss || ''} boss wave against every tower finish, seed ${seed}`, () => {
   let stages = 0;
   for (const level of [3, 8, 14, 22]) {
     const r = run(id, seed, level, boss);

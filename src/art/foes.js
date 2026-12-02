@@ -175,6 +175,21 @@ export const FOE_ART = {
     '....wwww....',
     '............',
   ],
+  giant: [ // the steam giant: a navy boiler in copper bands with a red-topped stack, a glowing furnace in front and a cab
+    // with a teal window at the back, on two dark legs (as the model, side on)
+    '..r.........',
+    '..k......v..',
+    '.bbbbbbbggg.',
+    '.pbbpbbpgug.',
+    'epbbpbbpggg.',
+    '.pbbpbbpggg.',
+    '.bbbbbbbggg.',
+    '...gg..gg...',
+    '...gg..gg...',
+    '...gg..gg...',
+    '...gg..gg...',
+    '..kkk..kkk..',
+  ],
   steamer: [ // the ironclad steamer
     '...oo..oo...',
     '...oo..oo...',

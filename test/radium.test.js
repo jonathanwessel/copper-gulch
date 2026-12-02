@@ -1,6 +1,6 @@
 // Radium Springs, part 1a (PLAN.md M6b): founding it from Thunder Mesa with the University's fourth upgrade, its chain
 // of pitchblende, helium and geyser power up to rockets on glass from Silver Falls and aluminum, motors and fuel from
-// Thunder Mesa, its road with the war wagon at wave 10 until the Iron Colossus comes, and the goal strip up its chain.
+// Thunder Mesa, its road with the war wagon at wave 10 (the steam giant from wave 20, test/giant.test.js), and the goal strip up its chain.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, loadGame } from '../src/core/setup.js';

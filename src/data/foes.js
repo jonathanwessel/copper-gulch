@@ -41,6 +41,11 @@ export const FOES = {
   // seconds it sends out a pulse that stops every tower within JAM.reach from firing for JAM.seconds. A tower farther
   // off keeps firing, and a frozen Jammer sends nothing. So where towers stand, and how many crowd one stretch, matters.
   jammer: { name: 'Jammer', many: 'Jammers', hp: 1.4, speed: 1, bounty: 2, leak: 1, armor: 0, from: 1, jam: true },
+  // the steam giant (Radium Springs part 2c, its boss from its second boss wave): a steam walker in riveted iron plates
+  // on two iron legs, slow and hard to hurt. At half health its boiler blows the plates off: it strides faster with
+  // little armor left, so towers that hit often pay off in its second half.
+  giant: { name: 'Steam giant', hp: 20, speed: .55, bounty: 45, leak: 12, armor: .45, from: 10, boss: true,
+    stages: [{ at: .5, key: 'vent', speed: 1.3, armor: .15 }] },
   steamer: { name: 'Ironclad steamer', hp: 18, speed: .62, bounty: 40, leak: 10, armor: .45, from: 10, boss: true, water: true,
     stages: [{ at: 1 / 3, key: 'steam', speed: 1.1 }] },
 };
@@ -54,7 +59,7 @@ export const JAM = { first: 2, every: 6, reach: 2.2, seconds: 3 };
 /* What happened and what it changed, in three words (review of 2026.11.23-7: the lines named only what happened). */
 /* The same stage on the raider card, in a sentence: the bar has a picture and an arrow beside its few words, the card a
    chip with room (clarity fix 8b: "Crew off, slower" on the card read as a note). */
-export const STAGE_LINES = { crew: 'The crew jumped off. The wagon is slower.', horsemen: 'The horsemen rode off. The wagon is slower.', plates: 'Its plates fell off. It is faster.', steam: 'It is at full steam. It is faster.', bail: 'The crew slid down to the road. The airship flies low now, and every tower can hit it.' };
+export const STAGE_LINES = { crew: 'The crew jumped off. The wagon is slower.', horsemen: 'The horsemen rode off. The wagon is slower.', plates: 'Its plates fell off. It is faster.', steam: 'It is at full steam. It is faster.', bail: 'The crew slid down to the road. The airship flies low now, and every tower can hit it.', vent: 'Its boiler blew the plates off. It is faster.' };
 /* What each stage will do, for the boss's first card, before it happens (clarity fix 8y: "changes when it is badly
    hurt" said nothing of what happens). */
 export const STAGE_AHEAD = {
@@ -63,8 +68,9 @@ export const STAGE_AHEAD = {
   plates: 'At half health its armor plates fall off, and it speeds up.',
   steam: 'At a third of its health it goes to full steam and speeds up.',
   bail: 'At half health its crew slides down to the road, and the airship flies low where every tower can hit it.',
+  vent: 'At half health its boiler blows its plates off, and it walks faster.',
 };
-export const STAGE_WORDS = { crew: 'Crew off, slower', horsemen: 'Horsemen off, slower', plates: 'Plates off, faster', steam: 'Full steam, faster', bail: 'Crew off, sinking' };
+export const STAGE_WORDS = { crew: 'Crew off, slower', horsemen: 'Horsemen off, slower', plates: 'Plates off, faster', steam: 'Full steam, faster', bail: 'Crew off, sinking', vent: 'Plates off, faster' };
 
 /* Kinds of wave: weights of each raider, a count factor, a health factor and a spacing factor. */
 export const WAVE_TYPES = {

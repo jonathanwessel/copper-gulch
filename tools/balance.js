@@ -426,12 +426,21 @@ export const STRATEGIES = {
   // charter about an hour later on 6 of 6 seeds, and from Radium on its Radium wave 10 came later on 4 of 5 seeds
   // (7.4-7.9 min became 8.0-8.5); its few towers lean on the Frost Lens, and the standing numbers came from the
   // active player's runs
-  economy: { want: w => 1 + Math.ceil(w / 3.5), level: (w, r) => 1.3 + w / 3.3 + r.bump, eco: true, callAge: .55 },
+  // rich: with the empire's purse behind it (a purse of at least this many new towers' coins: at 100 it read rich at the Gulch's wave 1 on Dry Creek's coins, 3K for 20-coin Crossbows), it builds as many towers
+  // as the active player at a town's first RICH_WAVES waves (Radium Springs part 1e: on seed 6 it met Radium's waves
+  // 6-7 with three Cannons and 155K coins in the purse, the slow waves stopped its calls, and its wave 10 came at 9.2 min)
+  economy: { want: w => 1 + Math.ceil(w / 3.5), level: (w, r) => 1.3 + w / 3.3 + r.bump, eco: true, callAge: .55, rich: 2000 },
   // defense stands as the active player (part 1d): on the old guess its Frost Lenses beat the Tesla Coil for Radium's
   // fourth and fifth pads, the slowed waves ran long, so it stopped calling, and its wave 10 came at 9.1 min on seed 6
   // (tools/radium-w10-probe.js; 7.6 with the standing guess)
   defense: { want: w => 1 + Math.ceil(w / 2.5), level: w => 1.5 + w / 2.8, stand: fromFalls },
 };
+
+/* The coins of the cheapest new tower (not a far-pad kind) the town can build now. */
+export const newTowerCoins = t => Math.min(...Object.keys(TOWERS).filter(k => !TOWERS[k].long && towerOpen(t, k)).map(k => towerCost(t, k, 0).coins));
+export const RICH_WAVES = 10;
+/* A strategy with `rich` at one of a town's first RICH_WAVES waves, with a purse of at least that many new towers. */
+export const richNow = (S, t) => !!S.rich && t.wave <= RICH_WAVES && t.coins >= S.rich * newTowerCoins(t);
 
 /* Seconds a building may take to pay for itself and still come before the towers. */
 /* A buy this many times better, with its goods in the yard, is worth saving coins for. */
@@ -526,7 +535,8 @@ export function play(seed, minutes = MINUTES, strategy = 'active', watch = null,
   // also waits until a raider got through in the last two waves, once it has its first towers)
   // urgent: short of towers, a tower more than a level behind, or the vault below 60%
   const defend = (urgent = false) => {
-    const w = t.wave, want = S.want(w) + (r.bossLost || 0) + (S.wall ? Math.min(S.wall, r.wall || 0) : 0);
+    const w = t.wave, rich = richNow(S, t);
+    const want = (rich ? STRATEGIES.active.want(w) : S.want(w)) + (r.bossLost || 0) + (S.wall ? Math.min(S.wall, r.wall || 0) : 0);
     let lv = S.level(w, r) + bossExtra(t, r, S);
     // every pad full (no tower can be built anywhere): a strategy with a `full` curve raises its towers on it instead
     if (S.full && !options(t, standFor(S, t)).some(o => !o.up)) lv = Math.max(lv, S.full(w) + bossExtra(t, r, S));

@@ -517,6 +517,12 @@ export const EXPLAINERS = [
     when: h => h.wave >= 19, at: () => ({ el: '#wave' }),
   },
   {
+    id: 'radium-boss', town: 'radium', now: true, covers: ['boss:giant'],
+    title: 'The steam giant',
+    text: 'Wave 20 brings a steam giant. Its plates block most of each hit. At half health its boiler blows the plates off. Then it walks faster, and every hit hurts it more.',
+    when: h => h.wave >= 19, at: () => ({ el: '#wave' }),
+  },
+  {
     id: 'airship', town: 'mesa', now: true, covers: ['sky'],
     title: 'Airships',
     text: 'An airship is flying over your town. Only a Tesla Coil can hit it. Each airship that reaches your vault takes 2 hits off it. Tap an airship to see its health.',

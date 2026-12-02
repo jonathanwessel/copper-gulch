@@ -2187,6 +2187,17 @@ async function run() {
         const ropes = lo ? lo.ropes : null;
         out.pirate = { name: name0, shown: !bar.hidden, hiY: hi && hi.y, loY: lo && lo.y, low: !!pf.low, crew, ropes, same: lay(bar) === w0, others: others() === o0, w0, w1: lay(bar) };
         t.waves.foes = t.waves.foes.filter(f => f.id < 9000); t.waves.phase = 'break'; t.waves.timer = 999;
+        // the steam giant (Radium part 2c): the boss bar names it and keeps its width, it walks the road in its plates,
+        // and past half health its plates are off, with the bar and the top bar where they were
+        if (t.id === 'radium') {
+          const gmax = 1e9, gf = { id: 9202, kind: 'giant', lane: 0, hp: gmax, max: gmax, s: D.lanesOf(t)[0].length * .45, slow: 0, slowT: 0, frozenT: 1e9, poison: 0, poisonT: 0, rot: 0, eat: 0, brittle: 0 };
+          Object.assign(t.waves, { phase: 'wave', timer: 999, queue: [] }); t.waves.foes.push(gf); await wait(500);
+          const g0 = v.foeDrawn(9202), gw0 = lay(bar), go0 = others(), gname = (bar.querySelector('.bname') || {}).textContent;
+          gf.hp = gmax * .45; await wait(1200);
+          const g1 = v.foeDrawn(9202);
+          out.giant = { name: gname, shown: !bar.hidden, y: g0 && g0.y, plates0: g0 && g0.plates, plates1: g1 && g1.plates, stage: gf.stage || 0, same: lay(bar) === gw0, others: others() === go0 };
+          t.waves.foes = t.waves.foes.filter(f => f.id < 9000); t.waves.phase = 'break'; t.waves.timer = 999;
+        }
         return out;
       });
       if (town === 'mesa' && (!r.spot || r.spot.card !== 'airship' || !r.spot.shown || !r.spot.covers || r.spot.button || r.spot.strip > 1)) bad.push(name + ': the airship card\'s spotlight is not on the airship ' + JSON.stringify(r.spot));
@@ -2213,6 +2224,12 @@ async function run() {
         if (!(Math.abs(P.hiY - skyY) < .15)) bad.push(name + ': the pirate airship is not drawn in the sky ' + JSON.stringify(P));
         if (!P.low || !(P.loY < skyY - .6) || P.crew !== 4 || P.ropes !== true) bad.push(name + ': at half health the pirate airship did not sink with its crew on the road ' + JSON.stringify(P));
         if (!P.same || !P.others) bad.push(name + ': the pirate airship moved the boss bar or the top bar ' + JSON.stringify(P));
+        }
+        if (town === 'radium') {
+          const Gi = r.giant || {};
+          if (!Gi.shown || Gi.name !== 'Steam giant') bad.push(name + ': the boss bar does not name the steam giant ' + JSON.stringify(Gi));
+          if (!(Math.abs(Gi.y) < .2) || Gi.plates0 !== true || Gi.stage !== 1 || Gi.plates1 !== false) bad.push(name + ': the steam giant is not on the road in its plates, or kept them past half health ' + JSON.stringify(Gi));
+          if (!Gi.same || !Gi.others) bad.push(name + ': the steam giant moved the boss bar or the top bar ' + JSON.stringify(Gi));
         }
       }
       if (errs.length) bad.push(name + ' ' + town + ': ' + errs[0]);

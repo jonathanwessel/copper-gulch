@@ -228,6 +228,37 @@ FOE.skypirate = () => {
   root.userData.wheels = props;
   return root;
 };
+FOE.giant = () => {
+  // the steam giant (Radium Springs' boss from wave 20, part 2c): a tall steam walker. A riveted boiler lies along its
+  // back with a glowing furnace mouth in front, a stack, a cab at the rear with glowing side windows and a green radium
+  // tank, two arms with gun barrels, and two tall iron legs set wide of the boiler, so they show from the game's camera,
+  // that stride (userData.legs). Its plates are copper (bands round the boiler, shoulder plates), so from
+  // above it reads warm and not as the armored train's dark iron; they blow off at half health (userData.plates) and
+  // leave it dark, and its stack puffs steam from then on (src/render/battle.js).
+  const root = G(); root.userData = { barY: 2.1 }; // taller than the other bosses: its health bar sits clear over its tank from the game's high camera (fresh-eyes read: at 1.5 it crossed the cab)
+  root.add(part(k => {
+    k.box(0, .64, -.2, .4, .08, .5, 'ink');                                                                   // the hips
+    k.cyl(0, .88, -.32, .22, .66, 'iron', { rx: Math.PI / 2, seg: 10, mat: 'metal' });                        // the boiler
+    k.cyl(0, .88, .34, .23, .03, 'ironL', { rx: Math.PI / 2, seg: 10, mat: 'metal' });
+    k.box(0, .76, .37, .18, .1, .02, 'glowO', { mat: 'glow' });                                               // the furnace mouth
+    k.box(0, .74, -.66, .36, .36, .26, 'iron', { mat: 'metal' }); k.box(0, 1.1, -.66, .4, .04, .3, 'ironL', { mat: 'metal' }); // the cab
+    for (const sx of [-1, 1]) k.box(sx * .185, .92, -.66, .01, .08, .14, 'glowW', { mat: 'glow' });
+    k.cyl(0, 1.14, -.72, .06, .16, 'verd', { seg: 8, mat: 'glow' });                                          // the radium tank
+    for (const sx of [-1, 1]) { k.box(sx * .32, .72, -.05, .08, .08, .34, 'iron', { mat: 'metal' }); k.cyl(sx * .32, .76, .29, .035, .18, 'black', { rx: Math.PI / 2, seg: 6 }); } // arms and guns
+  }));
+  const plates = part(k => {
+    for (const z of [-.24, -.02, .2]) k.cyl(0, .88, z, .245, .06, 'copper', { rx: Math.PI / 2, seg: 10, mat: 'metal' });
+    for (const sx of [-1, 1]) k.box(sx * .27, .9, -.2, .06, .18, .46, 'copper', { mat: 'metal' });
+  });
+  root.add(plates); root.userData.plates = plates;
+  const stack = part(k => { k.cyl(0, 0, 0, .05, .28, 'black', { r2: .07, seg: 8 }); k.cyl(0, .26, 0, .08, .04, 'paintR', { seg: 8 }); });
+  stack.position.set(0, 1.08, .14); root.add(stack); root.userData.stack = stack;
+  root.userData.legs = [-1, 1].map(sx => {
+    const l = part(k => { k.box(0, -.66, 0, .12, .66, .14, 'ironL', { mat: 'metal' }); k.box(0, -.68, .05, .2, .06, .3, 'ink'); });
+    l.position.set(sx * .26, .68, -.18); root.add(l); return l;
+  });
+  return root;
+};
 function barrelBits(k) { k.cyl(-.1, .24, -.42, .06, .12, 'wood', { seg: 8 }); k.box(.1, .24, -.42, .1, .08, .08, 'woodL'); }
 
 export function makeFoe(kind) {

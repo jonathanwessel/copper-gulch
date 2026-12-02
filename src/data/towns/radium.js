@@ -2,8 +2,8 @@
    radium salts and radio tubes, then radios and rockets. Its Tube Works needs glass from Silver Falls, its Radio Works
    aluminum from Thunder Mesa, and its Rocket Works motors and fuel from Thunder Mesa (src/core/economy.js, ship).
    Founding it takes the University's fourth upgrade as well as a wave and coins. The road comes in part 1a (PLAN.md
-   M6b), the sky lane in part 2a, the static field that jams towers in part 2b, the Iron Colossus in part 2c, and its
-   outpost (Glowrock Camp) in part 3. Until then its bosses are the war wagon. */
+   M6b), the sky lane in part 2a, the static field that jams towers in part 2b, the steam giant in part 2c, and its
+   outpost (Glowrock Camp) in part 3. */
 export const RADIUM = {
   id: 'radium',
   name: 'Radium Springs',
@@ -23,7 +23,10 @@ export const RADIUM = {
   // Jammers from wave 12 (part 2b, the static field): every jamEvery-th raider, one wave after the first airships, so
   // the two new threats come one at a time
   waves: { pace: 70, rushMore: 6, airEvery: 5, airFrom: 11, jamEvery: 7, jamFrom: 12 },
-  boss: 'wagon', // the Iron Colossus comes in part 2c
+  // the steam giant from wave 20 (part 2c); the first boss, at wave 10, is still the war wagon, as in the Mesa, so every
+  // strategy's wave-10 gate stays the same
+  boss: 'giant',
+  bossAt: { 10: 'wagon' },
   research: ['deepbores', 'steamvents', 'glassblowers', 'leadwalls', 'spotters', 'bathhouse', 'nightshift'], // src/data/research.js
   researchOpens: 'saltworks',
   // founding it (src/core/empire.js): Thunder Mesa's best wave, the deeds of a Mesa charter, the University's fourth

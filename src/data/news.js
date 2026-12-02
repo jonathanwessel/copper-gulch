@@ -3,6 +3,14 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.02-3',
+    lines: [
+      'Radium Springs has its own boss from wave 20, the steam giant. It walks the road on two iron legs.',
+      'Its plates block most of each hit. At half health its boiler blows the plates off, and it walks faster.',
+      'Wave 10 in Radium Springs still brings the war wagon.',
+    ],
+  },
+  {
     v: '2026.12.02-2',
     lines: [
       'In Radium Springs the Goal now stays with you through the first airships.',

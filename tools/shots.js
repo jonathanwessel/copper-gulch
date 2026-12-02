@@ -572,6 +572,24 @@ const RADIUM = [
     if (hit.length) CG.play.openSpot(hit[hit.length - 1]);
     j.jamCd = 1;
   }],
+  // the steam giant (Radium part 2c), Radium's boss from wave 20: its card the first time, the giant on the road in its
+  // plates with its bar, then past half health with its plates off and steam from its stack
+  ['radium-giant-intro', async () => {
+    CG.play.close(); const t = CG.game.town; t.wave = 19; t.bestWave = Math.max(t.bestWave || 0, 18);
+    Object.assign(t.waves, { phase: 'break', timer: 999, hold: false, queue: [], foes: [] });
+    const { EXPLAINERS } = await import(new URL('src/data/explainers.js', location.href).href), seen = CG.game.shared.seen;
+    for (const e of EXPLAINERS) seen[e.id] = e.id !== 'radium-boss'; delete seen['radium-boss']; CG.game.cardAt = null; CG.coach.wake();
+    for (let i = 0; i < 60 && CG.coach.current !== 'radium-boss'; i++) await new Promise(r => setTimeout(r, 100));
+  }],
+  ['radium-giant', async () => {
+    CG.coach.dismiss(); CG.coach.wake(false);
+    const t = CG.game.town, D = await import(new URL('src/core/defense.js', location.href).href); CG.town.rig.reset(); t.wave = 20;
+    Object.assign(t.waves, { phase: 'wave', timer: 999, queue: [], foes: [] });
+    const road = D.lanesOf(t)[0], max = D.wavesOf(t).hp(20) * 400;
+    const p = { id: 9500, kind: 'giant', lane: 0, hp: max * .8, max, s: road.length * .6, slow: 0, slowT: 0, frozenT: 0, poison: 0, poisonT: 0, rot: 0, eat: 0, brittle: 0 };
+    t.waves.foes.push(p); window.__giant = p; await new Promise(r => setTimeout(r, 900));
+  }],
+  ['radium-giant-vent', async () => { const p = window.__giant; if (p) p.hp = p.max * .44; await new Promise(r => setTimeout(r, 1800)); }],
 ];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const ONLY = process.argv[3]; // optional: only this run (gulch, outpost, ridge, falls, mesa or radium)
