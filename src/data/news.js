@@ -3,6 +3,12 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.01-6',
+    lines: [
+      'On the map, a town that is fighting or needs you keeps its label, even with a town card open. Quieter places make room for it.',
+    ],
+  },
+  {
     v: '2026.12.01-5',
     lines: [
       'Airships now fly over Radium Springs from wave 11. They come out of a storm cloud in the north-west.',

@@ -555,7 +555,15 @@ const srv = await start(0), b = await chromium.launch(), wrote = [], errs = [];
 /* Each shot also records where the wave bar sits: the top-left block (place, wave bar, Pause, goal) never moves from
    screen to screen at one size (review of 2026.11.20-11: it sat 20 to 45 px lower beside a taller side column). */
 const waveTops = {};
+/* A map shot holds the game (a hold of its own, so no Paused banner) from just before its picture until its checks end,
+   so the picture and every check read one state: a place's label follows whether it is fighting, and a wave that
+   started or ended between the picture and the label check gave a different verdict from run to run (clarity fix 8al) */
 async function shot(pg, f, size) {
+  const froze = await pg.evaluate(() => !!(window.CG && CG.map && CG.mapui && document.querySelector('.mapui')) && (CG.map.pause('shots', true), true));
+  if (froze) await sleep(600); // the labels' search runs four times a second: two more at the held state
+  try { await shotNow(pg, f, size); } finally { if (froze) await pg.evaluate(() => CG.map && CG.map.pause('shots', false)).catch(() => {}); }
+}
+async function shotNow(pg, f, size) {
   await pg.screenshot({ path: f }); wrote.push(f);
   const top = await pg.evaluate(() => { const w = document.getElementById('wave'), r = w && w.getBoundingClientRect(); return r && r.height > 0 && getComputedStyle(w).visibility !== 'hidden' ? Math.round(r.top) : null; });
   if (top !== null) (waveTops[size] ||= []).push([path.basename(f), top]);
@@ -649,23 +657,23 @@ async function shot(pg, f, size) {
     }
     return out.join(', ');
   });
-  // Places left with no room for any label (none since clarity fix 8ah, which frames a crowded map round the open card:
-  // in mesa-map and tarseep-map, phone and landscape, Tar Seep, Silver Falls and Iron Ridge had none). A miss fails.
-  // map-retry-land is a near tie, not a crowded view: the Capital's only spot is below it, 10 px off the Gulch's label
-  // against an 8 px gap, and it failed in two full runs and passed in a probe of the same build (box 8aj, the check's luck)
-  // radium-sight-land and falls-map-phone (2026.11.30-4, with the fifth town's site on the map): a busy place hides while
-  // a calmer one keeps its full label in the only spot it had (the Mesa's "Wave in 0:13" in the Gulch's, in radium-sight),
-  // twice each; three more went the same way until an unfounded town's map box became its camp's. Box 8am fixes the
-  // placement, then these come off. In radium-sight-land since 2026.11.30-6 the founding card has a deeds row, and the
-  // taller card covers most of Silver Falls; its river edge stays in view with no free spot for its label (box 8am)
-  // radium-map-land (2026.12.01-5): the Gulch, or the Falls and the Mesa, hide from run to run, on the last release's
-  // build too (run side by side in a worktree), the same placer luck as 8am's shots
-  const LEFT = { 'radium-map-land.png': ['gulch has no label', 'falls has no label', 'mesa has no label'], 'map-retry-land.png': ['capital has no label'], 'radium-sight-land.png': ['gulch has no label', 'falls has no label'], 'falls-map-phone.png': ['sandybend has no label'] };
+  // Places left with no room for any label: none since clarity fix 8al, which settles the trial where the frames draw it,
+  // pins a quieter label to another side when a louder one has no spot, and holds the game for each map shot. The list
+  // took shots that missed with a cause until then (map-retry-land, radium-sight-land, radium-map-land, falls-map-phone).
+  // A miss fails; a shot named here with a cause is noted when it passes, to be taken off.
+  const LEFT = {};
   if (loud) {
     const known = LEFT[path.basename(f)] || [], left = loud.split(', ').filter(x => !known.includes(x));
     if (left.length) errs.push(size + ': ' + path.basename(f) + ' map labels: ' + left.join(', '));
   }
   for (const k of LEFT[path.basename(f)] || []) if (!loud.split(', ').includes(k)) console.log('note: ' + path.basename(f) + ' ' + k + ' no longer, take it off LEFT');
+  // a map label nearer another place than its own reads as that place's name (smoke measures it at the home view only;
+  // clarity fix 8al (2): Thunder Mesa's cut by Iron Ridge in tarseep-map-land, Tar Seep's nearer Thunder Mesa in
+  // mesa-map-desk). Read in every map shot, it found ten shots in the Ridge and Falls runs (map-land: Pine Hollow's label
+  // over Iron Ridge's edge and the Ridge's under it, read as swapped), so it prints a note until box 8au fixes the
+  // placement and makes it a gate
+  const near = await pg.evaluate(() => (CG.mapui && CG.mapui.cover && document.querySelector('.mapui') ? CG.mapui.cover().near : []).join(', '));
+  if (near) console.log('note: ' + size + ' ' + path.basename(f) + ' map labels nearer another place (' + near + ')');
   // a tower card's Sell price is real: a shot that sets a tower's level by hand counts its spend too (seen three
   // times: a level-4 Mortar sold for 240 like a new one, 2026.11.19-5; a level-6 Storm Coil for 54 like a level 4,
   // clarity fix 8x). Half the list price is the floor, since research and perks make towers cheaper

@@ -191,8 +191,8 @@ export function inwardness(label, mid, hub) {
   const ux = label.x - mid.x, uy = label.y - mid.y, vx = hub.x - mid.x, vy = hub.y - mid.y, n = Math.hypot(ux, uy) * Math.hypot(vx, vy);
   return n > 1e-6 ? (ux * vx + uy * vy) / n : 0;
 }
-export function spotBadges(rs, boxes, { W = 400, H = 800, gap = BADGE_GAP, avoid = [], first = null, last = {}, passes = 3, hub = null, bar = [] } = {}) {
-  const on = Object.values(boxes).filter(Boolean).map(q => ({ q, c: clip(q, W, H) }));
+export function spotBadges(rs, boxes, { W = 400, H = 800, gap = BADGE_GAP, avoid = [], first = null, last = {}, passes = 3, hub = null, bar = [], open = null, pin = {} } = {}) {
+  const on = Object.values(boxes).filter(Boolean).map(q => ({ q, c: clip(q, W, H) })), openBox = open ? boxes[open] : null;
   const order = rs.slice().sort((a, b) => (b === first) - (a === first) || b.y - a.y);
   // each label's places to try, worked out once from its old place and its town's box
   const spots = new Map(order.map(r => {
@@ -211,7 +211,9 @@ export function spotBadges(rs, boxes, { W = 400, H = 800, gap = BADGE_GAP, avoid
   const pick = (r, others) => {
     const { B, cx, cy, tries } = spots.get(r);
     let best = null;
+    // a pinned label tries only its pinned side (trialLabels' search below)
     for (const [side, [x0, y0]] of Object.entries(tries)) {
+      if (pin[r.id] && pin[r.id] !== side && tries[pin[r.id]]) continue;
       const x = Math.max(r.w / 2 + 4, Math.min(x0, W - r.w / 2 - 4));
       // judged where the lift will put it: a spot under the top bar (bar, as liftBadges takes it) moves down below it with
       // the lift's gap (2026.11.30-5: Tar Seep's left spot was free 5 px under the bar, and the push took it into Mesa's gap)
@@ -222,6 +224,9 @@ export function spotBadges(rs, boxes, { W = 400, H = 800, gap = BADGE_GAP, avoid
       for (const { q, c } of on) {
         cost += area(me, c) * (q === B ? 1.5 : 1);
         if (q.x > me.l - 6 && q.x < me.r + 6 && q.y > me.t - 6 && q.y < me.b + 6) cost += 2e4; // a town's middle, the dome
+        // the open place past a corner of its box, where a label hides, costs as much as a middle (clarity fix 8al: the
+        // Gulch's label below it on the open Radium Springs, cheap here and trouble in the trial, so it hid in radium-map)
+        if (q === openBox && q !== B && onOpenEdge(me, q)) cost += 2e4;
         // a label nearer another place than its own reads as that place's name (review of 2026.11.21-6: Silver Falls
         // over the Gulch's loop, the Capital inside Iron Ridge's ring, Copper Gulch on Dry Creek)
         if (q !== B) { const d = gapTo(me, q); if (d < own + 14) cost += 4000 + (own + 14 - d) * 150; }
@@ -285,16 +290,19 @@ export function labelRank({ s = null, needs = false, ready = false, locked = fal
    Returns a Set of the indexes that show their name alone. */
 export function pickSmall(cand, ranks, ys, near, shrink, clash, grow = null) {
   const out = new Set(), rank = i => ranks[i] || 0;
-  for (let k = 0; k <= cand.length; k++) {
-    const hit = clash().filter(i => cand.includes(i) && !out.has(i));
-    if (!hit.length) break;
-    const low = Math.min(...hit.map(rank));
-    const quiet = cand.filter(i => !out.has(i) && rank(i) < low && hit.some(j => near(i, j)));
-    const pool = quiet.length ? quiet : hit.filter(i => rank(i) === low);
-    // the quietest first, then the farther town (higher on screen), as the lift lets the nearer one keep its place
-    const i = pool.reduce((a, b) => (rank(b) < rank(a) || (rank(b) === rank(a) && ys[b] < ys[a]) ? b : a));
-    out.add(i); shrink(i);
-  }
+  const giveWay = () => {
+    for (let k = 0; k <= cand.length; k++) {
+      const hit = clash().filter(i => cand.includes(i) && !out.has(i));
+      if (!hit.length) break;
+      const low = Math.min(...hit.map(rank));
+      const quiet = cand.filter(i => !out.has(i) && rank(i) < low && hit.some(j => near(i, j)));
+      const pool = quiet.length ? quiet : hit.filter(i => rank(i) === low);
+      // the quietest first, then the farther town (higher on screen), as the lift lets the nearer one keep its place
+      const i = pool.reduce((a, b) => (rank(b) < rank(a) || (rank(b) === rank(a) && ys[b] < ys[a]) ? b : a));
+      out.add(i); shrink(i);
+    }
+  };
+  giveWay();
   // a label that gave way and freed nothing gets its full size back: the loudest and nearest first, kept full when no
   // full label lands on trouble with it (8ad: the Capital and Sandy Bend shrank for Silver Falls, which still had no room)
   if (grow && out.size) {
@@ -303,10 +311,96 @@ export function pickSmall(cand, ranks, ys, near, shrink, clash, grow = null) {
       out.delete(i); grow(i);
       if (clash().some(j => cand.includes(j) && !out.has(j))) { out.add(i); shrink(i); }
     }
-    clash(); // the trial placed again at the final sizes
+    // the trial placed again at the final sizes, and judged there: the placer keeps each label's last side, so this
+    // placing can differ from the one each grow was judged by, and a full label landed on trouble no one judged (clarity
+    // fix 8al: the Gulch's full label on the open Radium Springs in radium-map, landscape)
+    giveWay();
   }
   return out;
 }
+/* The full-size trial (clarity fixes 8c, 8ad, 8al): which labels show their name alone, and where each label goes at its
+   final size, judged where the lift puts it and by the open card's rule. Pure, so a test replays a map captured from a
+   shot (`CG.mapui.trial().input`).
+   rs: [{ id, x, y, full: [w, h], small: [w, h], rank }]; cand: the indexes that may give way; first: the open place's
+   index or -1; open: its id; sides: the trial's last sides (updated); keep: a Set of ids already worked out to be small
+   (places them without the search). Returns { small: Set of ids, trial, judged } (judged: the trial after the lift). */
+/* How many times the trial places the labels again at most, waiting for their sides to settle. */
+export const SETTLE = 5;
+export function trialLabels(rs, cand, { boxes, W, H, avoid = [], bar = [], hub = null, first = -1, open = null, sides = {}, keep = null, pins = null }) {
+  const trial = rs.map(r => ({ id: r.id, x: r.x, y: r.y, w: r.full[0], h: r.full[1] }));
+  let pin = { ...(pins || {}) };
+  const pts = rs.map(r => ({ x: r.x, y: r.y, w: r.full[0], h: r.full[1] }));
+  let judged = trial;
+  const clash = () => {
+    // placed again until no label changes side: the placer keeps each label's last side, so one placing is not where the
+    // next frame lands, and the search judged a layout no frame drew (clarity fix 8al: the Gulch clear in the search and
+    // on trouble, so hidden, in every frame after it, radium-map and radium-sight in landscape)
+    // Each placing starts from the towns' own points, as every frame does: the placer tries a label's current spot as its
+    // far side, so a trial that kept the last placing's spots judged places no frame could reach (8al, the same shots)
+    for (let n = 0; n < SETTLE; n++) {
+      const was = trial.map(r => sides[r.id]);
+      trial.forEach((r, i) => { r.x = rs[i].x; r.y = rs[i].y; });
+      spotBadges(trial, boxes, { W, H, gap: BADGE_GAP, avoid, first: first >= 0 ? trial[first] : null, last: sides, hub, bar, open, pin });
+      if (trial.every((r, i) => r.side === was[i])) break;
+    }
+    judged = trial.map(r => ({ ...r }));
+    liftBadges(judged, bar, BADGE_GAP, { W, first: first >= 0 ? judged[first] : null });
+    return judged.map((r, i) => i).filter(i => trialClash(judged[i], judged, boxes, avoid, BADGE_GAP, open));
+  };
+  const shrink = i => { trial[i].w = rs[i].small[0]; trial[i].h = rs[i].small[1]; };
+  if (keep) {
+    rs.forEach((r, i) => { if (keep.has(r.id)) shrink(i); });
+    clash();
+    return { small: keep, pins: pin, trial, judged };
+  }
+  // a quieter label gives way to a louder one when their towns are close, or when its label lies in the louder place's
+  // room, within a full label's height of it (clarity fix 8al: the Mesa's and the Capital's labels took the Gulch's spots
+  // above and below it in radium-sight, landscape, and the Gulch, which needs you, had none)
+  const inRoom = (i, j) => { const q = boxes[rs[j].id]; return !!q && gapTo(badgeBox(judged[i]), clip(q, W, H)) < rs[j].full[1]; };
+  const got = pickSmall(cand, rs.map(r => r.rank), rs.map(r => r.y), (i, j) => closeBadges(pts[i], pts[j]) || inRoom(i, j), shrink, clash,
+    i => { trial[i].w = rs[i].full[0]; trial[i].h = rs[i].full[1]; });
+  // A label that is fighting or needs you and still lands on trouble: the placer takes each label's cheapest side in turn,
+  // so a label placed first can take the only spot of a louder one beside it. Each label in its room (and the label
+  // itself) is tried pinned to each of its other sides, and a pin stays when it leaves less trouble, louder trouble
+  // counting more (clarity fix 8al: the Mesa's label on the Gulch's only spot in radium-map, landscape, the Gulch hidden)
+  const score = bad => bad.reduce((a, i) => a + 10 ** rs[i].rank, 0);
+  let bad = clash(), now = score(bad);
+  // the last search's pins are where this one starts (the sweep below took 4 ms of the 5 in radium-map, four times a
+  // second), and they go as soon as they stop helping: placed without them, the labels are no worse off
+  if (Object.keys(pin).length) {
+    for (const id of Object.keys(pin)) {
+      const was = pin; pin = { ...pin }; delete pin[id];
+      const sc = score(clash());
+      if (sc <= now) now = sc; else pin = was;
+    }
+    bad = clash(); now = score(bad);
+  }
+  for (let round = 0; round < 2; round++) {
+    const loud = bad.filter(i => cand.includes(i) && rs[i].rank >= 2);
+    if (!loud.length) break;
+    let best = null;
+    // the first pin that leaves no loud label on trouble ends the search: it runs four times a second, and a full sweep
+    // took 10 ms on a desktop (40 on a phone slowed 4 times) in radium-map
+    const clear = 100;
+    search: for (const i of loud) for (let j = 0; j < rs.length; j++) {
+      if (j === first || (j !== i && !inRoom(j, i)) || pin[rs[j].id]) continue;
+      const at = judged[j].side;
+      for (const side of PIN_SIDES) {
+        if (side === at) continue;
+        const was = pin; pin = { ...pin, [rs[j].id]: side };
+        const sc = score(clash());
+        if (sc < now && (!best || sc < best.sc)) best = { sc, pin };
+        pin = was;
+        if (best && best.sc < clear) break search;
+      }
+    }
+    if (!best) break;
+    pin = best.pin; bad = clash(); now = score(bad);
+  }
+  return { small: new Set([...got].map(i => rs[i].id)), pins: pin, trial, judged };
+}
+/* The sides a label can be pinned to (spotBadges' tries). */
+const PIN_SIDES = ['far', 'above', 'below', 'aboveleft', 'aboveright', 'belowleft', 'belowright', 'left', 'right'];
 /* Whether a label (x center, y bottom, w, h) lies on its own place: over its middle or over a fifth of its box on screen. */
 export function onOwn(r, box, W = Infinity, H = Infinity) {
   if (!box) return false;
@@ -606,7 +700,7 @@ export function mountMap(root, game, view, shell) {
   // and its size with its name alone, for the trial (clarity fix 8ad: a label that gives way frees only that much room)
   const smallSz = {};
   // the labels that last gave way (pickSmall), what they were worked out for, and whether to work them out again
-  let smallIds = null, smallKey = '', retrial = true;
+  let smallIds = null, smallPins = null, smallKey = '', retrial = true;
   const smallOf = r => {
     if (!smallSz[r.id]) { const b = r.B.b, was = b.classList.contains('small'); if (!was) b.classList.add('small'); smallSz[r.id] = [b.offsetWidth, b.offsetHeight]; if (!was) b.classList.remove('small'); }
     return smallSz[r.id];
@@ -675,26 +769,17 @@ export function mountMap(root, game, view, shell) {
     // where the full one has no room, not nothing (8ad: Iron Ridge fighting, with no label at a desktop, the Gulch's card open)
     const cand = cardBox ? shown.map((r, i) => i).filter(i => shown[i] !== first) : [...crowd];
     if (cand.length) {
-      const trial = shown.map(r => ({ id: r.id, x: r.x, y: r.y, w: fullOf(r)[0], h: fullOf(r)[1] }));
-      const pts = shown.map(r => ({ x: r.x, y: r.y, w: fullOf(r)[0], h: fullOf(r)[1] }));
-      let judged = trial;
-      const clash = () => {
-        spotBadges(trial, boxes, { W, H, gap: BADGE_GAP, avoid, first: first ? trial[shown.indexOf(first)] : null, last: trialSides, hub, bar });
-        judged = trial.map(r => ({ ...r }));
-        liftBadges(judged, bar, BADGE_GAP, { W, first: first ? judged[shown.indexOf(first)] : null });
-        return judged.map((r, i) => i).filter(i => trialClash(judged[i], judged, boxes, avoid, BADGE_GAP, openId));
-      };
-      const shrink = i => { const sm = smallOf(shown[i]); trial[i].w = sm[0]; trial[i].h = sm[1]; };
+      const rs = shown.map(r => ({ id: r.id, x: r.x, y: r.y, full: fullOf(r), small: smallOf(r), rank: r.B.rank || 0 }));
       // which labels give way is worked out four times a second (with the measure), or when the labels shown or the open
       // card change; each frame between places the labels at those sizes once, so the search never runs every frame
       const key = shown.map(r => r.id).join() + '|' + (openId || '') + '|' + !!cardBox;
-      if (retrial || key !== smallKey || !smallIds) {
-        const got = pickSmall(cand, shown.map(r => r.B.rank || 0), shown.map(r => r.y), (i, j) => closeBadges(pts[i], pts[j]), shrink, clash,
-          i => { const fu = fullOf(shown[i]); trial[i].w = fu[0]; trial[i].h = fu[1]; });
-        smallIds = new Set([...got].map(i => shown[i].id)); smallKey = key; retrial = false;
-      } else { shown.forEach((r, i) => { if (smallIds.has(r.id)) shrink(i); }); clash(); }
+      const search = retrial || key !== smallKey || !smallIds;
+      const opts = { boxes, W, H, avoid, bar, hub, first: first ? shown.indexOf(first) : -1, open: openId, sides: trialSides, keep: search ? null : smallIds, pins: key === smallKey ? smallPins : null };
+      const input = search ? JSON.parse(JSON.stringify({ rs, cand, ...opts, keep: null, pins: null })) : null; // for probes, as it was before the search
+      const { small, pins, trial, judged } = trialLabels(rs, cand, opts);
+      if (search) { smallIds = small; smallPins = pins; smallKey = key; retrial = false; }
       crowd = new Set(shown.map((r, i) => i).filter(i => smallIds.has(shown[i].id)));
-      lastTrial = { trial: judged, crowd: [...crowd].map(i => trial[i].id), ranks: Object.fromEntries(shown.map(r => [r.id, r.B.rank || 0])), boxes, avoid };
+      lastTrial = { trial: judged, crowd: [...crowd].map(i => trial[i].id), ranks: Object.fromEntries(shown.map(r => [r.id, r.B.rank || 0])), boxes, avoid, input: input || (lastTrial && lastTrial.input) };
       // the trial's last placing has every label at its final size, so the real labels take its spots: placed again on
       // their own they could land elsewhere, on trouble the trial had cleared (8ad: Iron Ridge hid at a desktop). They take
       // its sizes too: a hidden label is never measured again, so the size it had when it hid (full) kept it hidden
@@ -705,7 +790,7 @@ export function mountMap(root, game, view, shell) {
     // coins of labels with room round them (clarity fix 8g; the trial came later, in clarity fix 8c)
     shown.forEach((r, i) => { const c = crowd.has(i); if (r.B.b.classList.contains('small') !== c) r.B.b.classList.toggle('small', c); });
     // each label beside its town, off the towns' middles and the Capital's dome (reviews of 2026.11.21-5)
-    if (!cand.length) spotBadges(shown, boxes, { W, H, gap: BADGE_GAP, avoid, first, last: sides, hub, bar });
+    if (!cand.length) spotBadges(shown, boxes, { W, H, gap: BADGE_GAP, avoid, first, last: sides, hub, bar, open: openId });
     placed = shown;
     for (const r of liftBadges(shown, bar, BADGE_GAP, { W, first })) {
       // a label the open card would cut in half hides under it (review of 2026.11.19-5: Dry Creek and Sandy Bend cut off)
