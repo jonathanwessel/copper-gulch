@@ -296,7 +296,7 @@ async function run() {
         const batched = { want, placed, ...fb.stats() };
         const d0 = v.shadowDraws, f0 = v.frames; await wait(1000); const rate = (v.shadowDraws - d0) / Math.max(1, v.frames - f0);
         const t = CG.game.town, d1 = v.shadowDraws; t.buildings.camp = (t.buildings.camp || 0) + 1; await wait(700);
-        return { seen, batched, blobs: v.battle.blobs.count, cast, auto: sm.autoUpdate, rate: +rate.toFixed(2), redrawn: v.shadowDraws > d1 };
+        return { seen, batched, blobs: v.battle.blobs.count + v.battle.skyBlobs.count, cast, auto: sm.autoUpdate, rate: +rate.toFixed(2), redrawn: v.shadowDraws > d1 };
       });
       if (shade.seen && shade.blobs < shade.seen) bad.push('a raider has no soft shadow under it: ' + JSON.stringify(shade));
       // perf headroom box (2026.11.27-5): raiders drawn in batches must all be drawn, each part where its raider is
@@ -1583,7 +1583,7 @@ async function run() {
       }));
       // the look pass (M5b): no plate under any town, a surveyors' camp on land not open yet, dirt roads before the Rail Office
       if (m.land.plates || !m.land.camps.includes('falls') || !m.land.camps.includes('sandybend') || m.kind !== 'road') bad.push('the map land is wrong (' + JSON.stringify(m.land) + ', ' + m.kind + ')');
-      if (m.canvases !== 1 || m.town || m.dio !== 'gulch,pinehollow,ridge' || m.routes !== 'gulch>ridge' || m.badges !== 'capital,drycreek,gulch*,pinehollow,ridge,sandybend,falls,tarseep,mesa,radium' || !m.pause || !/\d/.test(m.coins) || m.back !== 'Back to Copper Gulch') bad.push('the map is wrong (' + JSON.stringify(m) + ')' + (m.badges.split(',').length < 10 ? ' labels ' + JSON.stringify(await page.evaluate(() => ({ W: innerWidth, H: innerHeight, l: Object.fromEntries(Object.entries(CG.mapui.labels()).filter(([, v]) => v.hidden)), boxes: Object.fromEntries(Object.entries((CG.mapui.trial() || {}).boxes || {}).map(([k, b]) => [k, b && [b.l, b.t, b.r, b.b].map(Math.round)])) }))) : '')); // a hidden label prints why (2026.11.30-5: Tar Seep hid in landscape on every run)
+      if (m.canvases !== 1 || m.town || m.dio !== 'gulch,pinehollow,ridge' || m.routes !== 'gulch>ridge' || m.badges !== 'capital,drycreek,gulch,pinehollow,ridge,sandybend,falls,tarseep,mesa,radium' || !m.pause || !/\d/.test(m.coins) || m.back !== 'Back to Copper Gulch') bad.push('the map is wrong (' + JSON.stringify(m) + ')' + (m.badges.split(',').length < 10 ? ' labels ' + JSON.stringify(await page.evaluate(() => ({ W: innerWidth, H: innerHeight, l: Object.fromEntries(Object.entries(CG.mapui.labels()).filter(([, v]) => v.hidden)), boxes: Object.fromEntries(Object.entries((CG.mapui.trial() || {}).boxes || {}).map(([k, b]) => [k, b && [b.l, b.t, b.r, b.b].map(Math.round)])) }))) : '')); // a hidden label prints why (2026.11.30-5: Tar Seep hid in landscape on every run)
       bad.push(...(await check(page)).map(b => 'map: ' + b));
       // no label covers more than a third of its own town, or any town's middle (two reviews of 2026.11.21-5: on a phone
       // the labels covered the Capital, the falls and most of Iron Ridge)

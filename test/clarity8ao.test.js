@@ -39,7 +39,8 @@ test('the upgrades row says the Capital and holds the next upgrade cost', () => 
   const g = mesa('ao3', { nodes: 2 }), r = lockedRules(g, 'radium').rules.find(x => x.kind === 'nodes');
   const nr = nodesRow(g, r);
   assert.equal(nr.where, 'In the Capital');
-  assert.ok(nr.next && nr.next.need > 0, 'the next upgrade cost shows once the University stands');
+  // since 8av item 4 the cost shows only while the Influence is short
+  if (nr.next) assert.ok(nr.next.need > 0 && !nr.next.ok && nr.next.have < nr.next.need, 'a cost in the row is one the player is short of');
   const done = lockedRules(mesa('ao4'), 'radium').rules.find(x => x.kind === 'nodes');
   assert.equal(nodesRow(mesa('ao4'), done).next, null, 'no cost once the upgrades are done');
 });

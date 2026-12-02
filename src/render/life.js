@@ -7,7 +7,7 @@
    leaves the road, so nothing on the road is mistaken for a raider. How much shows depends on the graphics tier. */
 import * as THREE from 'three';
 import { Kit, MAT } from './kit.js';
-import { WalkGrid, walkNodes, tumbleLane, blocker, seeded } from './life-plan.js';
+import { WalkGrid, walkNodes, tumbleLane, blocker, seeded, birdSize } from './life-plan.js';
 import { makePath, pointAt } from '../core/path.js';
 
 // how many of each by graphics tier (the wagon is one); low keeps a few, so a weak phone still sees a town that lives
@@ -203,7 +203,10 @@ export class Life {
       const x = b.cx + Math.cos(b.a) * b.r, z = b.cz + Math.sin(b.a) * b.r, y = b.y + Math.sin(t * .4 + b.ph) * .3;
       const flapping = Math.sin(t * .45 + b.ph) > -.2, flap = flapping ? Math.sin(t * 11 + b.ph) : .35;
       const yaw = Math.atan2(-Math.sin(b.a) * Math.sign(b.w), Math.cos(b.a) * Math.sign(b.w));
-      _p.set(x, y, z); _e.set(0, yaw, Math.sign(b.w) * .25, 'YXZ'); _q.setFromEuler(_e); _s.set(1, flap, 1);
+      // a bird near the camera shrinks away (birdSize, clarity fix 8at): this.eye is the camera's place, set each frame
+      const e = this.eye, k = e ? birdSize(Math.hypot(x - e.x, y - e.y, z - e.z)) : 1;
+      if (k <= 0) { this.birdM.setMatrixAt(i, HIDE); return; }
+      _p.set(x, y, z); _e.set(0, yaw, Math.sign(b.w) * .25, 'YXZ'); _q.setFromEuler(_e); _s.set(k, flap * k, k);
       _m.compose(_p, _q, _s); this.birdM.setMatrixAt(i, _m);
     });
     this.birdM.count = Math.min(MAXB, n.birds); this.birdM.visible = n.birds > 0;

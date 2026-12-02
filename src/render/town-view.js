@@ -98,7 +98,7 @@ export function startTownView(canvas, game, { onTap = () => {}, onFrame = () => 
     /* How a raider is drawn: its height, whether it shows, and whether it flies (smoke: airships at the sky lane's height). */
     // ropes: the pirate airship's crew ropes show (part 2c), null for a raider that has none
     // plates: a boss's armor plates show (the train, the steam giant: they come off at its stage), null when it has none
-    foeDrawn: id => { const u = battle.foes.get(id), d = u && u.obj.userData; return u ? { y: u.obj.position.y, visible: u.obj.visible, air: !!d.air, shadows: battle.blobs.count, ropes: d.ropes ? d.ropes.visible : null, plates: d.plates ? d.plates.visible : null } : null; },
+    foeDrawn: id => { const u = battle.foes.get(id), d = u && u.obj.userData; return u ? { y: u.obj.position.y, visible: u.obj.visible, air: !!d.air, shadows: battle.blobs.count + battle.skyBlobs.count, ropes: d.ropes ? d.ropes.visible : null, plates: d.plates ? d.plates.visible : null } : null; },
     /* The lanes' entrances drawn on this board (smoke: the sky lane's cloud bank). */
     entrances: () => board.entrances.map(e => ({ sky: !!e.sky, kind: e.kind, puffs: e.puffs.length })),
     /* Where a building's workers stand on screen while they are called to arms, or null. */
@@ -128,6 +128,8 @@ export function startTownView(canvas, game, { onTap = () => {}, onFrame = () => 
     const levels = stepped || !lastLevels ? JSON.stringify(town.buildings) : lastLevels;
     if (levels !== lastLevels) { board.sync(); lastLevels = levels; const f = board.focus(); rig.frame(f.x, f.z, f.w, f.d); }
     if (board.life.tier !== v.tier) board.life.setTier(v.tier);
+    // the birds shrink away near the camera (clarity fix 8at): the board sits at the world's origin, so its own places
+    board.life.eye = v.cam.position;
     board.update(dt, t, id => !town.starved[id], rig.c, town.waves.foes.length > 0);
     const towers = stepped || !lastTowers ? town.towers.map(x => x.spot + x.kind + x.level + x.path + (x.fork || '')).join() : lastTowers;
     if (towers !== lastTowers) { battle.sync(); lastTowers = towers; }

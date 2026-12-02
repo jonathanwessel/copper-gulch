@@ -228,7 +228,7 @@ test('clarity fixes 8q and 8r: the price rows, the Capital label and the red lin
 test('the Mesa strip asks for Tesla Coils before the airships', async () => {
   const { TESLA_WORDS } = await import('../src/data/goals.js');
   assert.deepEqual(TESLA_WORDS, {
-    text: 'Tap a stone pad and build a Tesla Coil', done: 'Tesla Coil built',
+    text: 'Build a Tesla Coil to stop airships at wave 11', done: 'Tesla Coil built',
     path: 'Raise a Tesla Coil to level 5, pick its upgrade', pathDone: 'Tesla Coil upgrade picked',
     pirate: 'Stop the pirate airship at wave 20', pirateDone: 'Pirate airship stopped',
     giant: 'Stop the steam giant at wave 20', giantDone: 'Steam giant stopped',

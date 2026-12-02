@@ -8,7 +8,8 @@ import { wallUpsWords } from '../src/ui/lost.js';
 import { textIssues } from '../tools/audit.js';
 
 test('8ai (5): the card lines say what happens, not how it works', () => {
-  assert.equal(CAPITAL_ABOUT, 'Goods sent here earn coins and Influence for upgrades in every town.');
+  // reworded by clarity fix 8av item 5 into the form every place card leads with
+  assert.equal(CAPITAL_ABOUT, 'Buys goods from your towns for coins and Influence.');
   assert.doesNotMatch(CAPITAL_ABOUT, /which/);
   // the wall counts upgrades, as the strip's "0 / 8 upgrades" does, never "8 times" (8 upgrades or 8 each?)
   const t = { lost: { ups: 0 } };

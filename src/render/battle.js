@@ -82,6 +82,10 @@ export class Battle {
     // a soft shadow under each raider, drawn over the road (which pulls itself toward the camera too)
     this.blobs = blobMesh(FOE_BLOBS, .8); this.blobs.material.polygonOffsetFactor = -6; this.blobs.renderOrder = 1;
     this.blobs.count = 0; this.blobs.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.group.add(this.blobs);
+    // an airship's shadow, lighter and softer than a raider's: at the raiders' darkness it read as a hole or an oil stain
+    // on the road (clarity fix 8at item 2)
+    this.skyBlobs = blobMesh(FOE_BLOBS, .32, 1); this.skyBlobs.material.polygonOffsetFactor = -6; this.skyBlobs.renderOrder = 1; this.skyBlobs.name = 'skyBlobs';
+    this.skyBlobs.count = 0; this.skyBlobs.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.group.add(this.skyBlobs);
     // every hurt raider's health bar in one draw call: a dark back and its red fill as two copies each, drawn far to
     // near so a nearer bar lies over a farther one, as the separate meshes did (perf headroom box, 2026.11.27-5: two
     // draw calls a raider, 50 of them in a busy Mesa wave)
@@ -354,14 +358,16 @@ export class Battle {
     this.drawBars(cam);
     // a soft round shadow under every raider in sight, in one draw call, so raiders need no sun shadow (that redrew the
     // shadow map every frame of a wave: Room on the Silver Falls script gate, 2026.11.21-4)
-    let nb = 0;
+    let nb = 0, ns = 0;
     for (const u of this.foes.values()) {
       if (!u.obj.visible || nb >= FOE_BLOBS) continue;
       const air = !!u.obj.userData.air && !(u.lowK > .5), w = u.boss ? 1.7 : air ? 1.25 : .95; // an air boss brought low throws a round shadow under it
       // an airship's shadow lies on the ground far under it, long like its gas bag (part 2b)
-      _bm.compose(_bp.set(u.obj.position.x, air ? .04 : Math.max(0, u.obj.position.y) + .04, u.obj.position.z), _bq.setFromAxisAngle(_up, u.obj.rotation.y), _bs.set(air ? w * .6 : w, 1, air ? w * 1.4 : w)); this.blobs.setMatrixAt(nb++, _bm);
+      _bm.compose(_bp.set(u.obj.position.x, air ? .04 : Math.max(0, u.obj.position.y) + .04, u.obj.position.z), _bq.setFromAxisAngle(_up, u.obj.rotation.y), _bs.set(air ? w * .7 : w, 1, air ? w * 1.5 : w));
+      if (air) this.skyBlobs.setMatrixAt(ns++, _bm); else this.blobs.setMatrixAt(nb++, _bm);
     }
     this.blobs.count = nb; this.blobs.visible = nb > 0; if (nb) this.blobs.instanceMatrix.needsUpdate = true;
+    this.skyBlobs.count = ns; this.skyBlobs.visible = ns > 0; if (ns) this.skyBlobs.instanceMatrix.needsUpdate = true;
     // towers turn toward their last target; shadowMoved: a tower head turned or a tower rose, so its shadow moved
     this.shadowMoved = false;
     // the towers that draw their own base this frame: the lifted one and any still moving up or down

@@ -3,6 +3,16 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.02-4',
+    lines: [
+      'Birds no longer show up as dark shapes when the view is close to the ground.',
+      'An airship casts a lighter, softer shadow on the road.',
+      'The Goal for the first Tesla Coil now says airships come at wave 11.',
+      'On the map, red dots no longer cover a town name or its timer, and a new outpost waiting for you shows Waiting in gold, not red.',
+      'A town that lost a wave shows in a box on its map card when it tries that wave again.',
+    ],
+  },
+  {
     v: '2026.12.02-3',
     lines: [
       'Radium Springs has its own boss from wave 20, the steam giant. It walks the road on two iron legs.',

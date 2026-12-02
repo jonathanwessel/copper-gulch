@@ -9,7 +9,10 @@
 /* The Capital in one sentence, on its map card and its own card before it is built (review of 2026.11.23-9: two
    sentences there read as a manual). */
 // clarity fix 8ai: "Influence, which buys upgrades for every town" read as a manual
-export const CAPITAL_ABOUT = 'Goods sent here earn coins and Influence for upgrades in every town.';
+// clarity fix 8av item 5: "Goods sent here earn coins and Influence for upgrades in every town." still read as a manual,
+// the third flag, so it takes the form every other place's card leads with, what the place does (as "Makes fuel, ..."),
+// with no word on what Influence is for; the Capital's own card says that once it stands
+export const CAPITAL_ABOUT = 'Buys goods from your towns for coins and Influence.';
 export const CAPITAL_DEF = {
   name: 'Capital',               // the map label's name too (review of 2026.11.20-10: "Capital" against "The Capital")
   short: 'Capital',

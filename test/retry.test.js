@@ -195,7 +195,12 @@ test('On, a vault that fell on a plain wave while away plays the wave before it 
   G.towers[0].level--;
   G.towers[1].path = 'a'; G.towers[1].level = 5; autoOf(g, G).boss.power = towerPower(G); setAuto(g, G, 'towers', true);
   assert.equal(retryState(g, G), 'again');
-  assert.equal(retryLine(g, G), 'Copper Gulch lost wave 14 and went back. It tries again after the next tower upgrade.');
+  // clarity fix 8av item 5: no sentence in this state, a stat box with the wave and when
+  assert.equal(retryLine(g, G), null);
+  const { retryStat } = await import('../src/ui/lost.js');
+  assert.deepEqual(retryStat(g, G), { label: 'Lost wave 14', value: 'Tries again', sub: 'After a tower upgrade' });
+  G.towers[0].level++;
+  assert.equal(retryStat(g, G), null, 'only while it plays back up');
 });
 
 test('On, a vault that fell in play moves the try down, so a wave it cannot beat is not played in a loop', async () => {

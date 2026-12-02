@@ -161,3 +161,9 @@ export function tumbleLane(B, r, K = blocker(B), tries = 24) {
 
 /* A small seeded random number function for the life on a board (the look stays the same from run to run). */
 export function seeded(seed) { let s = (seed * 9301 + 49297) % 233280 || 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+
+/* How big a bird draws at distance d from the camera, from 0 to 1 (clarity fix 8at item 1: from a close, low camera a
+   bird a few units away filled a fifth of a phone's width and read as a dark shard on the ground, like a drawing bug).
+   Birds nearer than BIRD_NEAR are not drawn, and they grow to full size by BIRD_FULL. */
+export const BIRD_NEAR = 5, BIRD_FULL = 9;
+export const birdSize = d => Math.max(0, Math.min(1, (d - BIRD_NEAR) / (BIRD_FULL - BIRD_NEAR)));

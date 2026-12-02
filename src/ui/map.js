@@ -10,7 +10,7 @@ import { stateWord, stateMark, stateNeeds, stateBar, stateLines, markEl, setMark
 import { foundTown } from '../core/empire.js';
 import { fmt, fmtLive, splitLive, vaultCount, rateShort, rateWords, HITS_LEFT, darkGood } from './format.js';
 import { heart } from './heart.js';
-import { lostLine, lostToast, retryLine } from './lost.js';
+import { lostLine, lostToast, retryLine, retryStat } from './lost.js';
 import { capitalOpen, capitalOf, foundCapital } from '../core/capital.js';
 import { CAPITAL_DEF, CAPITAL_ABOUT } from '../data/capital.js';
 import { capitalPanel, contractDone, contractMissed, sentShare, influenceWords, capitalWord, intoCapital } from './capital.js';
@@ -87,10 +87,14 @@ export function deedsLine(game, id) {
 }
 /* A Capital building's upgrades row says where that building stands and, once it is built, what the next upgrade
    takes, inside the row (clarity fix 8ao: "University upgrades 2 / 4" never said the Capital, and "Next upgrade 239 /
-   25 Influence" in a row of its own read as one more thing the town needs). next: { have, need } or null. */
+   25 Influence" in a row of its own read as one more thing the town needs). next: { have, need } or null.
+   The cost shows only while the Influence is short, in red beside the row's red count (clarity fix 8av item 4: a green
+   "239 / 25 Influence" beside a red "2 / 4" read as the game contradicting itself; the third flag on this line, so by the
+   twice-flagged rule the paid-for cost leaves the row, and the Capital's own label and card say what to buy). */
 export function nodesRow(game, r) {
   const nc = !r.done && capitalOpen(game) && instFounded(game, r.inst) ? nodeCost(game, r.inst) : null;
-  return { where: 'In the Capital', next: nc === null ? null : { have: Math.floor(influence(game)), need: nc, ok: influence(game) + 1e-9 >= nc } };
+  const short = nc !== null && influence(game) + 1e-9 < nc;
+  return { where: 'In the Capital', next: short ? { have: Math.floor(influence(game)), need: nc, ok: false } : null };
 }
 /* The Start button of a place that can be founded, there from the first look (clarity fix 8ao: a card with only Close
    never said a Start button comes). One state, one source, lockedRules' ready: until then a small gray Start (short)
@@ -518,12 +522,14 @@ export function mountMap(root, game, view, shell) {
       // a loss is the town's state: its line leads the card where the others say Fighting or Wave in (clarity fix 8c: at
       // the foot under the routes, a lost town's card read as one with no state)
       if (info.alert === 'lost') kids.push(el('p', (atWall(t) ? 'note' : 'warn') + ' state', retryState(game, t) === 'stuck' ? retryLine(game, t) : lostLine(t)));
-      else if (info.alert === 'retry' || info.alert === 'retrying') kids.push(el('p', 'uses state', retryLine(game, t)));
+      else if (info.alert === 'retry' || info.alert === 'retrying') { const rl = retryLine(game, t); if (rl) kids.push(el('p', 'uses state', rl)); }
       // raiders that got through while away lead the card too, under the waves' line: the label's red dot says only that
       // something is wrong (clarity fix 8ab: the dot beside "Wave in 0:20" with its cause at the card's foot)
       else if (info.alert === 'raided') kids.push(el('p', 'warn state', 'Raiders got through to the ' + store.toLowerCase() + ' here while you were away.'));
       const vs = stat(HITS_LEFT, vaultHits(t), info.alert === 'vault' ? 'low' : ''); vs.querySelector('b').prepend(heart(), ' '); // the wave bar's heart (review of 2026.11.20-15)
       grid.append(vs, sendsOnly(info) ? stat('Goods', 'Sent to ' + shortOf(game.active)) : stat('Coins', coinsCard(rates, id)));
+      // a town playing back up to try a lost wave again: the wave and when, as a third box (retryStat, clarity fix 8av)
+      { const rs = (info.alert === 'retry' || info.alert === 'retrying') && retryStat(game, t); if (rs) { const b = stat(rs.label, rs.value); b.id = 'mapRetry'; b.append(el('small', 'sub', rs.sub)); grid.append(b); } }
       // the vault in hits, as its sheet in the town counts them, and the coins as the label under the town writes them
       // (review of 2026.11.19-9: 100% here beside a sheet of hits, "under 1 a second" beside "under 1/s")
       kids.push(grid);
@@ -637,9 +643,11 @@ export function mountMap(root, game, view, shell) {
     rates = badgeRates(cm.total, infos);
     for (const s of view.sites) {
       const B = badge[s.id], info = infos[s.id];
-      // the yellow border marks the place whose card is open, else the town in play (review of 2026.11.19-11: it stayed on
-      // Pine Hollow, the town in play, while Iron Ridge's card was open and its ring was on the ground)
-      B.b.classList.toggle('on', openId && badge[openId] ? openId === s.id : !!(info && info.inPlay));
+      // the yellow border marks the place whose card is open, as its ring on the ground does (review of 2026.11.19-11: it
+      // stayed on Pine Hollow, the town in play, while Iron Ridge's card was open). With no card open no label has it:
+      // on the town in play it read as a selection with no ring and no card (clarity fix 8av item 6, map-phone), and the
+      // back button already names that town
+      B.b.classList.toggle('on', !!(openId && badge[openId]) && openId === s.id);
       // a place ready to build or start is not locked (review of 2026.11.20-9: a lock on "Capital · Ready to build")
       B.b.classList.toggle('locked', !info && !(s.id === 'capital' && capitalOpen(game)) && !lockedRules(game, s.id).ready);
       if (info) {

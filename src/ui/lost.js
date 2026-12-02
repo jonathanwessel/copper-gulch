@@ -66,7 +66,18 @@ export function retryLine(game, town) {
   // not a second rule (review of 2026.11.23-10)
   // and that it went back, so Fighting a lower wave beside it reads right (review of 2026.11.23-13)
   // what happens next, not how Auto works (clarity fix 8ai: "Auto tries it again after a tower goes up a level" read as a manual)
-  return here + ' lost wave ' + w + ' and went back. It tries again after the next tower upgrade.';
+  // clarity fix 8av item 5: the 8ai line read as a narrator beside "Fighting wave 18", the line's third flag, so by the
+  // twice-flagged rule it is a stat box on the card now (retryStat), and no sentence
+  return null;
+}
+/* The card's stat box while a town that lost plays back up to try again once a tower goes up (retryState 'again'): the
+   wave it lost and when it tries it again, beside Hits left and Coins. null in every other state. */
+export function retryStat(game, town) {
+  if (retryState(game, town) !== 'again') return null;
+  const a = autoOf(game, town).boss, w = a ? a.wave : (town.lost || {}).wave;
+  // what happened as its label and what comes next as its value: "Next try" over a gold "Wave 20" beside "Fighting
+  // wave 18" read as a goal or a mistake (fresh-eyes read of this release's first shots)
+  return w ? { label: 'Lost wave ' + w, value: 'Tries again', sub: 'After a tower upgrade' } : null;
 }
 /* The warning line on the town's map card while its waves are on hold: what happened and the wave it went back to
    (review of 2026.11.20-4: "got through. The vault is full again." read as a contradiction). */

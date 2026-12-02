@@ -179,12 +179,13 @@ const BLOB_VS = `varying vec2 vUv;
     p = instanceMatrix * p;
   #endif
     gl_Position = projectionMatrix * modelViewMatrix * p; }`;
-const BLOB_FS = `uniform float opacity; varying vec2 vUv;
-  void main(){ float a = clamp((1. - length(vUv - .5) * 2.) * 1.6, 0., 1.) * opacity; if (a <= 0.) discard; gl_FragColor = vec4(0., 0., 0., a); }`;
+const BLOB_FS = `uniform float opacity; uniform float edge; varying vec2 vUv;
+  void main(){ float a = clamp((1. - length(vUv - .5) * 2.) * edge, 0., 1.) * opacity; if (a <= 0.) discard; gl_FragColor = vec4(0., 0., 0., a); }`;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
 /* n soft round shadows on the ground in one draw call (instances placed with setMatrixAt, a unit square scaled). */
-export function blobMesh(n, opacity = .5) {
-  const mat = new THREE.ShaderMaterial({ uniforms: { opacity: { value: opacity } }, vertexShader: BLOB_VS, fragmentShader: BLOB_FS,
+/* edge: how fast the shadow darkens from its rim, 1 fading all the way to its middle (an airship's, clarity fix 8at). */
+export function blobMesh(n, opacity = .5, edge = 1.6) {
+  const mat = new THREE.ShaderMaterial({ uniforms: { opacity: { value: opacity }, edge: { value: edge } }, vertexShader: BLOB_VS, fragmentShader: BLOB_FS,
     transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, fog: false });
   mat.userData.own = true;
   const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat, n);

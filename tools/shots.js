@@ -625,6 +625,17 @@ async function shotNow(pg, f, size) {
       if (Math.abs(cx - r.right) > 4 || Math.abs(cy - r.top) > 4) out.push(name + ' dot off its corner (' + Math.round(cx - r.right) + ',' + Math.round(cy - r.top) + ')');
       else if (cs.overflow !== 'visible') out.push(name + ' clips its dot');
       else if (box.t < -.5 || box.r > innerWidth + .5) out.push(name + ' dot off the screen');
+      // a map label's dot never lies on its own text, read with the dot's border (clarity fix 8av item 2: it covered the
+      // last digit of "Wave in 0:05"); 1.5 px of slack, since a text box is taller than its letters and a dot is round
+      if (n.classList.contains('mapbadge')) {
+        const bw = parseFloat(d.borderTopWidth) || 0, db = { l: box.l - 2 * bw + 1.5, t: box.t + 1.5, r: box.r - 1.5, b: box.b + 2 * bw - 1.5 }; // top and right place the border box
+        const tw = document.createTreeWalker(n, NodeFilter.SHOW_TEXT);
+        for (let tn = tw.nextNode(); tn; tn = tw.nextNode()) {
+          if (!tn.textContent.trim() || tn.parentElement.closest('[hidden]') || tn.parentElement.offsetParent === null) continue;
+          const rg = document.createRange(); rg.selectNodeContents(tn);
+          for (const q of rg.getClientRects()) if (q.width && q.left < db.r && q.right > db.l && q.top < db.b && q.bottom > db.t) { out.push(name + ' dot over its text "' + tn.textContent.trim().slice(0, 14) + '"'); break; }
+        }
+      }
     }
     return out.join(', ');
   });

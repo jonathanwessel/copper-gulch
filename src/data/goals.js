@@ -33,8 +33,11 @@ const RADIUM_GOAL = 1080;
    for two, the active player's Tesla Coils did 36% of the Mesa's first-hour damage, over the variety line (2026.11.27-2),
    and one with the path step kept the newcomer's airships of waves 11-20 to 0-12% through. */
 export const TESLA_FROM = 7, TESLA_ASK = 1, TESLA_PATH_FROM = 11;
+/* The step says why (clarity fix 8at item 4: "Tap a stone pad and build a Tesla Coil" came with no reason, and in a
+   town whose airship card was seen in the Mesa nothing said airships were a wave away); the goal ring marks the pad.
+   test/clarity8at.test.js checks the wave it names is every sky town's airFrom. */
 export const TESLA_WORDS = {
-  text: 'Tap a stone pad and build a Tesla Coil', done: 'Tesla Coil built',
+  text: 'Build a Tesla Coil to stop airships at wave 11', done: 'Tesla Coil built',
   path: 'Raise a Tesla Coil to level 5, pick its upgrade', pathDone: 'Tesla Coil upgrade picked',
   pirate: 'Stop the pirate airship at wave 20', pirateDone: 'Pirate airship stopped',
   giant: 'Stop the steam giant at wave 20', giantDone: 'Steam giant stopped',

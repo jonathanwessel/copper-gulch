@@ -580,23 +580,25 @@ html.flat .tag { position: static; transform: none !important; }
 .mapbadge b .mplane svg { display: block; width: 22px; height: 14px; fill: currentColor; } .mapbadge b .mplane b { font-style: normal; font-size: .7rem; font-variant-numeric: tabular-nums; color: var(--ink); }
 .mapbadge b .mwon { display: inline-block; vertical-align: 0; margin-right: 4px; color: var(--gold); } .mapbadge b .mwon[hidden] { display: none; } /* a won outpost's star (clarity fix 8ai) */
 .mapbadge .sword { display: inline-block; width: 12ch; text-align: left; font-variant-numeric: tabular-nums; }
+.mapbadge.small .sword { width: auto; } /* one row: the word at its own width (its digits are tabular, so a countdown keeps one width); the 12ch cell left 11-39 px of empty row and pushed a long name and timer past the dot (clarity fix 8av item 2) */
 .mapbadge .mstate[data-state="fight"] { color: var(--copper-hi); }
 .mapbadge .mstate[data-state="fight"] .smark { animation: markPulse 1.6s ease-in-out infinite; }
 .mapbadge .mstate[data-state="raids"] { color: var(--good); }
 .mapbadge .mstate.needs { color: #ff6b5b; }
+.mapbadge .mstate.needs[data-state="wait"] { color: var(--gold); } /* a new place waiting for its first tower asks for the player, it is not in trouble: red read as alarm (clarity fix 8av item 6, Tar Seep) */
 @keyframes markPulse { 50% { opacity: .45; } }
 .mapbadge .sbar { position: absolute; left: 4px; right: 4px; bottom: 2px; height: 3px; background: #5c4230; pointer-events: none; } /* a visible track, so a bar that has just begun reads as a bar, not a stray pixel (review of 2026.11.20-18) */
 .mapbadge .sbar i { display: block; height: 100%; width: 0; background: var(--copper); }
 .mapbadge .sbar[data-state="fight"] i { background: var(--copper-hi); }
 .mapbadge .sbar[data-state="raids"] i { background: var(--good); }
 .mapbadge.small .mline, .mapbadge.small .minc, .mapbadge.small .sbar { display: none; } /* crowded: the name and the state's mark and word on one row (src/ui/map.js, crowdedBadges; review of 2026.11.20-18: a mark alone said nothing) */
-.mapbadge.small { min-width: 0; align-content: center; grid-auto-flow: column; gap: 5px; }
+.mapbadge.small { min-width: 0; align-content: center; grid-auto-flow: column; gap: 5px; max-width: none; } /* its one row never wraps, so no cap: at 190 px "Copper Gulch, Wave in 0:05" ran past its padding under the red dot (clarity fix 8av item 2), and the placer measured a width the row did not keep */
 .mapbadge.on { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold), 2px 2px 0 rgba(22, 15, 11, .6); }
 .mapbadge.locked { background: #2e211a; border-style: dashed; color: var(--muted); }
 .mapbadge.locked b { color: var(--muted); }
 .mapbadge.locked b::before { content: ""; display: inline-block; width: 7px; height: 8px; margin-right: 5px; background: currentColor; clip-path: polygon(0 40%, 15% 40%, 15% 15%, 30% 0, 70% 0, 85% 15%, 85% 40%, 100% 40%, 100% 100%, 0 100%); vertical-align: -1px; }
 .mapbadge.dot.gold::after { background: var(--gold); animation: none; }
-.mapbadge.dot::after { content: ""; position: absolute; top: -6px; right: -6px; width: 12px; height: 12px; border-radius: 50%; background: #e8392c; border: 2px solid var(--line); animation: dotPulse 1.2s ease-in-out infinite; will-change: transform; }
+.mapbadge.dot::after { content: ""; position: absolute; top: -6px; right: -6px; width: 10px; height: 10px; border-radius: 50%; background: #e8392c; border: 2px solid var(--line); animation: dotPulse 1.2s ease-in-out infinite; will-change: transform; } /* 2 px smaller than a button's: with its border it reaches 10 px in from the corner, which is where a label's text ends (8 px padding and 2 px border); at 12 px it lay on a timer's last digit and the Capital's name (clarity fix 8av item 2; 10 px padding hid two labels in Radium's landscape map) */
 .vault i.low { background: var(--bad); }
 .mapui.flying .tags, .mapui.flying .card { display: none; }
 @media (orientation: landscape) and (max-height: 500px) { .mapui .card { max-height: calc(100% - 66px); } .mapui.hasinfl .card { max-height: calc(100% - 98px); } } /* the coins stay in view, and the Influence under them once the Capital stands (review of 2026.11.20-11: the Capital card covered it while its costs read in Influence) */

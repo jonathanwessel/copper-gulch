@@ -1,3 +1,3 @@
 // Set by tools/bump-version.js, together with sw.js and version.json.
-export const GAME_VERSION = '2026.12.02-3';
-export const GAME_NEWS = 'Radium Springs has its own boss from wave 20, the steam giant';
+export const GAME_VERSION = '2026.12.02-4';
+export const GAME_NEWS = 'Birds and airship shadows read better, clearer map labels and cards';
