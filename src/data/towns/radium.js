@@ -3,7 +3,7 @@
    aluminum from Thunder Mesa, and its Rocket Works motors and fuel from Thunder Mesa (src/core/economy.js, ship).
    Founding it takes the University's fourth upgrade as well as a wave and coins. The road comes in part 1a (PLAN.md
    M6b), the sky lane in part 2a, the static field that jams towers in part 2b, the steam giant in part 2c, and its
-   outpost (Glowrock Camp) in part 3. */
+   outpost (Glowrock) in part 3. */
 export const RADIUM = {
   id: 'radium',
   name: 'Radium Springs',
@@ -15,7 +15,7 @@ export const RADIUM = {
   top: 'rockets',
   start: { coins: 6000, buildings: { pitchmine: 1 } },
   imports: ['glass', 'aluminum', 'motors', 'fuel'], // glass from Silver Falls, the rest from Thunder Mesa
-  outpostSoon: 'glowrock', // its outpost, Glowrock Camp, comes in part 3 (tools/audit.js reads PLAN.md for the open box)
+  outpost: 'glowrock', // its outpost, Glowrock, opened with it (part 3)
   // the Falls' pace (70 s, rushMore 6): at the Mesa's 72 s the active player's wave 10 came at 7.8-9.0 min on 6 seeds,
   // at 70 s at 7.6-8.8 (tools/radium-probe.js, 2026.11.30-4)
   // airships from wave 11 as in the Mesa (part 2a): after the first boss, so the wave-10 gate of every strategy is the

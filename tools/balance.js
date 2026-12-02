@@ -439,8 +439,11 @@ export const STRATEGIES = {
 /* The coins of the cheapest new tower (not a far-pad kind) the town can build now. */
 export const newTowerCoins = t => Math.min(...Object.keys(TOWERS).filter(k => !TOWERS[k].long && towerOpen(t, k)).map(k => towerCost(t, k, 0).coins));
 export const RICH_WAVES = 10;
-/* A strategy with `rich` at one of a town's first RICH_WAVES waves, with a purse of at least that many new towers. */
-export const richNow = (S, t) => !!S.rich && t.wave <= RICH_WAVES && t.coins >= S.rich * newTowerCoins(t);
+/* A strategy with `rich` at one of a town's first RICH_WAVES waves, with a purse of at least that many new towers, the
+   empire's last minute of income (all) counted in: a coins-first player that has just spent its purse on the town's
+   buildings with 200K a minute coming in is not poor (Radium Springs part 3: won Glowrock first, economy reached
+   Radium on seed 6 with a fuller purse, its buildings took it to 18K at wave 1, and its wave 10 came at 9.1 min). */
+export const richNow = (S, t, all = 0) => !!S.rich && t.wave <= RICH_WAVES && t.coins + all >= S.rich * newTowerCoins(t);
 
 /* Seconds a building may take to pay for itself and still come before the towers. */
 /* A buy this many times better, with its goods in the yard, is worth saving coins for. */
@@ -535,7 +538,7 @@ export function play(seed, minutes = MINUTES, strategy = 'active', watch = null,
   // also waits until a raider got through in the last two waves, once it has its first towers)
   // urgent: short of towers, a tower more than a level behind, or the vault below 60%
   const defend = (urgent = false) => {
-    const w = t.wave, rich = richNow(S, t);
+    const w = t.wave, rich = richNow(S, t, r.all || 0);
     const want = (rich ? STRATEGIES.active.want(w) : S.want(w)) + (r.bossLost || 0) + (S.wall ? Math.min(S.wall, r.wall || 0) : 0);
     let lv = S.level(w, r) + bossExtra(t, r, S);
     // every pad full (no tower can be built anywhere): a strategy with a `full` curve raises its towers on it instead
@@ -1069,6 +1072,14 @@ export function toRadium(seed, g, strategy, out, now, { log = null, saveMinutes 
   out.radiumFound = now(); out.rHeld = out.rSave.saving === undefined ? 0 : out.rSave.until - out.rSave.saving;
   foundTown(g, 'radium');
   setHold(g, mesa, false); for (const x of Object.values(g.towns)) for (const id of Object.keys(x.foremen || {})) setForeman(x, id, true);
+  // Glowrock first (part 3), as Tar Seep before the Mesa: Radium has no tower yet, so its waves wait meanwhile.
+  // out.gc.won counts from getting there
+  if (g.towns.glowrock) {
+    g.go('glowrock');
+    const gc = g.towns.glowrock, gcFrom = gc.t;
+    out.gc = play(seed, OUTPOST_MINUTES, strategy, null, { game: g, until: t => t.won, sign: false, tick: out.pick });
+    out.gc.won = gc.won ? out.gc.until - gcFrom : null;
+  }
   g.go('radium');
   out.radiumSnap = encode(g, 0);
   const rt = g.towns.radium, from = rt.t;
@@ -1509,7 +1520,7 @@ if (process.argv[1] && process.argv[1].replace(/\\/g, '/').endsWith('tools/balan
   misses.push(...gc.misses);
   const emp = [];
   for (const k of Object.keys(STRATEGIES)) for (let s = 1; s <= (k === 'active' ? SEEDS : RIDGE_SEEDS); s++) { const e = empire(s, k, { capital: k === 'active', falls: k === 'active' }); e.strategy = k; emp.push(e); }
-  const actives = emp.filter(e => e.strategy === 'active'), lg = goalCheck(actives, true, ['mesa', 'tarseep', 'radium']);
+  const actives = emp.filter(e => e.strategy === 'active'), lg = goalCheck(actives, true, ['mesa', 'tarseep', 'radium', 'glowrock']);
   for (const r of lg.rows) console.log('  ' + r.id + ' | ' + r.times.map(t => t === null ? 'never' : (t / 60).toFixed(1)).join(' '));
   misses.push(...lg.misses);
   const mm = x => x == null ? 'never' : (x / 60).toFixed(1) + ' min';

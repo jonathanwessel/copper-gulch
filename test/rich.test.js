@@ -16,3 +16,14 @@ test('rich reads the purse against the cheapest new tower, only at a town\'s fir
   t.wave = RICH_WAVES + 1; assert.equal(richNow(S, t), false, 'past the first waves');
   t.wave = 3; for (const k of ['active', 'minmax', 'swarm', 'defense']) assert.equal(richNow(STRATEGIES[k], t), false, k);
 });
+
+// Radium Springs part 3: the empire's last minute of income counts too, so a coins-first player that has just spent
+// its purse on the new town's buildings, with 200K a minute coming in, is still rich (economy seed 6 met Radium's wave
+// 10 at 9.1 min with 18K in the purse at wave 1); the Gulch's few hundred a minute never tips it
+test('rich counts the empire\'s last minute of income with the purse', () => {
+  const g = newGame('rich2', 'gulch'), t = g.town, S = STRATEGIES.economy;
+  t.wave = 1; t.coins = 18000;
+  assert.equal(richNow(S, t), false, 'the purse alone');
+  assert.equal(richNow(S, t, 250000), true, 'with Radium-era income behind it');
+  t.coins = 3100; assert.equal(richNow(S, t, 400), false, 'the Gulch on Dry Creek\'s coins and income');
+});

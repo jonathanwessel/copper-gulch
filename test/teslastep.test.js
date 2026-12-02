@@ -90,7 +90,8 @@ test('Radium Springs asks for a Tesla path and its wave-20 boss after its Tesla 
   const t = g.towns.radium, c = () => goalContext(g, t);
   t.flags['open:tesla'] = true;
   const ids = GOALS.filter(x => x.town === 'radium').map(x => x.id);
-  assert.deepEqual(ids.slice(0, 3), ['rs-tesla', 'rs-teslapath', 'rs-boss20'], 'right after the Tesla step');
+  // after the guard on the road (part 3), the Tesla step, its path and the boss
+  assert.deepEqual(ids.slice(0, 4), ['rs-guard', 'rs-tesla', 'rs-teslapath', 'rs-boss20'], 'right after the Tesla step');
   assert.equal(step('rs-teslapath').text, step('m-teslapath').text, 'the same words as in the Mesa');
   t.bestWave = TESLA_PATH_FROM - 1;
   t.towers.push(tw(0, 'tesla', 4));
@@ -100,7 +101,7 @@ test('Radium Springs asks for a Tesla path and its wave-20 boss after its Tesla 
   assert.equal(step('rs-teslapath').ready(c()), true);
   assert.equal(step('rs-teslapath').at(c()).tower, 0);
   // the strip in play shows the path step once the Tesla is built
-  g.shared.goals.done['rs-tesla'] = true;
+  g.shared.goals.done['rs-tesla'] = true; g.shared.goals.done['rs-guard'] = true;
   const s = goalNow(g);
   assert.ok(s && s.id.startsWith('rs-teslapath'), 'strip shows ' + (s && s.id));
   t.towers[0].level = 5; t.towers[0].path = 'a';

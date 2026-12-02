@@ -563,4 +563,11 @@ export const EXPLAINERS = [
     text: 'Hold this outpost for 15 waves. Its Oil Well and Rubber Grove send crude oil and rubber to your towns.',
     when: () => true, at: () => ({ plot: 'oilwell' }),
   },
+  // Glowrock, Radium's outpost (Radium Springs part 3)
+  {
+    id: 'gc-welcome', town: 'glowrock', now: 1, covers: ['welcome:glowrock'],
+    title: 'Welcome to Glowrock',
+    text: 'Hold this outpost for 15 waves. Its Bauxite Quarry and Glowrock Shaft send bauxite and pitchblende to your towns.',
+    when: () => true, at: () => ({ plot: 'bxquarry' }),
+  },
 ];

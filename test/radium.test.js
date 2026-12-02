@@ -49,7 +49,9 @@ test('founding Radium Springs pays from the purse and keeps the upgrades', () =>
   const g = mesa('r2'), before = g.town.coins;
   assert.ok(foundTown(g, 'radium'));
   assert.equal(g.shared.tree.nodes.university, 4, 'upgrades are kept, not spent');
-  assert.ok(Math.abs(before - g.towns.radium.coins - F.coins + TOWNS.radium.start.coins) < 1e-3, 'the price comes out of the one purse');
+  // the new town and its outpost (Glowrock, part 3) put their start coins in once
+  assert.ok(g.towns.glowrock && !g.towns.glowrock.won, 'Glowrock opens with it');
+  assert.ok(Math.abs(before - g.towns.radium.coins - F.coins + TOWNS.radium.start.coins + TOWNS.glowrock.start.coins) < 1e-3, 'the price comes out of the one purse');
   assert.equal(g.towns.radium.level('pitchmine'), 1);
   assert.equal(foundTown(g, 'radium'), null, 'once');
 });
@@ -103,6 +105,10 @@ test('a Crossbow in Radium Springs is paid with pitchblende', () => {
 
 test('the strip walks Radium Springs up its chain, and sends the player to Silver Falls for glass', () => {
   const g = radium('r6'), t = g.town;
+  // first a guard on the road (part 3), then the chain
+  assert.equal(goalNow(g).text, 'Build Crossbows on 4 stone pads');
+  for (let i = 0; i < 4; i++) t.towers.push({ spot: i, kind: 'crossbow', level: 1, path: null, cd: 0, spent: 20 });
+  run(g, 1);
   assert.equal(goalNow(g).text, 'Upgrade the Pitchblende Mine to level 4');
   t.buildings.pitchmine = 4; run(g, 1);
   assert.equal(goalNow(g).text, 'Tap the Geyser Works lot, then tap Build');
@@ -126,7 +132,7 @@ test('every Radium Springs strip step is timed for the road bot, and the earlier
   const r = GOALS.filter(x => x.town === 'radium');
   assert.ok(r.length >= 9 && r.every(x => !x.side && x.within >= RADIUM_AT[1] * 60), 'each has a within past the Radium window');
   const camp = { goals: {}, dc: { seed: 1 } };
-  assert.ok(goalCheck([camp], true, ['mesa', 'tarseep', 'radium']).rows.every(r2 => !r2.id.startsWith('rs-')));
+  assert.ok(goalCheck([camp], true, ['mesa', 'tarseep', 'radium', 'glowrock']).rows.every(r2 => !r2.id.startsWith('rs-')));
 });
 test('the Rocket Works costs what the town saves in minutes, not ten times the Mesa top', () => {
   // part 1b: at 6M the active player never built it in 150 minutes; Radium earns about 300-400K a minute in its first hour

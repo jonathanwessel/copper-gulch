@@ -128,6 +128,39 @@ const R = {
     rocket(k, .55, .55, .45); rocket(k, .75, .4, .4);
     return 1.4;
   },
+  // --- Glowrock, the fifth outpost (Radium Springs part 3) ---
+  bxquarry(k, add) {
+    // a small quarry cut in red bauxite: two stepped ledges, a hand crane over the cut, red rock in a plank bin and a cart
+    for (let i = 0; i < 2; i++) k.box(-.25, -.02 + i * .1, -.35 + i * .12, 1.1 - i * .35, .1, .8 - i * .25, i % 2 ? '#b8664a' : '#9a4a32', { jit: .08 });
+    rocks(k, .5, -.55, '#c4683f', 'rockR', 6, .28, 41);
+    // the crane: a timber post, a jib out over the cut and a bucket on its rope
+    k.box(.45, 0, .05, .07, .95, .07, 'wood');
+    k.box(.12, .9, .05, .72, .05, .05, 'woodD', { rz: -.08 });
+    k.box(-.2, .55, .05, .01, .36, .01, 'ink');
+    k.cyl(-.2, .42, .05, .08, .12, 'iron', { r2: .06, seg: 8 });
+    for (const [x, z, w, d] of [[.55, .55, .5, .04], [.32, .35, .04, .44], [.78, .35, .04, .44]]) k.box(x, 0, z, w, .16, d, 'woodL');
+    rocks(k, .55, .35, '#c4683f', '#9a4a32', 5, .16, 43);
+    rails(k, -.4, .55, .7, Math.PI / 2);
+    const ct = part(k2 => cart(k2, 0, '#c4683f')); add('cart', ct, new THREE.Vector3(-.5, .02, .55));
+    return 1;
+  },
+  glowshaft(k, add) {
+    // a low iron headframe over a shaft in pale rock, its wheel turning, a lamp over the mouth, a heap of gray-green ore
+    // with glowing flecks, and a lead-roofed shed
+    k.cyl(-.3, 0, -.3, .42, .05, 'stoneL', { seg: 10, jit: .05 });
+    k.box(-.3, .03, -.3, .34, .04, .34, 'black', { ao: false }); // the shaft's mouth
+    for (const sx of [-1, 1]) k.box(-.3 + sx * .2, 0, -.3, .05, .95, .05, 'iron', { rz: sx * .12, mat: 'metal' });
+    k.box(-.3, .9, -.3, .5, .05, .08, 'iron', { mat: 'metal' });
+    const wheel = part(k2 => { k2.torus(0, 0, 0, .13, .02, 'ironL', { ts: 14 }); k2.box(0, -.12, 0, .02, .24, .02, 'ironL'); k2.box(0, -.01, 0, .24, .02, .02, 'ironL'); });
+    add('spin', wheel, new THREE.Vector3(-.3, 1.0, -.3), 'z', 1.2);
+    k.ball(-.3, .7, -.08, .05, '#8cf08c', { mat: 'glow' }); // the lamp over the shaft
+    rocks(k, .45, -.45, '#64705e', '#4a5546', 7, .28, 47);
+    for (const [x, z] of [[.5, -.35], [.35, -.58], [.6, -.6]]) k.ball(x, .15, z, .04, '#8cf08c', { mat: 'glow' });
+    shed(k, .35, .4, .62, .44, .3, 'stoneL', 'tinD');
+    door(k, .35, .63, { w: .18, h: .24 });
+    barrel(k, -.55, .55, 0, 'steel'); crate(k, -.25, .65, .16);
+    return 1.1;
+  },
 };
 
 addRecipes(R);

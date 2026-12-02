@@ -590,6 +590,21 @@ const RADIUM = [
     t.waves.foes.push(p); window.__giant = p; await new Promise(r => setTimeout(r, 900));
   }],
   ['radium-giant-vent', async () => { const p = window.__giant; if (p) p.hp = p.max * .44; await new Promise(r => setTimeout(r, 1800)); }],
+  // Glowrock, Radium's outpost (part 3), as Tar Seep's: its card on the map, the flight there with its welcome card,
+  // the camp, and its cracked glowing rock face with the dust before a wave. Last, so the Radium shots above are as before.
+  ['glowrock-map', async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms)); const p = window.__giant; if (p) { CG.game.towns.radium.waves.foes = []; }
+    CG.coach.dismiss(); CG.play.close(); CG.openMap(); for (let i = 0; i < 40 && !(CG.map && CG.map.frames > 5); i++) await wait(100); CG.mapui.openSite('glowrock');
+  }],
+  ['glowrock-intro', async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    CG.flyTo('glowrock'); for (let i = 0; i < 80 && !(CG.town && CG.game.active === 'glowrock' && CG.town.frames > 5); i++) await wait(100);
+    delete CG.game.shared.seen['gc-welcome']; CG.game.cardAt = null; CG.coach.wake();
+    for (let i = 0; i < 60 && CG.coach.current !== 'gc-welcome'; i++) await wait(100);
+  }],
+  ['glowrock', () => { CG.coach.dismiss(); CG.coach.wake(false); CG.town.rig.reset(); }],
+  // Radium's entry view (the camera at the mouth): Tar Seep's put the cracked face at the back under the top bar
+  ['glowrock-entry', () => { const t = CG.game.town, r = CG.town.rig, B = t.def.board, v = { x: B.entrance.mouth[0], z: .2, yaw: 0, pitch: .5, dist: 10.5 }; Object.assign(r.t, v); Object.assign(r.c, v); Object.assign(t.waves, { phase: 'break', timer: 4.5, hold: false, queue: [], foes: [] }); }],
 ];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const ONLY = process.argv[3]; // optional: only this run (gulch, outpost, ridge, falls, mesa or radium)

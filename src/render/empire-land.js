@@ -214,6 +214,13 @@ export function entranceModels(B) {
       k.box(fx + 1.5, 2.45, fz, .3, .14, .3, 'woodD', { rz: -.45 });
       k.cyl(mx + .5, -.01, mz - 1.2, .4, .02, 'black', { seg: 9, sx: 1.4 });
     }
+    // Glowrock's crack: a dark split in the rock at the back with its faint green glow, so the map shows the board's
+    if (e.kind === 'glowcrack') {
+      const zb = end - .6;
+      k.cyl(mx, -.3, zb, half + 1.4, 2, m[0], { r2: half + 1, seg: 7, jit: .1 });
+      k.box(mx, 0, zb + half + 1.05, .55, 1.6, .1, 'black', { ao: false });
+      k.box(mx, .1, zb + half + 1.12, .16, 1.3, .05, '#7dff9a', { mat: 'glow', ao: false });
+    }
     out.push(k.build({ cast: true }));
   }
   return out;

@@ -60,6 +60,9 @@ export const BUILDINGS = {
   quartzdig: { name: 'Quartz Diggings', town: 'sandybend', makes: 'quartz', inputs: {}, rate: .6, cost: 40, growth: 1.15, needs: { sandwash: 2 }, model: 'quartzdig' },
   // Tar Seep, the fourth outpost
   oilwell: { name: 'Oil Well', town: 'tarseep', makes: 'oil', inputs: {}, rate: .9, cost: 15, growth: 1.15, model: 'oilwell' },
+  // Glowrock, the fifth outpost (Radium Springs part 3)
+  bxquarry: { name: 'Bauxite Quarry', town: 'glowrock', makes: 'bauxite', inputs: {}, rate: .9, cost: 15, growth: 1.15, model: 'bxquarry' },
+  glowshaft: { name: 'Glowrock Shaft', town: 'glowrock', makes: 'pitchblende', inputs: {}, rate: .6, cost: 40, growth: 1.15, needs: { bxquarry: 2 }, model: 'glowshaft' },
   rubbergrove: { name: 'Rubber Grove', town: 'tarseep', makes: 'rubber', inputs: {}, rate: .6, cost: 40, growth: 1.15, needs: { oilwell: 2 }, model: 'rubbergrove' },
   logcamp: { name: 'Logging Camp', town: 'pinehollow', makes: 'timber', inputs: {}, rate: .9, cost: 12, growth: 1.15, model: 'logcamp' },
   claybank: { name: 'Clay Bank', town: 'pinehollow', makes: 'clay', inputs: {}, rate: .8, cost: 35, growth: 1.15, needs: { logcamp: 2 }, model: 'claybank' },

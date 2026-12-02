@@ -136,6 +136,12 @@ export const GOALS = [
   { id: 't-three', town: 'tarseep', within: MESA_GOAL, text: 'Build Crossbows on 3 stone pads', doneText: '3 Crossbows built', kind: 'crossbow', done: c => c.towers.length >= 3, count: c => [c.towers.length, 3], ready: early(), at: c => ({ spot: c.freeSpot() }) },
   { id: 't-win', town: 'tarseep', within: MESA_GOAL, text: 'Beat wave 15 to win Tar Seep', doneText: 'Tar Seep won', done: c => c.won },
   { id: 't-back', town: 'tarseep', within: MESA_GOAL, text: 'Tap Map, then tap Thunder Mesa', doneText: 'Back in Thunder Mesa', done: c => c.won && !c.inPlay, ready: c => c.won, at: goTo('mesa'), away: true },
+  // Glowrock (Radium Springs part 3), Radium's outpost: like Tar Seep's, checked by tools/radium-road.js within RADIUM_GOAL
+  { id: 'gc-tower', town: 'glowrock', within: RADIUM_GOAL, text: 'Tap a stone pad and build a Crossbow', doneText: 'Crossbow built', kind: 'crossbow', wait: 'crossbow', done: c => c.towers.length >= 1, ready: early(), at: c => ({ spot: c.freeSpot() }) },
+  { id: 'gc-shaft', town: 'glowrock', within: RADIUM_GOAL, text: 'Tap the Glowrock Shaft lot, then tap Build', doneText: 'Glowrock Shaft built', done: c => c.lv('glowshaft') >= 1, ready: early(c => c.unlocked('glowshaft')), at: () => ({ plot: 'glowshaft' }) },
+  { id: 'gc-three', town: 'glowrock', within: RADIUM_GOAL, text: 'Build Crossbows on 3 stone pads', doneText: '3 Crossbows built', kind: 'crossbow', done: c => c.towers.length >= 3, count: c => [c.towers.length, 3], ready: early(), at: c => ({ spot: c.freeSpot() }) },
+  { id: 'gc-win', town: 'glowrock', within: RADIUM_GOAL, text: 'Beat wave 15 to win Glowrock', doneText: 'Glowrock won', done: c => c.won },
+  { id: 'gc-back', town: 'glowrock', within: RADIUM_GOAL, text: 'Tap Map, then tap Radium Springs', doneText: 'Back in Radium Springs', done: c => c.won && !c.inPlay, ready: c => c.won, at: goTo('radium'), away: true },
   // Silver Falls (M5): the way up its chain to the Telegraph Works. The Wire Mill uses Gulch copper and the Dynamo and
   // Telegraph Works use Ridge steel and rails, so a missing maker there sends the player to that town.
   { id: 'f-sand4', town: 'falls', text: 'Tap the Sand Pit and upgrade it to level 4', doneText: 'Sand Pit is level 4', done: c => c.lv('sandpit') >= 4, at: () => ({ plot: 'sandpit' }), within: FALLS_GOAL },
@@ -179,6 +185,10 @@ export const GOALS = [
   // there on seed 1, at its 1.5M price).
   // airships fly over Radium Springs from wave 11 too (part 2a), and a Tesla Coil built in the Mesa does nothing here,
   // so from wave 7 the strip asks for one here first, as the Mesa's does
+  // first a guard on the road (part 3): back from Glowrock with a full purse, the newcomer bought the whole chain
+  // in 2 minutes, the Tesla step waits for wave 7, so the strip sent it away with one Crossbow in Radium, which lost at
+  // wave 7 and let 26% of the first airships through (tools/radium-newcomer.js, seed 1)
+  { id: 'rs-guard', town: 'radium', within: RADIUM_GOAL, text: 'Build Crossbows on 4 stone pads', doneText: '4 Crossbows built', kind: 'crossbow', done: c => c.towers.length >= 4, count: c => [c.towers.length, 4], ready: early(), at: c => ({ spot: c.freeSpot() }) },
   { id: 'rs-tesla', town: 'radium', within: RADIUM_GOAL, text: TESLA_WORDS.text, doneText: TESLA_WORDS.done, kind: 'tesla', wait: 'tesla', done: c => c.towers.some(t => t.kind === 'tesla'), ready: c => c.open('tesla') && c.bestWave >= TESLA_FROM, at: c => ({ spot: c.skySpot() }) },
   // then one of them to its path, and the boss of wave 20, as the Mesa's (part 2a2): without them Radium's strip ran out
   // of steps after the Tesla, and tools/radium-newcomer.js let 17-45% of the first airships through on 3 of 6 seeds while
@@ -187,6 +197,9 @@ export const GOALS = [
   // held the active player's Rocket Works from minute 14 to never on seed 4 (tools/radium-road.js).
   { id: 'rs-teslapath', town: 'radium', within: RADIUM_GOAL, text: TESLA_WORDS.path, doneText: TESLA_WORDS.pathDone, done: c => c.towers.some(t => t.kind === 'tesla' && t.path), ready: c => c.built('tesla') && c.bestWave >= TESLA_PATH_FROM, at: c => ({ tower: c.topOf('tesla') }) },
   { id: 'rs-boss20', town: 'radium', within: RADIUM_GOAL, filler: true, text: TESLA_WORDS.giant, doneText: TESLA_WORDS.giantDone, done: c => c.bestWave >= 20, ready: c => c.bestWave >= TESLA_PATH_FROM },
+  // Glowrock, Radium's outpost (part 3): once the steam giant is beaten the strip sends the player there, as the
+  // Mesa's sends them to Tar Seep after the pirate airship
+  { id: 'rs-glow', town: 'radium', within: RADIUM_GOAL, text: 'Tap Map, then tap Glowrock and beat wave 15', doneText: 'Glowrock won', done: c => c.wonIn('glowrock'), ready: c => c.bestWave >= 20 && c.founded('glowrock'), at: goTo('glowrock'), away: true },
   { id: 'rs-pitch4', town: 'radium', within: RADIUM_GOAL, text: 'Upgrade the Pitchblende Mine to level 4', doneText: 'Pitchblende Mine is level 4', done: c => c.lv('pitchmine') >= 4, at: () => ({ plot: 'pitchmine' }) },
   { id: 'rs-geyser', town: 'radium', within: RADIUM_GOAL, text: 'Tap the Geyser Works lot, then tap Build', doneText: 'Geyser Works built', done: c => c.lv('geyser') >= 1, ready: c => c.unlocked('geyser'), at: () => ({ plot: 'geyser' }) },
   { id: 'rs-helium', town: 'radium', within: RADIUM_GOAL, text: 'Tap the Helium Well lot, then tap Build', doneText: 'Helium Well built', done: c => c.lv('heliumwell') >= 1, ready: c => c.unlocked('heliumwell'), at: () => ({ plot: 'heliumwell' }) },

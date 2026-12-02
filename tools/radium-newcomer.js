@@ -7,7 +7,8 @@
 // Prints when the strip's Tesla step showed and cleared, the airships of Radium's first airship waves that flew and got
 // through, the Jammers that rode and got through, the tower-seconds their pulses stopped (a share of the tower-seconds
 // in Radium's waves), the breaches, its best wave and its towers.
-// Gate: under AIR_MOST of the airships of waves airFrom-AIR_TO through, and the Tesla step clears when it shows.
+// Gate: under AIR_MOST of the airships of waves airFrom-AIR_TO through, the Tesla step clears when it shows, and it wins
+// Glowrock (part 3) within GC_MOST minutes of founding Radium Springs (the strip plays a new outpost first).
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadGame } from '../src/core/setup.js';
@@ -23,6 +24,8 @@ const MINUTES = +arg('minutes', 60), SEEDS = String(arg('seeds', arg('seed', '1,
 const TRACE = process.argv.includes('--trace');
 // the line tools/mesa-newcomer.js holds the Mesa's newcomer to, and tools/radium-road.js the active player in Radium
 export const AIR_MOST = .2, AIR_TO = 20;
+// Glowrock (part 3): won within GC_MOST minutes of the founding, the outposts' limit in tools/mesa-newcomer.js (TS_MOST)
+export const GC_MOST = 30;
 
 export function radiumNewcomer(seed, minutes = MINUTES) {
   const file = path.join('.checks', 'radium-snap-' + seed + '.json');
@@ -38,7 +41,7 @@ export function radiumNewcomer(seed, minutes = MINUTES) {
   if (!canFound(g, 'radium')) return { seed, err: 'cannot found Radium Springs' };
   foundTown(g, 'radium'); g.go('radium');
   const t0 = g.stats.steps * .25, min = () => (g.stats.steps * .25 - t0) / 60;
-  const r = { seed, air: { fell: 0, got: 0 }, jam: { fell: 0, got: 0, pulses: 0, towers: 0 }, jamSec: 0, waveSec: 0, breaches: [], stepAt: null, stepDone: null, firstTesla: null, inRadium: 0, steps: 0 };
+  const r = { seed, air: { fell: 0, got: 0 }, jam: { fell: 0, got: 0, pulses: 0, towers: 0 }, jamSec: 0, waveSec: 0, breaches: [], stepAt: null, stepDone: null, firstTesla: null, inRadium: 0, steps: 0, gcStep: null, gcAt: null, gcWon: null };
   const rt = () => g.towns.radium, emit = g.bus.emit.bind(g.bus);
   g.bus.emit = (type, e) => {
     const t = rt();
@@ -62,6 +65,10 @@ export function radiumNewcomer(seed, minutes = MINUTES) {
     if (TRACE && r.steps % 240 === 0) { const s0 = goalNow(gm); console.log(`  ${min().toFixed(0)} min in ${gm.active}: ${s0 ? s0.id + ' ' + (s0.text || '') : '-'} | Radium wave ${t.wave}${t.waves.hold ? ' held' : ''} vault ${Math.round(t.vault.hp)}/${t.vault.max} towers ${t.towers.map(x => x.kind[0] + x.level).join(' ')}`); }
     const s = gm.active === 'radium' ? goalNow(gm) : null;
     if (s && s.id === 'rs-tesla' && r.stepAt == null) r.stepAt = min();
+    // Glowrock (part 3): when the strip asked for it, when the newcomer got there and when it won it
+    if (s && s.id === 'rs-glow' && r.gcStep == null) r.gcStep = min();
+    if (gm.active === 'glowrock' && r.gcAt == null) r.gcAt = min();
+    if (r.gcWon == null && gm.towns.glowrock && gm.towns.glowrock.won) r.gcWon = min();
     if (r.stepAt != null && r.stepDone == null && gm.shared.goals.done['rs-tesla']) r.stepDone = min();
     if (r.firstTesla == null && t.towers.some(x => x.kind === 'tesla')) r.firstTesla = min();
     return false;
@@ -84,9 +91,10 @@ if (process.argv[1] && process.argv[1].endsWith('radium-newcomer.js')) {
     const r = radiumNewcomer(seed);
     if (r.err) { console.log(`seed ${seed}: ${r.err}`); bad++; continue; }
     const f = x => x == null ? 'never' : x.toFixed(1) + ' min';
-    const miss = !r.flew || r.share >= AIR_MOST || (r.stepAt != null && r.stepDone == null);
+    const gcLate = r.gcWon == null || r.gcWon > GC_MOST;
+    const miss = !r.flew || r.share >= AIR_MOST || (r.stepAt != null && r.stepDone == null) || gcLate;
     if (miss) bad++;
-    console.log(`seed ${seed}: Tesla step shown ${f(r.stepAt)}, cleared ${f(r.stepDone)}, first Tesla ${f(r.firstTesla)}; airships in waves ${from}-${AIR_TO} ${r.air.got} of ${r.flew} through (${Math.round(100 * r.share)}%, want under ${100 * AIR_MOST}%); Jammers ${r.jam.got} of ${r.jam.fell + r.jam.got} through, ${r.jam.pulses} pulses stopped ${r.jam.towers} towers, ${Math.round(100 * r.jamShare)}% of tower-seconds in waves; breaches ${r.breaches.join(',') || 'none'}; best wave ${r.best}, in Radium ${Math.round(100 * r.inRadium)}% of the time; towers ${r.towers}${miss ? '  MISS' : ''}`);
+    console.log(`seed ${seed}: Tesla step shown ${f(r.stepAt)}, cleared ${f(r.stepDone)}, first Tesla ${f(r.firstTesla)}; airships in waves ${from}-${AIR_TO} ${r.air.got} of ${r.flew} through (${Math.round(100 * r.share)}%, want under ${100 * AIR_MOST}%); Jammers ${r.jam.got} of ${r.jam.fell + r.jam.got} through, ${r.jam.pulses} pulses stopped ${r.jam.towers} towers, ${Math.round(100 * r.jamShare)}% of tower-seconds in waves; breaches ${r.breaches.join(',') || 'none'}; best wave ${r.best}, in Radium ${Math.round(100 * r.inRadium)}% of the time; towers ${r.towers}; Glowrock step ${f(r.gcStep)}, there ${f(r.gcAt)}, won ${f(r.gcWon)}${gcLate ? ' (want within ' + GC_MOST + ' min)' : ''}${miss ? '  MISS' : ''}`);
   }
   console.log(bad ? 'FAIL radium-newcomer: ' + bad + ' miss' : 'ok radium-newcomer');
   process.exit(bad ? 1 : 0);

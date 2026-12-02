@@ -3,7 +3,7 @@
    A builder returns { obj, plume, shade } built from merged kit parts:
      obj: the static model, merged by material;   plume: [x, y, z] where the wave's dust rises (behind the entrance);
      shade: { x, z0, z1, w } a strip of road to darken (the inside of the entrance), or null.
-   Outposts: wash (Dry Creek), chute (Pine Hollow). Towns: canyon (Copper Gulch), tunnel (Iron Ridge). Later (GDD.md): bend (Silver Falls), riverbed (Sandy Bend), cloud (Thunder Mesa's sky), gully (Tar Seep), fissure (Radium Springs), storm (Radium Springs' sky). */
+   Outposts: wash (Dry Creek), chute (Pine Hollow). Towns: canyon (Copper Gulch), tunnel (Iron Ridge). Later (GDD.md): bend (Silver Falls), riverbed (Sandy Bend), cloud (Thunder Mesa's sky), gully (Tar Seep), fissure (Radium Springs), storm (Radium Springs' sky), glowcrack (Glowrock). */
 import * as THREE from 'three';
 import { Kit, rng } from '../../render/kit.js';
 
@@ -304,6 +304,45 @@ export const ENTRANCES = {
     for (const [dx, dz] of [[-.85, -1.1], [.9, -2.4], [-.8, -3.4], [.85, -.6]]) k.cone(mx + dx, 0, mz + dz, .07, .22, GLOW, { mat: 'glow', seg: 5, rz: dx * .3 });
     rocks(k, mx, (mz + pz) / 2, 'stoneD', 'stone', 6, half * .8, 89);
     return { obj: k.build({ cast: true }), plume: [mx, 2, pz - 1.6], shade: { x: mx, z0: mz + .2, z1: pz - .2, w: e.width * .8 } };
+  },
+  /* Glowrock (Radium Springs part 3): a pale rock face across the back, cracked open in a jagged split the road
+     comes out of, with a faint green glow along the crack's edges and from inside it. Low banks of tumbled boulders
+     line the road from the face to the mouth, a few of them glowing. Unlike Radium's fissure it has no tall walls: from
+     above it reads as one broken cliff with a lit crack. e: { mouth, portal, width, mesa } with the crack toward -z. */
+  glowcrack: e => {
+    const k = new Kit({ aoH: 3 }), R = rng(97), [mx, mz] = e.mouth, [, pz] = e.portal, half = e.width / 2;
+    const tones = e.mesa || ['#9a9282', '#b4ac98', '#7c7568', '#c8c0aa'], GLOW = '#7dff9a';
+    // the cliff: on each side of the crack, rock masses of six to eight uneven sides narrowing upward, like the board's
+    // frame hills, each with a rounded cap; stacked boxes read as a fort wall with battlements (first shots, part 3)
+    const fz = pz - .6;
+    for (const side of [-1, 1]) for (let i = 0; i < 4; i++) {
+      const r = .85 + R() * .3, x = mx + side * (half + .55 + i * 1.15 + R() * .15), z = fz - .5 + (R() - .5) * .5, h = 1.9 + R() * .6 - i * .2;
+      const o = { seg: 6 + Math.floor(R() * 3), jit: .16, ao: false, ry: R() * 6, sx: .9 + R() * .3, sz: .8 + R() * .3 };
+      k.dode(x, h - .1, z, r * .62, tones[(i + 3) % tones.length], { jit: .2, sy: .45 + R() * .2, ry: R() * 6, ao: false }); // the cap first: it hides the top it sits on
+      k.cyl(x, -.3, z, r, h + .3, tones[i % tones.length], { ...o, r2: r * (.62 + R() * .12) });
+      // a slab broken off at its foot, so the cliff's edge with the ground is ragged
+      k.dode(x + (R() - .5) * .6, .12, z + r * .85, .26 + R() * .16, tones[(i + 2) % tones.length], { jit: .2, sy: .7, ry: R() * 6 });
+    }
+    // the crack itself: two rock masses leaning in from each side so their tops nearly meet over the road, dark rock
+    // deep in the split between them, and the glow low down: a green pool on the floor of the split and short veins
+    // slanting across the inner faces. A flat black box over the split read as a lid, and upright glow bars as poles
+    // (fresh-eyes read of part 3's first shots)
+    for (const side of [-1, 1]) {
+      k.cyl(mx + side * (half + .25), -.3, fz + .1, .75, 2.5, tones[side > 0 ? 0 : 2], { seg: 7, jit: .16, ao: false, r2: .4, rz: -side * .28, ry: side * .4 });
+      for (let j = 0; j < 3; j++) k.box(mx + side * (half - .22 + j * .12), .25 + j * .45, fz + .62, .05, .32, .04, GLOW, { mat: 'glow', ao: false, rz: side * (.9 - j * .25) });
+    }
+    // dark rock low in the split, under the masses' tops (stacked higher it stood up as a dark column from above)
+    for (let j = 0; j < 3; j++) k.dode(mx + (j - 1) * .45, .05 + R() * .15, fz - .55 - R() * .3, .5 + R() * .15, '#2a2a26', { jit: .15, sy: .7, ry: R() * 6, ao: false });
+    k.cyl(mx, -.01, fz + .45, .8, .02, GLOW, { mat: 'glow', seg: 9, sx: 1.2, ao: false }); // the glow pooled at the foot of the split
+    k.cyl(mx, .45, fz - .1, .3, .04, GLOW, { mat: 'glow', seg: 7, ao: false }); // and deeper in, over the dark rock
+    // the banks of tumbled boulders from the face to the mouth (small glowing stones among them read as stray pixels)
+    for (const side of [-1, 1]) for (let j = 0; j < 6; j++) {
+      const z = mz - .2 - j * (mz - fz) / 6 - R() * .3, x = mx + side * (half + .45 + R() * .5), r = .3 + R() * .25;
+      k.dode(x, r * .3, z, r, tones[(j + (side > 0 ? 1 : 3)) % tones.length], { jit: .2, sy: .7 + R() * .3, ry: R() * 6 });
+      if (j % 2) k.dode(x + side * .6, .4 + R() * .2, z - .2, r * .9, tones[(j + 2) % tones.length], { jit: .2, sy: .7, ry: R() * 6 });
+    }
+    rocks(k, mx, (mz + pz) / 2, 'stoneD', 'stone', 5, half * .8, 101);
+    return { obj: k.build({ cast: true }), plume: [mx, 2.2, pz - 1.2], shade: { x: mx, z0: mz + .2, z1: pz - .2, w: e.width * .8 } };
   },
   /* Thunder Mesa's sky lane: a storm cloud bank hanging off the board's corner, where the airships wait. Smooth puffs of
      white over light gray ones (clarity fix 8y: faceted puffs over a dark flat belly read as boulders on a slab), piled from the mouth back toward the portal, around the lane's height (e.height), and a

@@ -28,5 +28,10 @@ export const SITES = {
   // (test/trains.test.js)
   tarseep: onRing(SLOTS.mesa + 24, [20, RING.outpost[1]]),
   radium: onRing(SLOTS.radium, RING.town),
+  // Glowrock (Radium Springs part 3): 24 degrees north of straight out from Radium Springs, 22 out. Tar Seep mirrored
+  // (south, 20 out) put its locked label at a phone's left edge in the spot beside the locked Radium Springs, whose label
+  // then sat on its own site (smoke's cover check), and hid Glowrock's in landscape; north at 20 out its spoke ran into
+  // Radium's (test/trains.test.js), as did +16 and +30
+  glowrock: onRing(SLOTS.radium + 24, [22, RING.outpost[1]]),
 };
 export const DIORAMA = .58; // a town's board drawn on the map at this scale

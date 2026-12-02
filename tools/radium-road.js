@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { capitalPick, toRadium, RADIUM_PLAY, RADIUM_AT } from './balance.js';
+import { capitalPick, toRadium, RADIUM_PLAY, RADIUM_AT, SB_MAX } from './balance.js';
 import { loadGame } from '../src/core/setup.js';
 import { decode } from '../src/core/save.js';
 import { TOWNS } from '../src/data/towns/index.js';
@@ -37,7 +37,8 @@ export const SAVE_SLACK = 10;
 /* Radium Springs' airships (part 2a): under AIR_MOST of those in its first airship waves (its airFrom to AIR_TO) get
    through for the active player, the line tools/mesa-newcomer.js holds the Mesa's newcomer to. */
 export const AIR_MOST = .2, AIR_TO = 20;
-const RADIUM_GOALS = GOALS.filter(x => x.town === 'radium' && x.within);
+// Radium's steps and its outpost's (Glowrock, part 3), which the active player wins first, as it wins Tar Seep
+const RADIUM_GOALS = GOALS.filter(x => (x.town === 'radium' || x.town === 'glowrock') && x.within);
 
 if (arg('seed') == null) {
   const me = fileURLToPath(import.meta.url), t0 = Date.now(), pass = process.argv.slice(2);
@@ -66,6 +67,9 @@ if (arg('seed') == null) {
     if (r.price != null && r.held > (2 * r.price + SAVE_SLACK) * 60) misses.push(`seed ${seed}: held ${Math.round(r.held / 60)} min to save a price of ${Math.round(r.price)} min of its income`);
     if (r.w10 == null || r.w10 < RADIUM_W10[0] * 60 || r.w10 > RADIUM_W10[1] * 60) misses.push(`seed ${seed}: Radium wave 10 at ${r.w10 == null ? 'never' : (r.w10 / 60).toFixed(1) + ' min'} (want ${RADIUM_W10[0]}-${RADIUM_W10[1]})`);
     if (r.early.length) misses.push(`seed ${seed}: Radium Springs breached in waves ${r.early.join(',')}`);
+    // Glowrock, its outpost (part 3): won within Sandy Bend's limit of getting there, as every outpost before it
+    if (r.gc == null || r.gc > SB_MAX * 60) misses.push(`seed ${seed}: Glowrock won at ${r.gc == null ? 'never' : (r.gc / 60).toFixed(1) + ' min'} (want within ${SB_MAX} min)`);
+    else console.log(`     Glowrock won in ${(r.gc / 60).toFixed(1)} min`);
     const flew = r.air ? r.air.fell + r.air.got : 0;
     if (!flew) misses.push(`seed ${seed}: no airships flew over Radium Springs in waves up to ${AIR_TO}`);
     else if (r.air.got / flew >= AIR_MOST) misses.push(`seed ${seed}: ${r.air.got} of ${flew} airships of Radium's waves up to ${AIR_TO} got through (want under ${AIR_MOST * 100}%)`);
@@ -142,5 +146,6 @@ if (arg('seed') == null) {
     console.log(`  Radium coins a minute every 10 min: ${Object.entries(out.radium.life).filter(([m]) => m % 10 === 0).map(([m]) => m + ' ' + k(out.radium.allAt ? out.radium.allAt[m] || 0 : 0)).join(', ')}`);
     console.log(`  Radium goals (minutes from getting there): ${Object.entries(goals).filter(([id]) => id.startsWith('rs-')).map(([id, s]) => id + ' ' + ((s - found) / 60).toFixed(0)).join(', ')}`);
   }
-  console.log('result ' + JSON.stringify({ seed: SEED, mesa: mesaAt, found, held: out.rHeld || 0, price: out.rPriceMin ?? null, w10: out.radium ? out.radium.w10 : null, air, jam, early: out.radium ? out.radium.breaches.filter(w => w <= 3) : [], log: out.rLog, lastNew, goals, firsts }));
+  if (out.gc) console.log(`  Glowrock won in ${out.gc.won == null ? 'never' : (out.gc.won / 60).toFixed(1) + ' min'}, breaches ${out.gc.breaches.join(',') || 'none'}, towers ${g.towns.glowrock.towers.map(t => t.kind[0] + t.level).join(' ')}`);
+  console.log('result ' + JSON.stringify({ seed: SEED, gc: out.gc ? out.gc.won : null, mesa: mesaAt, found, held: out.rHeld || 0, price: out.rPriceMin ?? null, w10: out.radium ? out.radium.w10 : null, air, jam, early: out.radium ? out.radium.breaches.filter(w => w <= 3) : [], log: out.rLog, lastNew, goals, firsts }));
 }

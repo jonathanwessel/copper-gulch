@@ -129,7 +129,9 @@ try {
     const { Rng } = await import('./src/core/rng.js'); for (const x of Object.values(g.towns)) x.rng = new Rng('perf:' + x.id);
     if (RADIUM) { // the Mesa fights on behind with its towers, and Radium Springs is in play
       m.bestWave = 32; for (const x of m.towers) x.level = Math.max(x.level, 12);
-      const rs = g.addTown('radium'); rs.rng = new Rng('perf:radium'); CG.go('radium');
+      const rs = g.addTown('radium'); rs.rng = new Rng('perf:radium');
+      op.grantOutpost(g, 'glowrock'); g.towns.glowrock.won = true; g.towns.glowrock.rng = new Rng('perf:glowrock'); // its outpost behind it (part 3)
+      CG.go('radium');
       for (let i = 0; i < 100 && !(CG.town && CG.game.active === 'radium' && CG.town.frames > 3); i++) await wait();
       rs.coins = 1e9; rs.sell = {};
       for (const k of rs.def.goods) { rs.goods[k] = 500; rs.sell[k] = false; }

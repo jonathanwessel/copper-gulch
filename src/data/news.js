@@ -3,6 +3,15 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.02-5',
+    lines: [
+      'A new outpost, Glowrock, opens when you start Radium Springs. Its road starts at a green glowing crack in the rocks.',
+      'Hold it for 15 waves to win it. Its Bauxite Quarry and Glowrock Shaft send bauxite and pitchblende to your towns.',
+      'In Radium Springs, the Goal now asks for 4 Crossbows first.',
+      'Already in Radium Springs? Tap Map, then tap Glowrock.',
+    ],
+  },
+  {
     v: '2026.12.02-4',
     lines: [
       'Birds no longer show up as dark shapes when the view is close to the ground.',
