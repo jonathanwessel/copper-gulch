@@ -38,7 +38,10 @@ export const patrolLine = n => (n === 1 ? 'A plane from the Airfield patrols her
 export const AUTO_WORDS = ['Auto patrol', 'Moves the patrol to whichever of your towns has the fewest Hits left.'];
 export const UPS_HEAD = 'Upgrades';
 export const UP_GO = 'Upgrade';
-export const UP_SENDING = 'Thunder Mesa is sending the goods';
+/* (clarity fix 8as: "Thunder Mesa is sending the goods" on the Mesa's own Airfield sheet read as the town sending to
+   itself) */
+export const UP_SENDING = ''; // and then "Fills up as the goods are made" read as a manual: the parts' counts ("1 of 12") say it, so no line
+
 /* What Thunder Mesa has sent for the upgrade under way, of what it needs: "4 of 12", a count that grows, never red
    (fresh-eyes read of 2026.11.30-1: "12" over "sent 1" in red read as a shortage). One source for the sheet and its test. */
 export const sentWords = (n, need) => fmtLive(Math.max(0, Math.floor(n + 1e-9))) + ' of ' + fmt(need);
@@ -47,7 +50,9 @@ export const sentWords = (n, need) => fmtLive(Math.max(0, Math.floor(n + 1e-9)))
    One source for the sheet and its test. */
 export function upLine(game, id) {
   const w = upWork(game);
-  if (w && w.id === id) return 'Building level ' + w.level;
+  // (clarity fix 8as: "Building level 1" read as the Airfield at level 1, in the same gold as the line of one waiting;
+  // the one under way stays gold, the waiting one is gray, airwait)
+  if (w && w.id === id) return 'Level ' + w.level + ' under way';
   if (!upCost(game, id)) return 'Top level';
   return 'Level ' + (upLevel(game, id) + 1) + (w ? ' after ' + AIR_UPS[w.id].name : '');
 }
@@ -138,6 +143,7 @@ export function airSheet(game, onChange = () => {}) {
           for (const u of ups) {
             setText(u.lvl, upLine(game, u.id));
             const mine = w && w.id === u.id, c = upCost(game, u.id);
+            if (u.lvl.classList.contains('airwait') !== !!(w && !mine)) u.lvl.classList.toggle('airwait', !!(w && !mine));
             // the parts: while it runs, the goods sent over what it needs; else its next price over what you have
             const parts = mine ? Object.keys(w.need).map(g => [GOODS[g].name, w.need[g], w.got[g] || 0]) : c ? [['Coins', c.coins, game.shared.purse.coins], ...Object.keys(c.goods).map(g => [GOODS[g].name, c.goods[g], (m && m.goods[g]) || 0])] : [];
             const key = (mine ? 'w' : 'c') + parts.map(p => p[0]).join(',');
@@ -145,7 +151,7 @@ export function airSheet(game, onChange = () => {}) {
             parts.forEach(([, need, have], i) => over(u.price.children[i].lastChild, need, have, !!mine));
             // no Upgrade button while another upgrade runs: its line says it comes after that one (clarity fix 8ap: a
             // gray Upgrade under a red price read as one to press)
-            show(u.price, parts.length > 0); show(u.sending, !!mine); show(u.go, !w && !!c);
+            show(u.price, parts.length > 0); show(u.sending, !!mine && !!UP_SENDING); show(u.go, !w && !!c);
             u.go.disabled = !!upBlock(game, u.id);
           }
         };

@@ -138,7 +138,7 @@ html.no3d body { background: var(--bg); }
 .vnum { display: inline-block; width: 5ch; font-size: .85rem; line-height: 1; text-align: left; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; } /* the hits it can take, at most 5 characters, one width (src/ui/format.js vaultCount) */
 .vnum.low { color: var(--bad); }
 .vault i { display: block; height: 100%; background: var(--good); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .25); }
-.winfo { color: var(--muted); white-space: nowrap; overflow: hidden; min-width: 0; flex: none; width: 5.6em; text-align: center; } /* one width whatever it says: in 28s, On hold, Fighting */
+.winfo { color: var(--muted); white-space: nowrap; overflow: hidden; min-width: 0; flex: none; width: 5.6em; text-align: left; margin-left: 3px; } /* one width whatever it says: in 28s, On hold, Fighting; set against the word before it, so "Raid" and "in 1:59" read as one (clarity fix 8ar: centered, a wide gap parted them) */
 .hudrow { display: flex; gap: 6px; pointer-events: none !important; } /* only its buttons take taps, never the gap between them */
 .hudrow > * { pointer-events: auto; }
 /* the place bar: the town's name, Map, and one back button to the last place (owner rule: it never grows with the towns) */
@@ -497,6 +497,9 @@ html.flat .tag { position: static; transform: none !important; }
   .card .explain.why > div { min-height: 0; line-height: 1.3; font-size: .86rem; }
   .card .explain.why > .total { grid-column: 1 / -1; }
   .card .explain.why > .oldrow, .card .explain.why > .oldline { grid-column: 1 / -1; } /* the old-waves line right under its row, across the card (clarity fix 8ae) */
+  /* the pairs first, then the row across the card with its line, then the total: a row across the card between the
+     pairs read as out of order (clarity fix 8ar, why-old-land) */
+  .card .explain.why > .oldrow, .card .explain.why > .oldline { order: 1; } .card .explain.why > .total { order: 2; }
   /* a wider card for the path choice, the two paths side by side, so both show without scrolling (review of
      2026.11.20-3: Shrapnel was below the fold while most of the screen was map). Every other card keeps to 46%, so the
      map stays the bigger half (review of 2026.11.20-12: landscape cards covered the right half) */
@@ -552,8 +555,8 @@ html.flat .tag { position: static; transform: none !important; }
 }
 .mapbadge b { font-size: .85rem; color: var(--copper-hi); white-space: nowrap; }
 .mapbadge .mline { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-.mapbadge .mgood { width: 12px; height: 12px; } .mapbadge .mgood[hidden] { display: none; } /* the Capital's contract good (clarity fix 8x) */
-.mapbadge b .mgood { display: inline-block; vertical-align: -1px; } .mapbadge b .minto { display: inline-block; vertical-align: 0; margin: 0 4px 0 3px; color: var(--gold); } .mapbadge b .minto[hidden] { display: none; } /* the good, an arrow, then the Capital's name: goods going in (clarity fix 8an) */
+.mapbadge .mgood { width: 14px; height: 14px; } /* the Goods strip's own size: at 12 px a dark good's shine and edge read as an empty checkbox (clarity fix 8ar) */ .mapbadge .mgood[hidden] { display: none; } /* the Capital's contract good (clarity fix 8x) */
+.mapbadge b .mgood { display: inline-block; vertical-align: -2px; } .mapbadge b .minto { display: inline-block; vertical-align: 0; margin: 0 4px 0 3px; color: var(--gold); } .mapbadge b .minto[hidden] { display: none; } /* the good, an arrow, then the Capital's name: goods going in (clarity fix 8an) */
 .mapbadge .mvault { display: inline-flex; gap: 4px; align-items: center; }
 .mapbadge .heart { width: 11px; height: 10px; }
 .mapbadge .mvault[hidden] { display: none; }
@@ -649,7 +652,7 @@ html.flat .tag { position: static; transform: none !important; }
 .airjob { display: grid; gap: 4px; margin: 4px 0 8px; } .airjob > span { font-weight: 700; } /* one row a plane: its name, then Patrol and Freight (the airfield, part 2) */
 .seg.airseg { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } /* the Airfield's places: more to a row on a wide sheet */
 .sheetbody h3.airhead { margin: 12px 0 2px; } /* no empty band over the Airfield's headings (clarity fix 8ap) */
-.option.airup, .option.airauto { align-items: flex-start; margin-top: 6px; } .option.airup .explain { margin-top: 4px; } .airsending { color: var(--gold); } /* the Airfield upgrades and Auto patrol (the airfield, part 3) */
+.option.airup, .option.airauto { align-items: flex-start; margin-top: 6px; } .option.airup .explain { margin-top: 4px; } .airsending { color: var(--gold); } .option.airup small.airwait { color: var(--muted); } /* the Airfield upgrades and Auto patrol (the airfield, part 3) */
 .explain.airprice { grid-template-columns: 1fr 1fr; column-gap: 18px; } /* its price in two columns, so a short part is never under the fold in landscape */
 .seg.stockseg > .btn { display: grid; justify-items: start; align-content: start; gap: 1px; margin-left: 0; padding: 5px 8px; text-align: left; white-space: normal; }
 .seg.stockseg > .btn > small { font-weight: normal; font-size: .76rem; line-height: 1.2; opacity: .9; }
@@ -659,6 +662,19 @@ html.flat .tag { position: static; transform: none !important; }
 /* a sell picker open: the choices scroll with the list, so the good and its four modes fit whole (clarity fix 8ak) */
 .sheetbody.picking > :not(.goods), .sheetbody.picking .goods > :not(.picked) { display: none; } /* only the good and its four modes (clarity fix 8ap: since 8ak the box above showed cut under the title, and the next good cut at the foot) */
 /* a short landscape sheet has no room to pin the taller choices: they scroll with the goods, so Orders shows under them */
+/* a short landscape screen with a picker open: the four modes two by two, and the good keeps its name and price but not
+   its stock and price lines (the modes say the price way), so the good and its modes fit the sheet whole (clarity fix 8as: 223 px of modes in a 196 px sheet,
+   Unless down, When up and Off below its edge) */
+@media (orientation: landscape) and (max-height: 500px) {
+  .sheetbody.picking .good .stockline, .sheetbody.picking .good .depthrow, .sheetbody.picking .good .gwhy { display: none; }
+  .sheetbody.picking { padding-top: 6px; padding-bottom: 6px; }
+  .sheetbody.picking .sellpick { grid-template-columns: 1fr 1fr; }
+  .sheetbody.picking .sellpick > .btn { align-content: start; padding: 4px 6px; column-gap: 6px; }
+  .sheetbody.picking .sellpick > .btn small { font-size: .72rem; line-height: 1.15; }
+  .sheetbody.picking .sellpick > .btn { padding-block: 3px; min-height: 0; }
+  /* the open switch keeps its name only: its mode is lit among the four below, so it shows once (review of 2026.11.22-3) */
+  .goods > .option > .btn.switch[aria-expanded="true"] .pip { display: none; }
+}
 @media (orientation: landscape) and (max-height: 500px) { .sheetbody > .stockrow:has(> .stockseg) { position: static; margin: 0; padding: 0 0 4px; } .sheetbody:has(> .stockrow > .stockseg) .goods > .option, .sheetbody:has(> .stockrow > .stockseg) .orders { scroll-margin-top: 0; } }
 .seg > .btn + .btn { margin-left: -2px; } /* two buttons that read as one choice, the picked one gold (review of 2026.11.20-15: the copper pill did not look tappable) */
 /* a sheet's one action stays whole at its foot while the rows scroll under it, like a card's price row (clarity fix 8o:
@@ -743,6 +759,9 @@ html.flat .tag { position: static; transform: none !important; }
 .goodstrip .goodchip.boom, .goodstrip .goodchip.bust { outline: 2px solid var(--evc); outline-offset: -2px; } /* the whole chip ringed in green or red (review of 2026.11.22-3: the arrow alone was easy to miss) */
 .goodchip.boom { --evc: #5fd36a; } .goodchip.bust { --evc: #e0503a; }
 .goodchip.boom::after, .goodchip.bust::after { content: ""; position: absolute; bottom: 5px; right: 4px; width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; pointer-events: none; } /* a boom or bust: a corner arrow, so the chip keeps its size, low beside the name and clear of the count (review of 2026.11.23-7: it sat over "10.0K") */
+/* a chip on one line (a desktop) has its count in the corner: the arrow sits on the good's square's corner instead, so
+   it never touches the last digit (clarity fix 8as, goods-boom-desk: "Timber 230") */
+@media (min-width: 600px) { .goodstrip:not(.narrow) .goodchip.boom::after, .goodstrip:not(.narrow) .goodchip.bust::after { right: auto; left: 12px; bottom: 3px; } }
 .goodchip.boom::after { border-bottom: 7px solid var(--evc); }
 .goodchip.bust::after { border-top: 7px solid var(--evc); }
 .option .gnamerow { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }

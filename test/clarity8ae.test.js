@@ -28,6 +28,8 @@ test('the old-waves row carries one short line of what it does', () => {
   assert.match(row.label, new RegExp(OLD_GROUND.dmg + ' times harder'));
   assert.ok(oldWavesWords(t).includes(oldWavesUntil(t)) && row.words.includes(oldWavesUntil(t)), 'one source for how long');
   assert.doesNotMatch(row.words, /times harder/, 'the line never says the label again');
+  // clarity fix 8ar: it said only when the bonus ends, never why the towers hit harder
+  assert.match(row.words, /^This wave is below your best[.] /, 'says why');
   assert.ok(row.words.split(' ').length <= 12, 'short');
   assert.doesNotMatch(row.words, /[;:]/);
 });

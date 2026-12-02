@@ -20,7 +20,7 @@ export const EXPLAINERS = [
   {
     id: 'dc-welcome', town: 'drycreek', now: 1, covers: ['welcome:drycreek', 'system:goals'],
     title: 'Welcome to Dry Creek',
-    text: 'Raiders are on their way to this outpost. Hold them off for 10 waves and Copper Gulch opens.', // the spotlight on the Goal shows it: two wordings of a line about the Goal read as a manual (clarity fixes 8af and 8an)
+    text: 'Raiders are on their way to this outpost. Beat 10 waves and Copper Gulch opens.', // Beat, as the strip says it: Hold means stop the waves (Hold waves, clarity fix 8ar). The spotlight on the Goal shows it: two wordings of a line about the Goal read as a manual (clarity fixes 8af and 8an)
     when: () => true, at: () => ({ el: '#goal' }),
   },
   {

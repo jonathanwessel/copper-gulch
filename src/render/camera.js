@@ -168,6 +168,7 @@ export class CameraRig {
     for (let k = 0; k < 3; k++) { search(fits, false); center(); }  // the closest view where the whole frame fits
     for (let k = 0; k < 3 && this.pads.length && this.padPx(s) < MIN_PAD - .5; k++) { search(() => this.padPx(s) >= MIN_PAD, true); center(); } // the farthest with pads big enough
     if (this.pads.length) this.unclip(s, r.left, r.left + W);
+    if (this.pads.length) this.unclipY(s, R.t, R.b, r.left, r.left + W);
     Object.assign(this.home, s);
     if (!this.fitted || this.atHome) { Object.assign(this.t, this.home); if (!this.fitted) Object.assign(this.c, this.home); }
     if (this.flyIn && !this.fitted && this.fw !== undefined) { this.flyIn = false; this.c.dist = this.home.dist * 2.2; this.c.pitch = Math.min(1.3, this.home.pitch + .25); }
@@ -203,6 +204,39 @@ export class CameraRig {
       if (score < best.score - 1e-9) best = { d, score };
     }
     s.x = x0 + ux * best.d; s.z = z0 + uz * best.d;
+  }
+  /* The same up and down: a home view zoomed in for big pads cuts the frame, and the pads below the last pass sat half
+     under the goods strip (clarity fix 8aq: mesa-built, radium-built and falls-built). Slide the view along the screen's
+     up and down, at most 3 units, so each pad shows whole between the top bar and the strip or sits a pan away, and no
+     pad the side slide (unclip) left whole is cut at the left or right edge instead. */
+  unclipY(s, top, bottom, left, right) {
+    const vx = Math.sin(s.yaw), vz = Math.cos(s.yaw), x0 = s.x, z0 = s.z, L = left + 2, Rr = right - 2;
+    const r = this.el.getBoundingClientRect(), W = r.width || innerWidth, H = r.height || innerHeight;
+    const cut = () => {
+      this.tmp(s, W, H);
+      let n = 0;
+      for (const [x, z] of this.pads) {
+        let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity;
+        for (const [dx, dz] of [[PAD_R, 0], [-PAD_R, 0], [0, PAD_R], [0, -PAD_R]]) { _pv.set(x + dx, 0, z + dz).project(_cam); const py = r.top + (1 - _pv.y) / 2 * H, px = r.left + (_pv.x + 1) / 2 * W; a = Math.min(a, py); b = Math.max(b, py); c = Math.min(c, px); d = Math.max(d, px); }
+        if ((a < top && b > top) || (a < bottom && b > bottom) || (c < L && d > L) || (c < Rr && d > Rr)) n++;
+      }
+      // the road weighs in as in unclip: a slide toward or away from the camera moves its far parts sideways too, and the
+      // first try put the road off a phone's side in four towns (smoke's road check)
+      for (const [x, z] of this.roads) { _pv.set(x, .3, z).project(_cam); const p = r.left + (_pv.x + 1) / 2 * W; if (p < left + ROAD_EDGE || p > right - ROAD_EDGE) n += ROAD_STEP * ROAD_WEIGHT; }
+      return n;
+    };
+    const n0 = cut();
+    if (!n0) return;
+    // a slide moves pads nearer or farther: never below the size the fit chose them at (smoke: a pad 27 px across in
+    // landscape on the first try, under the 30 px touch rule)
+    const minPad = Math.min(MIN_PAD - .5, this.padPx(s) - .01);
+    let best = { d: 0, score: n0 * 100 };
+    for (let d = -3; d <= 3.001; d += .05) {
+      s.x = x0 + vx * d; s.z = z0 + vz * d;
+      const score = cut() * 100 + Math.abs(d) * 4;
+      if (score < best.score - 1e-9 && this.padPx(s) >= minPad) best = { d, score };
+    }
+    s.x = x0 + vx * best.d; s.z = z0 + vz * best.d;
   }
   /* Keep the selected thing (world point p, or null when no card is open) out from under its card: if the card covers
      it, slide the camera's target so it sits in the nearest free part of the screen. key names the selection; once the

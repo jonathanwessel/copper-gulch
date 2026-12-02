@@ -3,6 +3,16 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.02-1',
+    lines: [
+      'In Silver Falls the river ends at a stone landing in front of the vault. Boats tie up there.',
+      'The goal ring now lies on the pad of the tower it points at. The pads under the last road sit whole above the goods at the start.',
+      'With Sell spare open on a phone turned sideways, all four choices fit on screen.',
+      'A price that is going up or down says Up or Down, like the Sell spare choices.',
+      'The bar for a war wagon or other big raider goes away as soon as it leaves the road.',
+    ],
+  },
+  {
     v: '2026.12.01-7',
     lines: [
       'Radium Springs has a new raider from wave 12, the Jammer. It carries a coil with a green light on its back.',

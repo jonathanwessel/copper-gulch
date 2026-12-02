@@ -878,12 +878,13 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     else if (tg.plot) { const p = markW && markAt; if (p) r = { x: p.x - markW / 2, y: p.y - markH + 5, w: markW, h: markH }; } // where its tag went this frame (lifted, GOAL_LIFT, kept on screen and under the top bar)
     else if (openId !== 'spot:' + (tg.spot ?? tg.tower)) {
       const sp = tg.spot ?? tg.tower, p = sp !== null && sp !== undefined && shell.locate ? shell.locate({ spot: sp }) : null;
-      // an empty pad: a ring lying on it, its rim as the camera sees it (padded a little, never tiny)
-      const f = tg.spot !== undefined && shell.locate && shell.locate.foot ? shell.locate.foot(tg.spot) : null;
+      // a pad, empty or with the tower the goal names: a ring lying on it, its rim as the camera sees it (padded a little,
+      // never tiny). A tower once got a square over its model, read as a gold box on a plot (clarity fix 8aq)
+      const f = sp !== null && sp !== undefined && shell.locate && shell.locate.foot ? shell.locate.foot(sp) : null;
       if (f && f.w > 0) { const w = Math.max(40, f.w + 8), h = Math.max(24, f.h + 8); r = { x: f.x + f.w / 2 - w / 2, y: f.y + f.h / 2 - h / 2, w, h }; }
       else if (p) r = { x: p.x - 26, y: p.y - 26, w: 52, h: 52 };
     }
-    { const onPad = !!(r && tg && !tg.el && !tg.plot && tg.spot !== undefined && shell.locate && shell.locate.foot); if (mark.classList.contains('onpad') !== onPad) mark.classList.toggle('onpad', onPad); }
+    { const onPad = !!(r && tg && !tg.el && !tg.plot && (tg.spot ?? tg.tower) != null && shell.locate && shell.locate.foot); if (mark.classList.contains('onpad') !== onPad) mark.classList.toggle('onpad', onPad); }
     const over = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
     if (r && !tg.el && stripBox && over(r, stripBox)) r = null; // the thing is under the strip: show the words, not the frame
     // a pad under the top bar or off the screen: no frame on the buttons above it (clarity fix 10, review 10: a frame

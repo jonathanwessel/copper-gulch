@@ -29,6 +29,28 @@ const FIT = .96; // how far a building may reach from its plot's middle (a plot 
    hangar on its west side. */
 export const onAirfield = (B, x, z, m = 0) => !!B.airfield && Math.abs(x - (B.airfield.at[0] - .2)) <= .95 + m && Math.abs(z - B.airfield.at[1]) <= AIRFIELD.len / 2 + m;
 
+/* The river's water: its path to a stone landing in front of the vault, DOCK short of the vault's middle, so the vault
+   stands on dry ground at the water's end and never in the river (clarity fix 8aq: in falls-built the river ran into
+   the vault and stopped, so it read as standing in the water). Boats tie up at the landing (src/render/battle.js). */
+export const DOCK = .85;
+export function riverWater(B) {
+  const p = B.river.path, [ax, az] = p[p.length - 1], [vx, vz] = B.vault, d = Math.hypot(vx - ax, vz - az);
+  if (d <= DOCK + .05) return p.slice();
+  const k = (d - DOCK) / d;
+  return p.concat([[ax + (vx - ax) * k, az + (vz - az) * k]]);
+}
+/* The landing at the water's end: a stone quay wall across the end, and a plank deck from it to the vault's plinth. */
+function landing(B, w) {
+  const W = riverWater(B), [ex, ez] = W[W.length - 1], [vx, vz] = B.vault, L = Math.hypot(vx - ex, vz - ez) || 1, ux = (vx - ex) / L, uz = (vz - ez) / L, ry = Math.atan2(ux, uz), k = new Kit();
+  k.box(ex, -.16, ez, w + .3, .22, .18, 'stone', { ry, jit: .05 });                       // the quay wall across the end
+  k.box(ex + ux * .02, .06, ez + uz * .02, w + .36, .05, .22, 'stoneL', { ry });            // its cap stones
+  const len = L - .45, mx = ex + ux * (len / 2 - .12), mz = ez + uz * (len / 2 - .12);
+  k.box(mx, .07, mz, .62, .05, len + .24, 'woodL', { ry });                                 // the plank deck up to the plinth
+  for (let i = 0; i < 4; i++) { const t = -.1 + i * (len + .1) / 4; k.box(ex + ux * t, .12, ez + uz * t, .64, .012, .04, 'woodD', { ry, ao: false }); }
+  for (const q of [-1, 1]) for (const t of [-.3, -.05]) k.box(ex + ux * t + uz * q * .27, -.1, ez + uz * t - ux * q * .27, .07, .3, .07, 'woodD'); // posts in the water
+  return k.build();
+}
+
 export class Board {
   constructor(town, { lod = 'full' } = {}) {
     this.town = town; this.def = town.def.board; this.lod = lod;
@@ -37,7 +59,7 @@ export class Board {
     // every building's still parts, merged into one mesh per material (Perf headroom part 3b): see mergeBuildings
     this.built = new THREE.Group(); this.built.name = 'buildings'; this.group.add(this.built);
     this.mergeOn = true; this.mergeDirty = true; this.merges = 0;
-    const B = this.def, look = B.look, RIV = B.river ? B.river.path.concat([B.vault]) : null;
+    const B = this.def, look = B.look, RIV = B.river ? riverWater(B) : null;
     const riverD = (x, z) => RIV ? polyDist(x, z, RIV).d : Infinity, RW = B.river ? B.river.width || 1.1 : 0;
     const gates = [B.entrance, B.river && B.river.entrance].filter(Boolean);
     this.center = new THREE.Vector3(B.cols / 2, 0, B.rows / 2);
@@ -79,7 +101,7 @@ export class Board {
     this.ground = makeGround({ cx: B.cols / 2, cz: B.rows / 2, w: 64, d: 56, seg: lod === 'low' ? 72 : 112, height, color, rip, detail: groundDetail });
     // the road stops at the water's edge, so the river runs unbroken under each bridge (owner, 2026-11-22)
     this.group.add(this.ground, roadRibbon(B.road, [dirt, rut, sand.clone().lerp(dirt, .55)], 1, .015, null, RIV ? waterCut(RIV, RW) : null));
-    if (RIV) this.group.add(riverRibbon(RIV, look, RW)), this.group.add(...bridges(B.road, RIV, { width: RW }));
+    if (RIV) this.group.add(riverRibbon(RIV, look, RW), landing(B, RW)), this.group.add(...bridges(B.road, RIV, { width: RW }));
     const cx = B.cols / 2, cz = B.rows / 2;
     const scenery = [makeMesas([[cx - 16, cz - 17, 4.5], [cx - 11, cz - 21, 6], [cx + 9, cz - 18, 5], [cx + 20, cz - 11, 4], [cx - 22, cz - 5, 3.5], [cx + 23, cz + 3, 3], [cx - 21, cz + 9, 3]], look.mesa)];
     // scenery outside the yard, never on the road or a plot

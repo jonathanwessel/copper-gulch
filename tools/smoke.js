@@ -376,8 +376,13 @@ async function run() {
         const gone = bar.hidden;
         if (CG.town.rig.reset) CG.town.rig.reset(); // the map back home after the slide to the boss, for the checks after it
         ws.foes = ws.foes.filter(x => x.kind === F.stages[0].drop ? false : true);
-        return { hiddenFirst, shown, name, want: F.name, widths: [...widths], stage, wantStage: STAGE_WORDS[F.stages[0].key], same: before === mid && mid === after, before, after, cardName, opened, down, gone, said, toasted, arrow, armorFill, offBoss };
+        // clarity fix 8ar: a boss taken off the road alive (the road cleared) takes its bar with it at once
+        const g2 = { ...f, id: ws.nextId++, hp: max }; ws.foes.push(g2); await wait(400);
+        const shownAgain = !bar.hidden; ws.foes = ws.foes.filter(x => x !== g2); await wait(400);
+        const cleared = shownAgain && bar.hidden;
+        return { cleared, hiddenFirst, shown, name, want: F.name, widths: [...widths], stage, wantStage: STAGE_WORDS[F.stages[0].key], same: before === mid && mid === after, before, after, cardName, opened, down, gone, said, toasted, arrow, armorFill, offBoss };
       });
+      if (!bossBar.cleared) bad.push('the boss bar stays up after its boss is taken off the road (8ar)');
       if (bossBar.offBoss !== 'ok' && bossBar.offBoss !== 'boss off screen') bad.push('the boss stage line keeps off the boss (8y): ' + bossBar.offBoss);
       if (bossBar.said !== bossBar.want || !bossBar.toasted || bossBar.arrow || !bossBar.armorFill) bad.push('the boss bar name, stage toast, arrow or armor fill (8n): ' + JSON.stringify({ said: bossBar.said, toasted: bossBar.toasted, arrow: bossBar.arrow, armorFill: bossBar.armorFill }));
       // the workers called to arms can be tapped too (roadmap review 2026.11.22-9): a real tap on a pair by the road
@@ -1346,7 +1351,8 @@ async function run() {
         for (let i = 0; i < 30 && !/Sell/.test(gt()); i++) await wait(100);
         await wait(900);
         if (!/^Tap the Crossbow, tap Sell, then build a Frost Lens there/.test(gt())) out.push('strip "' + gt() + '"');
-        if (!holds(CG.town.projectSpot(spot))) out.push('no spotlight on the Crossbow');
+        // the spotlight on a tower is a ring lying on its pad (clarity fix 8aq), so it holds the pad's middle on the ground
+        { const [sx, sz] = t.def.board.spots[spot]; if (!holds(CG.town.projectPoint(sx, .1, sz)) || !mk.classList.contains('onpad')) out.push('no ring on the pad of the Crossbow'); }
         CG.play.openSpot(spot); await wait(500);
         const sell = document.getElementById('sellTowerHead');
         if (!sell || !covers(sell.getBoundingClientRect())) out.push('no spotlight on Sell');
@@ -2030,7 +2036,8 @@ async function run() {
         const coins0 = g.shared.purse.coins, up = document.querySelector('#sheet .airup .btn[data-up="planes"]');
         t.sell = { ...(t.sell || {}), airships: false, motors: false }; t.goods.airships = 0; t.goods.motors = 0;
         if (up) up.click(); await wait(400);
-        const sending = document.querySelector('#sheet .airup[data-up="planes"] .airsending');
+        // the card's level line says it is under way, in gold (clarity fix 8as: no line under the parts since this release)
+        const sending = [...document.querySelectorAll('#sheet .airup[data-up="planes"] small')].find(n => / under way$/.test(n.textContent) && !n.classList.contains('airwait'));
         out.started = !!g.shared.air.work && g.shared.air.work.id === 'planes' && coins0 - g.shared.purse.coins > 1000;
         out.sending = !!sending && sending.getBoundingClientRect().height > 0;
         // no other Upgrade button while it runs, and their lines say they come after it (clarity fix 8ap)

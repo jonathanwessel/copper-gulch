@@ -277,14 +277,14 @@ test('the Airfield upgrades and Auto patrol (the airfield, part 3)', async () =>
   const { AUTO_WORDS, UPS_HEAD, UP_GO, UP_SENDING, upLine } = await import('../src/ui/air.js');
   const { AIR_UPS } = await import('../src/data/air.js');
   assert.deepEqual(AUTO_WORDS, ['Auto patrol', 'Moves the patrol to whichever of your towns has the fewest Hits left.']);
-  assert.equal(UPS_HEAD, 'Upgrades'); assert.equal(UP_GO, 'Upgrade'); assert.equal(UP_SENDING, 'Thunder Mesa is sending the goods');
+  assert.equal(UPS_HEAD, 'Upgrades'); assert.equal(UP_GO, 'Upgrade'); assert.equal(UP_SENDING, '');
   assert.deepEqual(Object.fromEntries(Object.entries(AIR_UPS).map(([k, u]) => [k, [u.name, u.about]])), {
     planes: ['More planes', 'One more plane.'],
-    payload: ['Bigger loads', 'Patrol shots hit harder. Freight brings more.'],
+    payload: ['Bigger loads', 'Patrol shots hit harder. Freight planes carry more.'],
     range: ['More trips', 'Freight planes fly more often.'],
   });
   for (const u of Object.values(AIR_UPS)) for (const s of [u.name, u.about]) { assert.deepEqual(textIssues(s), [], s); assert.ok(s.split(' ').length <= 8, s); }
-  for (const s of [...AUTO_WORDS, UP_SENDING]) assert.deepEqual(textIssues(s), [], s);
+  for (const s of AUTO_WORDS) assert.deepEqual(textIssues(s), [], s);
   const g = ups => ({ shared: { air: { built: true, jobs: ['patrol', 'patrol'], ups } } });
   assert.equal(upLine(g({ planes: 0 }), 'planes'), 'Level 1');
   assert.equal(upLine(g({ planes: 1 }), 'planes'), 'Level 2');
@@ -297,7 +297,7 @@ test('an Airfield upgrade under way says what was sent, not what you have (one n
   assert.equal(sentWords(0, 40), '0 of 40');
   const { upLine } = await import('../src/ui/air.js');
   const g = work => ({ shared: { air: { built: true, jobs: ['patrol', 'patrol'], ups: { planes: 0, payload: 0, range: 0 }, work } } });
-  assert.equal(upLine(g({ id: 'planes', level: 1, got: {} }), 'planes'), 'Building level 1');
+  assert.equal(upLine(g({ id: 'planes', level: 1, got: {} }), 'planes'), 'Level 1 under way');
   assert.equal(upLine(g({ id: 'planes', level: 1, got: {} }), 'payload'), 'Level 1 after More planes');
   assert.equal(upLine(g(null), 'payload'), 'Level 1');
 });

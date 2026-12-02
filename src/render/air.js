@@ -34,9 +34,13 @@ export function makeAirfield(built) {
     for (const z of [-L / 2 + .35, L / 2 - .35]) for (const x of [-.18, 0, .18]) k.box(x, .03, z, .08, .01, .22, 'white', { ao: false });
     // the hangar beside it: tin walls and a round roof, its open door facing the runway
     const hx = -W / 2 - .05;
+    // a red roof in the planes' own paint, a dark open door and fuel drums: a dark tin roof read as a plain gray box,
+    // a placeholder (clarity fix 8aq, mesa-fight)
     k.box(hx, 0, 0, .62, .42, .9, 'tin');
-    k.gable(hx, .42, 0, .96, .7, .24, 'tinD', { ry: Math.PI / 2 });
-    k.box(hx + .315, .02, 0, .02, .34, .62, 'woodD', { ao: false });
+    k.gable(hx, .42, 0, .96, .7, .24, 'paintR', { ry: Math.PI / 2 });
+    k.box(hx + .315, .02, 0, .02, .36, .66, 'black', { ao: false });
+    for (const z of [-.3, .3]) k.box(hx + .33, .02, z * 1.12, .03, .4, .06, 'woodL', { ao: false });
+    for (const [dx, dz] of [[-.05, .62], [.13, .66]]) k.cyl(hx + dx, 0, dz, .08, .2, 'paintR', { seg: 8 });
     // the windsock on its pole at the far end
     k.cyl(.62, 0, L / 2 - .3, .025, .7, 'wood');
     k.cone(.62, .62, L / 2 - .3 - .12, .06, .26, 'glowO', { rx: Math.PI / 2 });
@@ -56,6 +60,7 @@ const plane = () => cached('biplane', () => part(k => {
 
 /* The planes over a board, or over a place on the empire map (board null: put them with at()). Shared geometry, two
    groups, never disposed with a view (the geometry is cached). */
+const ZOOM_FROM = 22, ZOOM_MOST = 1.35; // 1.7 read as a plank across the road on a desktop (fresh-eyes read of this release)
 export class Planes {
   constructor(board, { height = 2.6, radius = 3.2, scale = 1 } = {}) {
     const B = board ? board.def : { cols: 0, rows: 0 };
@@ -66,7 +71,7 @@ export class Planes {
     // a soft shadow on the ground under each plane, so it reads as flying over the town, not as a speck on it (clarity
     // fix 8ag): one draw call for all of them, the raiders' own soft blob (src/render/dress.js), wing-wide and faint
     this.shadows = blobMesh(MOST, .45); this.shadows.count = 0; this.shadows.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.shadows.name = 'planeShadows'; this.group.add(this.shadows); this.size = scale;
+    this.shadows.name = 'planeShadows'; this.group.add(this.shadows); this.size = scale; this.base = scale;
     this.group.visible = false; this.a = 0;
   }
   /* Circle over this point (the map: the place they patrol). */
@@ -77,6 +82,14 @@ export class Planes {
     if (!this.B) return;
     const cx = Math.min(Math.max(x, 0), this.B.cols), cz = Math.min(Math.max(z, 0), this.B.rows), k = 1 - Math.exp(-dt * 1.2);
     this.c.x += (cx - this.c.x) * k; this.c.z += (cz - this.c.z) * k;
+  }
+  /* Drawn bigger from a far camera (a desktop's home view stands about twice as far as a phone's), so a plane keeps
+     about its phone size on screen: at a desktop's distance it was small and tan over tan sand (clarity fix 8as,
+     mesa-fight-desk). dist: the camera's distance; at ZOOM_FROM or nearer the planes keep their own size. */
+  zoom(dist) {
+    const s = this.base * Math.min(ZOOM_MOST, Math.max(1, dist / ZOOM_FROM));
+    if (Math.abs(s - this.size) < .01) return;
+    this.size = s; for (const g of this.list) g.scale.setScalar(s);
   }
   /* How wide plane k's wings are drawn, from tip to tip in world units (smoke measures them on screen). */
   get wing() { return .7 * this.size; }

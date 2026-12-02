@@ -26,9 +26,10 @@ export class Entrance {
       const { x, z0, z1, w } = built.shade;
       const g = new THREE.PlaneGeometry(w, Math.abs(z1 - z0)).rotateX(-Math.PI / 2).translate(x, .03, (z0 + z1) / 2);
       const mat = new THREE.ShaderMaterial({
-        transparent: true, depthWrite: false, fog: false, uniforms: { z0: { value: z0 }, z1: { value: z1 } },
-        vertexShader: 'varying float vZ; void main(){ vZ = (modelMatrix * vec4(position, 1.)).z; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-        fragmentShader: 'uniform float z0, z1; varying float vZ; void main(){ float k = clamp((vZ - z0) / (z1 - z0), 0., 1.); gl_FragColor = vec4(.08, .05, .04, .7 * k * k); }',
+        // its sides fade too, so it never reads as a hard dark band down the road (clarity fix 8aq, mesa-fight)
+        transparent: true, depthWrite: false, fog: false, uniforms: { z0: { value: z0 }, z1: { value: z1 }, cx: { value: x }, hw: { value: w / 2 } },
+        vertexShader: 'varying float vZ; varying float vX; void main(){ vec4 wp = modelMatrix * vec4(position, 1.); vZ = wp.z; vX = wp.x; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+        fragmentShader: 'uniform float z0, z1, cx, hw; varying float vZ; varying float vX; void main(){ float k = clamp((vZ - z0) / (z1 - z0), 0., 1.); float e = 1. - smoothstep(.45, 1., abs(vX - cx) / hw); gl_FragColor = vec4(.08, .05, .04, .7 * k * k * e); }',
       });
       mat.userData.own = true; this.shade = new THREE.Mesh(g, mat); this.shade.renderOrder = 1; this.group.add(this.shade);
     }

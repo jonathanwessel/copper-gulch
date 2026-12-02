@@ -131,7 +131,7 @@ export function startTownView(canvas, game, { onTap = () => {}, onFrame = () => 
     const towers = stepped || !lastTowers ? town.towers.map(x => x.spot + x.kind + x.level + x.path + (x.fork || '')).join() : lastTowers;
     if (towers !== lastTowers) { battle.sync(); lastTowers = towers; }
     if (stepped) board.setAir(airBuilt(game));
-    planes.follow(rig.c.x, rig.c.z, dt); planes.update(dt, planesOver(game, town));
+    planes.follow(rig.c.x, rig.c.z, dt); planes.zoom(rig.c.dist); planes.update(dt, planesOver(game, town));
     rig.update(dt);
     battle.update(dt, t, v.cam, game.clock.alpha, game.stats.steps);
     selection.update(t);

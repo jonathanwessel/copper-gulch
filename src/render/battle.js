@@ -14,7 +14,7 @@ import { part, mergeStatic, mergeMeshes, relMatrix } from './kit.js';
 import { lanesOf, speedOf, jamLeft } from '../core/defense.js';
 import { isPitSpot, laneDefs, laneHides } from '../data/towns/index.js';
 import { polyDist } from './terrain.js';
-import { bridgeLift } from './board.js';
+import { bridgeLift, DOCK } from './board.js';
 import { pointAt } from '../core/path.js';
 import { FOES } from '../data/foes.js';
 import { FIRE } from '../data/towers.js';
@@ -73,6 +73,8 @@ export class Battle {
     this.hideS = laneHides(B0);
     // what each lane is (road, river, sky): boats bob on the water, airships fly at the sky lane's height (part 2b)
     this.laneKeys = laneDefs(B0).map(l => l.key); this.skyY = (B0.sky && B0.sky.height) || 1.7;
+    // a boat is drawn no farther than the landing at the water's end, where it ties up until it reaches the vault (8aq)
+    this.dockS = this.lanes.map((L, i) => this.laneKeys[i] === 'river' ? Math.max(0, L.length - DOCK) : Infinity);
     this.pads = []; this.towers = new Map(); this.foes = new Map(); this.fx = []; this.pool = {}; this.steps = -1;
     // every tower's base (all but its turning head) merged into one mesh per material (Perf headroom part 3b): see mergeBases
     this.bases = new THREE.Group(); this.bases.name = 'towerBases'; this.group.add(this.bases);
@@ -315,7 +317,7 @@ export class Battle {
       }
       if (moved) { u.s0 = u.s1; u.s1 = f.s; }
       const s = u.s0 + (u.s1 - u.s0) * alpha;
-      const lane = this.lanes[f.lane || 0] || this.lanes[0], [x, z] = pointAt(lane, s), [x2, z2] = pointAt(lane, s + .3);
+      const lane = this.lanes[f.lane || 0] || this.lanes[0], sd = Math.min(s, this.dockS[f.lane || 0] ?? Infinity), [x, z] = pointAt(lane, sd), [x2, z2] = pointAt(lane, sd + .3);
       // up the bridge and over (a comment here once swallowed the next two statements, so from 2026.11.19 raiders never
       // turned along the road and showed inside their entrance: review of 2026.11.20-10)
       const key = this.laneKeys[f.lane || 0];

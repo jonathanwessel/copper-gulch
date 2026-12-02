@@ -67,7 +67,9 @@ export function moveArrows(m) {
 }
 /* The word beside a price's arrow on a good's row (clarity fix 8ak: a red arrow alone in a dark box read as nothing),
    the arrows of the causes keep none. */
-export const WAY_WORDS = { up: 'High', down: 'Low' };
+/* Up and Down, the words the sell modes ("Unless down", "When up") and the boom line ("Price up") use since clarity
+   fix 8i: High and Low here were a second name for one thing (clarity fix 8as). */
+export const WAY_WORDS = { up: 'Up', down: 'Down' };
 export function arrowsEl(m, word = false) {
   const a = moveArrows(m), box = el('span', 'arrows' + (a.way ? ' ' + a.way : ''));
   box.setAttribute('role', 'img'); box.setAttribute('aria-label', a.words); box.title = a.words; box.hidden = !a.n;
@@ -271,7 +273,7 @@ export function goodsSheet(game, town, focus = null) {
       list.replaceChildren();
       if (!goods.length) list.append(el('p', 'uses', 'Build a Lumber Camp to make your first good.'));
       for (const g of goods) {
-        const row = el('div', 'option good'), txt = el('div', 'tapwhy'), name = el('b', null, GOODS[g].name), line = el('span'), line2 = el('span'), why = el('div');
+        const row = el('div', 'option good'), txt = el('div', 'tapwhy'), name = el('b', null, GOODS[g].name), line = el('span', 'stockline'), line2 = el('span', 'stockline'), why = el('div', 'gwhy');
         // the bar says what it is (review of 2026.11.19-12) and where it stands in a word (review of 2026.11.20-2: no scale)
         const level = el('small', 'pword'), plabel = el('small', 'plabel', 'Price'), barRow = el('span', 'depthrow'); barRow.append(plabel, level); const head = el('div', 'gnamerow'); head.append(name); // no bar: it had no label and said what the word says (review of 2026.11.20-15)
         // a stalled workshop's good says what it waits for (clarity fix 6)

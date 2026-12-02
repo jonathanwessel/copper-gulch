@@ -41,8 +41,10 @@ const R = {
     const wheel = part(k2 => { k2.torus(0, 0, 0, .16, .025, 'iron', { ts: 14 }); k2.box(0, -.15, 0, .02, .3, .02, 'iron'); k2.box(0, -.01, 0, .3, .02, .02, 'iron'); });
     add('spin', wheel, new THREE.Vector3(-.3, 1.22, -.3), 'z', 1.4);
     k.box(-.3, 0, -.3, .4, .05, .4, 'black', { ao: false }); // the shaft's mouth
-    rocks(k, .45, -.45, '#3e4a3c', 'coal', 8, .3, 31);
-    for (const [x, z] of [[.55, -.35], [.35, -.6]]) k.ball(x, .16, z, .03, '#8cf08c', { mat: 'glow' });
+    // the ore in a plank bin, gray-green with glowing flecks: a heap of near-black rocks read as a black blob (clarity fix 8aq)
+    rocks(k, .45, -.45, '#64705e', '#4a5546', 8, .3, 31);
+    for (const [x, z, w, d] of [[.45, -.8, .66, .05], [.1, -.45, .05, .66], [.8, -.45, .05, .66]]) k.box(x, 0, z, w, .16, d, 'woodL');
+    for (const [x, z] of [[.55, -.35], [.35, -.6], [.6, -.62], [.3, -.32]]) k.ball(x, .17, z, .04, '#8cf08c', { mat: 'glow' });
     shed(k, .45, .4, .6, .44, .34, 'stoneL', 'tin');
     door(k, .45, .63, { w: .18, h: .26 });
     rails(k, -.3, .45, .8, 0);

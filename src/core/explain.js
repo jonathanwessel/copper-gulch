@@ -132,8 +132,10 @@ export function explainTower(town, t) {
    itself, and the line under it says only how long it lasts: one source, oldWavesUntil, for the line and the wave card.) */
 export const oldWavesLabel = () => 'Hits ' + OLD_GROUND.dmg + ' times harder';
 export const oldWavesUntil = town => 'until you pass wave ' + ((town && town.record) || 0);
-/* The row's open line, under its label. */
-export const oldWavesLine = town => 'Lasts ' + oldWavesUntil(town) + '.';
+/* The row's open line, under its label: why the towers hit harder, then how long (clarity fix 8ar: it said only when
+   the bonus ends). */
+// ("You reached this wave before." was read as vague and a narrator: which wave? The best is named by the line after it)
+export const oldWavesLine = town => 'This wave is below your best. Lasts ' + oldWavesUntil(town) + '.';
 /* Clarity fix 8ae: the gold number alone was still read as nothing a player knows, so the row opens on a tap to this
    line, and the wave card (the gold wave number's own card) says it too, from here. */
 export const oldWavesWords = town => 'Towers hit ' + OLD_GROUND.dmg + ' times harder ' + oldWavesUntil(town) + '.';

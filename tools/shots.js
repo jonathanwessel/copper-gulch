@@ -216,7 +216,9 @@ const OUTPOST = [
   ['worker-intro', async () => { CG.coach.dismiss(); const t = CG.game.town; t.arms = { t: 30, cd: 300, clock: 0 }; delete CG.game.shared.seen['worker-tap']; for (let i = 0; i < 60 && CG.coach.current !== 'worker-tap'; i++) await new Promise(r => setTimeout(r, 100)); }],
   // the Selling card on the Goods button (clarity fix 7 made the Selling and Goods cards one)
   ['selling-card', async () => { CG.coach.dismiss(); CG.game.town.arms = { t: 0, cd: 0, clock: 0 }; delete CG.game.shared.seen.goods; for (let i = 0; i < 60 && CG.coach.current !== 'goods'; i++) await new Promise(r => setTimeout(r, 100)); }],
-  ['won', () => { CG.coach.dismiss(); CG.game.town.arms = { t: 0, cd: 0, clock: 0 }; delete CG.game.shared.seen['dc-won']; CG.game.town.bestWave = 10; }],
+  // the bandit wagon the shots before kept alive (hp 1e6) goes: a won outpost counts down to its next raid with the road
+  // empty, and its boss bar showed two minutes before a raid (clarity fix 8ar, a state of the shots and not of the game)
+  ['won', () => { CG.coach.dismiss(); const t = CG.game.town; t.arms = { t: 0, cd: 0, clock: 0 }; t.waves.foes = []; delete CG.game.shared.seen['dc-won']; t.bestWave = 10; }],
   ['chip', async () => { for (let i = 0; i < 50 && (!document.getElementById('coachGo') || document.getElementById('coachGo').hidden); i++) await new Promise(r => setTimeout(r, 100)); document.getElementById('coachGo').click(); await new Promise(r => setTimeout(r, 800)); CG.coach.skipAll(); }],
   // the back button's card, the first time there is somewhere to go back to
   ['back-card', async () => { delete CG.game.shared.seen.back; for (let i = 0; i < 60 && CG.coach.current !== 'back'; i++) await new Promise(r => setTimeout(r, 100)); }],
@@ -743,11 +745,10 @@ async function shotNow(pg, f, size) {
     const p = document.querySelector('#sheet:not([hidden]) .sellpick:not([hidden])'), sb = p && p.closest('.sheetbody');
     if (!sb) return '';
     const b = sb.getBoundingClientRect(), out = [], boxes = [...sb.children, ...sb.querySelectorAll('.goods > *')].filter(n => n.getBoundingClientRect().height && !n.classList.contains('goods'));
-    // where the good and its modes are taller than the whole sheet (landscape, 196 px), they scroll, cut only at the foot
-    const tall = boxes.reduce((a, n) => a + n.getBoundingClientRect().height, 0) > b.height + 1;
+    // no allowance for a sheet shorter than the good and its modes: since clarity fix 8as they fit whole in landscape too
     for (const n of boxes) {
       const r = n.getBoundingClientRect();
-      if (r.bottom > b.top + 1 && r.top < b.bottom - 1 && (r.top < b.top - 1 || (!tall && r.bottom > b.bottom + 1))) out.push((n.className || n.tagName) + ' ' + Math.round(r.top) + '-' + Math.round(r.bottom));
+      if (r.bottom > b.top + 1 && r.top < b.bottom - 1 && (r.top < b.top - 1 || r.bottom > b.bottom + 1)) out.push((n.className || n.tagName) + ' ' + Math.round(r.top) + '-' + Math.round(r.bottom));
     }
     return out.length ? out.join(', ') + ' in ' + Math.round(b.top) + '-' + Math.round(b.bottom) : '';
   });

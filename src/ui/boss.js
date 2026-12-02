@@ -73,6 +73,9 @@ export function bossBar(town, { store = 'vault', onTap = () => {} } = {}) {
     const now = bossOn(town);
     if (now && now !== f) { f = now; goneFor = 0; bar.classList.remove('gone'); }
     if (!f) { if (!bar.hidden) bar.hidden = true; return; }
+    // a boss taken off the road alive and not through (the road cleared: a lost wave, a charter) has no moment to show:
+    // its bar stayed up for good (clarity fix 8ar, won: the bandit wagon's bar two minutes before a raid)
+    if (f.hp > 0 && !f.leaked && !town.waves.foes.includes(f)) { f = null; bar.hidden = true; bar.classList.remove('gone'); return; }
     const v = bossView(town, f, store);
     if (v.gone) {
       goneFor += Math.min(dt, .2); // a long frame never cuts the moment short

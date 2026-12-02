@@ -55,7 +55,10 @@ test('8ak: the kept count says All, never a 0 that reads as an unclear count', (
 
 test('8ak: the price arrow on a good row carries a word', async () => {
   const { WAY_WORDS } = await import('../src/ui/sheets.js');
-  assert.deepEqual(WAY_WORDS, { up: 'High', down: 'Low' });
+  assert.deepEqual(WAY_WORDS, { up: 'Up', down: 'Down' });
+  // one name for a price's way: the price row's word is the one the sell modes use (clarity fix 8as)
+  const { MODE_WORDS } = await import('../src/ui/format.js');
+  assert.ok(MODE_WORDS.skip.endsWith(' ' + WAY_WORDS.down.toLowerCase()) && MODE_WORDS.boom.endsWith(' ' + WAY_WORDS.up.toLowerCase()));
 });
 
 test('8ak: the strip says why it sends you to an outpost not won yet, also by the back button', () => {

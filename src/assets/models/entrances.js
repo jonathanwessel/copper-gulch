@@ -72,7 +72,9 @@ export const ENTRANCES = {
     k.box(sx0 + .02, .74, sz0 + .03, .3, .34, .02, 'cream', { ry: .35, ao: false });
     k.box(sx0 + .02, .95, sz0 + .04, .22, .06, .015, 'paintR', { ry: .35, ao: false });
     k.box(sx0 + .02, .8, sz0 + .04, .1, .1, .015, 'ink', { ry: .35, ao: false });
-    return { obj: k.build({ cast: true }), plume: [mx, 1.8, pz - 2.6], shade: { x: mx, z0: mz + .2, z1: pz - .2, w: e.width } };
+    // e.cast false: walls that stand full height at the mouth (rise) throw no shadow, which lay down the road out of the
+    // cut as a long dark band (clarity fix 8aq, mesa-fight); the shade inside the cut still darkens it
+    return { obj: k.build({ cast: e.cast !== false }), plume: [mx, 1.8, pz - 2.6], shade: { x: mx, z0: mz + .2, z1: pz - .2, w: e.width } };
   },
   /* Dry Creek Outpost: a dry wash through a gap in a low rock ridge. The ridge runs east and west across the top of
      the board; the wash bed comes down through the gap between two rock shoulders, and at the back the road ducks
@@ -283,7 +285,11 @@ export const ENTRANCES = {
     const tones = e.mesa || ['#9a8c74', '#b6a88c', '#7e725e', '#cbbf9e'], GLOW = '#7dff9a';
     for (const side of [-1, 1]) for (let i = 0; i < 3; i++) { // the walls, taller and farther out toward the back
       const x = mx + side * (half + .55 + i * 1.1), len = mz - pz + 1.6 - i * .4, h = 1.1 + i * .35 + R() * .2;
-      k.box(x, -.3, mz + .3 - len / 2, 1.2, h, len, tones[i % tones.length], { jit: .16, ao: false, rz: -side * .06 });
+      // stepped ledges of stone, each narrower than the one under it, so from above a wall reads as rock and not as one
+      // plain box with cracks (clarity fix 8aq, radium-built); the top layer first, so the depth test skips what it hides
+      const layers = [];
+      for (let y = -.3, l = 0; y < h - .05; l++) { const lh = Math.min(.42 + R() * .22, h - y), ins = l * .1; layers.push([x - side * ins * .4, y, 1.2 - ins, lh + .02, len - ins * .8, tones[(i + l) % tones.length]]); y += lh; }
+      for (const [lx, ly, w, lh, d, c] of layers.reverse()) k.box(lx, ly, mz + .3 - len / 2, w, lh, d, c, { jit: .16, ao: false, rz: -side * .06 });
       for (let j = 0; j < 4; j++) k.dode(x + (R() - .5) * .7, h - .5 + R() * .2, mz - (j + R() * .6) * len / 4, .32 + R() * .2, tones[(i + j + 1) % tones.length], { jit: .2, sy: .6 + R() * .3, ry: R() * 6 });
       // the glowing crack along the foot of the inner wall, broken into pieces
       if (i === 0) for (let j = 0; j < 4; j++) k.box(x - side * .62, -.02, mz - .5 - j * 1.05 - R() * .3, .06, .05, .5 + R() * .3, GLOW, { mat: 'glow', ao: false, ry: (R() - .5) * .3 });

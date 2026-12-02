@@ -47,7 +47,7 @@ export const AIR_UPS = {
     { coins: 120000, goods: { airships: 12, motors: 40 } },
     { coins: 360000, goods: { airships: 30, motors: 100 } },
   ] },
-  payload: { name: 'Bigger loads', about: 'Patrol shots hit harder. Freight brings more.', hit: .2, load: .5, levels: [
+  payload: { name: 'Bigger loads', about: 'Patrol shots hit harder. Freight planes carry more.', hit: .2, load: .5, levels: [
     { coins: 60000, goods: { fuel: 8000, autos: 20 } },
     { coins: 180000, goods: { fuel: 20000, autos: 50 } },
   ] },
