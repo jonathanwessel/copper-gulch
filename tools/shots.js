@@ -719,10 +719,13 @@ async function shotNow(pg, f, size) {
     // where it shows: the quiet full label lies in the room the louder one's full label would take, grown in place as
     // smoke's landscape room check does (8 px between), or, for a hidden one, within a full label's height of its place
     const L = Object.entries(CG.mapui.labels()), gap = (a, b) => Math.hypot(Math.max(0, a.l - b.r, b.l - a.r), Math.max(0, a.t - b.b, b.t - a.b));
-    const quiet = L.filter(([, x]) => x.town && x.rank === 0 && !x.open && x.label && !x.small);
+    // every quieter rank, not only rank 0 (clarity fix 8av2: Tar Seep's "Waiting", rank 1, in full beside a small
+    // fighting Iron Ridge in mesa-map-phone, which a check of rank 0 alone never saw)
+    const full = L.filter(([, x]) => x.town && !x.open && x.label && !x.small);
     const out = [];
     for (const [id, x] of L) {
       if (!(x.rank >= 2 && x.owed && x.place && (x.hidden || x.small))) continue;
+      const quiet = full.filter(([o, y]) => o !== id && (y.rank || 0) < x.rank);
       // a place that fills most of the screen is the one the camera is on (the Capital's close-up), and needs no label
       // (clarity fix 8ah: capital-city and capital-rise read as misses on the last release's build too)
       if ((x.place.r - x.place.l) * (x.place.b - x.place.t) > innerWidth * innerHeight * .6) continue;
@@ -751,13 +754,13 @@ async function shotNow(pg, f, size) {
   // screen: by box, a label touched a turned board's empty corner; by outline, 21 of 22 were a label 2 px off its own
   // place and on another's (map-phone: Iron Ridge's on Pine Hollow's loop, read as swapped)
   const near = await pg.evaluate(() => (CG.mapui && CG.mapui.cover && document.querySelector('.mapui') ? CG.mapui.cover().near : []).join(', '));
-  // Left with a cause (8au, box 8az): the Capital's loud label with a card open, boxed in by the top bar, the Gulch's
-  // label above it and a camp or town on every other side. A near label named here is noted, any other fails
-  const NEAR_LEFT = { 'falls-map-phone.png': ['capital nearer', 'ridge nearer'], 'radium-map-land.png': ['capital nearer'] };
+  // A near label named here with a cause is noted, any other fails. Empty since clarity fix 8az: with its name alone the
+  // Capital's label found a spot in falls-map-phone and radium-map-land, boxed in there since 8au
+  const NEAR_LEFT = {};
   if (near) {
     const known = NEAR_LEFT[path.basename(f)] || [], left = near.split(', ').filter(x => !known.some(k => x.startsWith(k + ' ')));
     if (left.length) errs.push(size + ': ' + path.basename(f) + ' map labels nearer another place (' + left.join(', ') + ')');
-    else console.log('note: ' + size + ' ' + path.basename(f) + ' map labels nearer another place, left for 8az (' + near + ')');
+    else console.log('note: ' + size + ' ' + path.basename(f) + ' map labels nearer another place, left with a cause (' + near + ')');
   }
   // SHOT_TRIALS=1 keeps each map shot's label trial input in <dir>/trials.json, for a probe of the placer in node
   if (process.env.SHOT_TRIALS) {

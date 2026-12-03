@@ -3,6 +3,13 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.02-8',
+    lines: [
+      'On the map, a town that is fighting or needs you now keeps its wave and coins on its label more often.',
+      'The Capital label on the map is now just its name. A gold dot means a contract or an upgrade is ready. Tap it to see which.',
+    ],
+  },
+  {
     v: '2026.12.02-7',
     lines: [
       'When a Mortar reaches level 20, you pick Barrage or Shockwave. Barrage fires 3 shells in a row. Shockwave throws raiders back down the road.',

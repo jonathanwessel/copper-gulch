@@ -554,9 +554,7 @@ html.flat .tag { position: static; transform: none !important; }
   border: 2px solid var(--line); box-shadow: 2px 2px 0 rgba(22, 15, 11, .6); cursor: pointer; pointer-events: auto; will-change: transform;
 }
 .mapbadge b { font-size: .85rem; color: var(--copper-hi); white-space: nowrap; }
-.mapbadge .mline { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-.mapbadge .mgood { width: 14px; height: 14px; } /* the Goods strip's own size: at 12 px a dark good's shine and edge read as an empty checkbox (clarity fix 8ar) */ .mapbadge .mgood[hidden] { display: none; } /* the Capital's contract good (clarity fix 8x) */
-.mapbadge b .mgood { display: inline-block; vertical-align: -2px; } .mapbadge b .minto { display: inline-block; vertical-align: 0; margin: 0 4px 0 3px; color: var(--gold); } .mapbadge b .minto[hidden] { display: none; } /* the good, an arrow, then the Capital's name: goods going in (clarity fix 8an) */
+.mapbadge .mline { display: flex; align-items: center; gap: 6px; white-space: nowrap; } .mapbadge .mline[hidden] { display: none; } /* the Capital's label is its name alone (clarity fix 8av2): its flex row kept a hidden line and its "·" */
 .mapbadge .mvault { display: inline-flex; gap: 4px; align-items: center; }
 .mapbadge .heart { width: 11px; height: 10px; }
 .mapbadge .mvault[hidden] { display: none; }

@@ -8,14 +8,14 @@ import { BUILDINGS, aName } from '../data/buildings.js';
 import { siteInfo, siteState, lockedRules, mapRoutes, makesOf, needsYou, outpostFeeds } from '../core/map.js';
 import { stateWord, stateMark, stateNeeds, stateBar, stateLines, markEl, setMark, planeMark, setPlanes, LOCKED_WORD } from './state.js';
 import { foundTown } from '../core/empire.js';
-import { fmt, fmtLive, splitLive, vaultCount, rateShort, rateWords, HITS_LEFT, darkGood } from './format.js';
+import { fmt, fmtLive, splitLive, vaultCount, rateShort, rateWords, HITS_LEFT } from './format.js';
 import { heart } from './heart.js';
 import { lostLine, lostToast, retryLine, retryStat } from './lost.js';
 import { capitalOpen, capitalOf, foundCapital } from '../core/capital.js';
 import { CAPITAL_DEF, CAPITAL_ABOUT } from '../data/capital.js';
-import { capitalPanel, contractDone, contractMissed, sentShare, influenceWords, capitalWord, intoCapital } from './capital.js';
+import { capitalPanel, contractDone, contractMissed, influenceWords } from './capital.js';
 import { treeCalls, influence, nodeCost, founded as instFounded } from '../core/tree.js';
-import { capitalAsk, charterAsk } from '../core/goals.js';
+import { charterAsk } from '../core/goals.js';
 import { retryState } from '../core/automation.js';
 import { atWall } from '../core/defense.js';
 import { cardFoot } from './cardfoot.js';
@@ -235,6 +235,20 @@ export function coverShare(label, box, W = Infinity, H = Infinity) {
   const c = clip(box, W, H), A = Math.max(0, c.r - c.l) * Math.max(0, c.b - c.t);
   return A > 0 ? area(label, c) / A : 0;
 }
+/* The share (0-1) of a place that a label covers, by the place's outline when it has one (as smoke's cover() measures, rule
+   123), else by its box. The outline's area is kept per outline array, the only thing it is worked out from. */
+const hullAreas = new WeakMap();
+const hullArea = h => {
+  let a = hullAreas.get(h);
+  if (a === undefined) { a = 0; for (let i = 0; i < h.length; i++) { const u = h[i], v = h[(i + 1) % h.length]; a += u[0] * v[1] - v[0] * u[1]; } a = Math.abs(a) / 2; hullAreas.set(h, a); }
+  return a;
+};
+export function placeShare(label, q) {
+  if (!(area(label, q) > 0)) return 0;
+  if (!(q.hull && q.hull.length > 2)) return coverShare(label, q);
+  const A = hullArea(q.hull);
+  return A > 0 ? polyArea(label, q.hull) / A : 0;
+}
 /* Whether a label lies on the open place more than at a corner of its box (OPEN_EDGE of the box). Any touch at all hid
    the Capital's label beside the open Silver Falls for 1% of the Falls' box (clarity fix 8ah, falls-map in landscape);
    the trial and the real labels both judge by this one rule. */
@@ -347,10 +361,15 @@ export function trialClash(r, all, boxes, avoid = [], gap = BADGE_GAP, open = nu
   for (const o of all) if (o !== r && area(pad, badgeBox(o)) > 0) return true;
   // at home (no card open), over a third of its own place, smoke's line (clarity fix 8au: placed by outline, the Capital's
   // label lay on 39% of the Capital in landscape with nothing in the trial to say so)
-  if (!open && boxes[r.id] && coverShare(me, boxes[r.id]) > 1 / 3) return true;
+  // Only at home: with a card open on a phone, five louder places can share the strip above the card, and a label kept off
+  // its own place cost a fighting town its only spot (clarity fix 8az item 2: Tar Seep's label off Tar Seep in mesa-map,
+  // phone, and Silver Falls had no label), so there a label on its own place still says what that place is doing
+  if (!open && boxes[r.id] && placeShare(me, boxes[r.id]) > 1 / 3) return true;
   for (const [id, q] of Object.entries(boxes)) {
     if (!q || id === r.id) continue;
-    if ((q.x > me.l && q.x < me.r && q.y > me.t && q.y < me.b) || coverShare(me, q) > .2 || (id === open && onOpenEdge(me, q))) return true;
+    // a fifth of another place by its outline, as smoke measures (clarity fix 8av2: Iron Ridge's full label lay on 29-40% of
+    // Silver Falls' box and none of its board, every side, so a fighting Ridge showed its name alone at a desktop)
+    if ((q.x > me.l && q.x < me.r && q.y > me.t && q.y < me.b) || placeShare(me, q) > .2 || (id === open && onOpenEdge(me, q))) return true;
     // nearer another place's outline than its own: it reads as that place's name (clarity fix 8au). Only by an outline:
     // a box's corner is often empty ground, and touching the open place's corner is allowed (8ah)
     if (q.hull && nearerOther(me, boxes[r.id], q)) return true;
@@ -449,6 +468,23 @@ export function trialLabels(rs, cand, { boxes, W, H, avoid = [], bar = [], hub =
   const inRoom = (i, j) => { const q = boxes[rs[j].id]; return !!q && gapTo(badgeBox(judged[i]), clip(q, W, H)) < rs[j].full[1]; };
   const got = pickSmall(cand, rs.map(r => r.rank), rs.map(r => r.y), (i, j) => closeBadges(pts[i], pts[j]) || inRoom(i, j), shrink, clash,
     i => { trial[i].w = rs[i].full[0]; trial[i].h = rs[i].full[1]; });
+  // A louder label that gave way (fighting or needs you) is tried at full size pinned to each of its sides before it keeps
+  // its name alone: pickSmall judges a label only where the placer first puts it, and the side search below looks only at
+  // full labels (clarity fix 8av2: a fighting Silver Falls showed its name alone at a desktop beside two quiet outposts'
+  // full labels, and fit whole over its far side). The loudest first, then the nearer town.
+  // It may add no trouble to any full label, the open place's too (that one is never a candidate, and a first try let a
+  // grown Thunder Mesa push the open Tar Seep's label onto trouble in tarseep-map, phone).
+  {
+    const trouble = () => clash().filter(j => !got.has(j)).reduce((a, j) => a + 10 ** rs[j].rank, 0);
+    for (const i of [...got].filter(i => rs[i].rank >= 2).sort((a, b) => rs[b].rank - rs[a].rank || rs[b].y - rs[a].y)) {
+      const was = pin, id = rs[i].id, before = trouble();
+      got.delete(i); trial[i].w = rs[i].full[0]; trial[i].h = rs[i].full[1];
+      const ok = () => trouble() <= before;
+      let fits = ok();
+      for (const side of PIN_SIDES) { if (fits) break; pin = { ...was, [id]: side }; fits = ok(); }
+      if (!fits) { pin = was; got.add(i); shrink(i); }
+    }
+  }
   // A label that is fighting or needs you and still lands on trouble: the placer takes each label's cheapest side in turn,
   // so a label placed first can take the only spot of a louder one beside it. Each label in its room (and the label
   // itself) is tried pinned to each of its other sides, and a pin stays when it leaves less trouble, louder trouble
@@ -576,16 +612,12 @@ export function mountMap(root, game, view, shell) {
     b.append(nm, line, st, bar); line.append(extra); // the wave and what it earns on one line: two lines tall, so a label covers less of the town above it (review of 2026.11.20-13: Iron Ridge's label over Pine Hollow)
     b.addEventListener('click', () => openSite(s.id));
     badges.append(b);
-    // the Capital's contract: the good's picture before its count (clarity fix 8x)
-    // (clarity fix 8an: with an arrow, before the Capital's name, goods going in)
-    const gpic = el('i', 'gicon mgood'), into = markEl('smark minto'); setMark(into, 'into'); gpic.hidden = into.hidden = true;
     // a won outpost's gold star before its name: the word Won beside Raid now was flagged twice, and with no word the
     // label read as a town under attack (clarity fix 8ai), so a picture says it
     setMark(won, 'star'); won.hidden = true; nm.prepend(won);
     // a plane after the name of the place the Airfield's planes patrol (clarity fix 8ag)
     const plane = planeMark(); plane.hidden = true; nm.append(plane);
-    if (s.id === 'capital') nm.prepend(gpic, into);
-    badge[s.id] = { plane, won, b, line, vault, fill, extra, wave: el('span'), st, mark, word, bar, barFill, gpic, into };
+    badge[s.id] = { plane, won, b, line, vault, fill, extra, wave: el('span'), st, mark, word, bar, barFill };
     badge[s.id].line.prepend(badge[s.id].wave, vault);
   }
 
@@ -777,15 +809,11 @@ export function mountMap(root, game, view, shell) {
         B.b.classList.remove('gold');
       } else if (s.id === 'capital' && capitalOpen(game)) {
         const c = capitalOf(game), a = c.active;
-        const ask = capitalAsk(game), sent = intoCapital(ask, a);
-        // a running contract: its good's picture, the word and a bar; its count is on its card (clarity fix 8ab: "2.51K / 8.2K"
-        // with no word for what it counts, after 8x gave it the picture)
-        setText(B.wave, capitalWord(ask, a));
-        // the good's picture shows while it runs (clarity fix 8x)
-        B.gpic.hidden = B.into.hidden = !sent;
-        if (sent && B.gpic.dataset.good !== a.good) { B.gpic.dataset.good = a.good; B.gpic.style.background = GOODS[a.good].color; B.gpic.classList.toggle('dark', darkGood(GOODS[a.good].color)); B.gpic.setAttribute('aria-label', GOODS[a.good].name); B.gpic.title = GOODS[a.good].name; }
-        B.vault.hidden = true; B.st.hidden = true; B.bar.hidden = !sent || openId === 'capital'; // with its card open the card says it, as the line
-        if (sent) { const w = (100 * sentShare(a)).toFixed(1) + '%'; if (B.barFill.style.width !== w) B.barFill.style.width = w; B.bar.dataset.state = 'contract'; } B.line.hidden = sent || openId === 'capital'; setText(B.extra, ''); // the Influence is under the coins (review of 2026.11.20-10), and its open card says the contract (review of 2026.11.20-4: the figure three times on one screen)
+        // the Capital's label is its name alone, the same at every size, with a gold dot when a contract or the tree waits
+        // for the player; what it asks for is on its card (clarity fix 8av2: after "Sent", "Contract", "Delivering" and a
+        // good's picture with an arrow, read as a riddle, and "Capital" at a phone beside "Upgrade the University" elsewhere
+        // at one moment, the twice-flagged rule dropped the line)
+        setText(B.wave, ''); B.vault.hidden = true; B.st.hidden = true; B.bar.hidden = true; B.line.hidden = true; setText(B.extra, '');
         B.b.classList.toggle('dot', !a || treeCalls(game)); B.b.classList.add('gold'); // gold: something ready to take, not a problem
         B.rank = labelRank({ ready: !a || treeCalls(game) }); B.locked = false;
       } else {

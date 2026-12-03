@@ -1,4 +1,4 @@
 {
-  "version": "2026.12.02-7",
-  "notes": "The Mortar picks Barrage or Shockwave at level 20"
+  "version": "2026.12.02-8",
+  "notes": "Map labels keep their wave more often, and the Capital label is its name"
 }

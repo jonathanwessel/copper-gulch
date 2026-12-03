@@ -1702,11 +1702,18 @@ async function run() {
         if (!open.open || open.takes < 1 || !/Influence/.test(open.text) || !open.dio) bad.push('the Capital card after it is built is wrong (' + JSON.stringify({ ...open, text: open.text.slice(0, 120) }) + ')');
         bad.push(...(await check(page)).map(b => 'capital card: ' + b));
         await page.evaluate(() => document.querySelector('#mapCard [data-contract]').click()); await sleep(700);
-        // the label shows the good's picture, the word Contract and a bar, and its count is on the card (clarity fix 8x, then
-        // 8ac: the count read as nothing a player knows; its card is open, so the line waits hidden: the picture is checked
-        // by its state, not its size)
-        const run = await page.evaluate(() => { const b = document.querySelector('.mapbadge[data-site="capital"]'), pic = b.querySelector('.mgood'), bar = b.querySelector('.sbar'); return { active: !!CG.game.shared.capital.active, drop: !!document.getElementById('contractDrop'), badge: b.textContent, pic: !!pic && !pic.hidden && pic.dataset.good === CG.game.shared.capital.active.good && !!pic.closest('b'), into: (m => !!m && !m.hidden)(b.querySelector('.minto')), bar: !!bar }; });
-        if (!run.active || !run.drop || !run.pic || !run.bar || !run.into || /Delivering/.test(run.badge) || /Take a contract/.test(run.badge) || /[0-9.]+[KMB]? [/] [0-9]/.test(run.badge)) bad.push('taking a contract did not show it (' + JSON.stringify(run) + ')');
+        // the card shows the running contract, and the label is the Capital's name alone, the same at every size (clarity
+        // fix 8av2: the good's picture and arrow read as a riddle, and the label said other things at other sizes)
+        // Its text as drawn, part by part: a label the placer hid has no innerText of its own (the browser then gives its
+        // raw text, hidden parts too, and the hidden heart row's dot read as "Capital·" in landscape, 2026.12.03). Whether
+        // it shows is the placer's, checked by the label checks above (box 8bc item 5), so a hidden one is only noted.
+        const run = await page.evaluate(() => {
+          const b = document.querySelector('.mapbadge[data-site="capital"]'), off = n => n.hidden || getComputedStyle(n).display === 'none';
+          const seen = n => n.nodeType === 3 ? n.textContent : n.nodeType !== 1 || off(n) ? '' : [...n.childNodes].map(seen).join('');
+          return { active: !!CG.game.shared.capital.active, drop: !!document.getElementById('contractDrop'), hidden: off(b), badge: [...b.childNodes].map(seen).join('').trim() };
+        });
+        if (!run.active || !run.drop || run.badge !== 'Capital') bad.push('taking a contract did not show it, or the label says more than its name (' + JSON.stringify(run) + ')');
+        if (run.hidden) console.log('map ' + name + ' note: the Capital label is hidden with its card open (box 8bc item 5)');
         await page.evaluate(() => { const a = CG.game.shared.capital.active; a.got = a.need; });
         if (!await waitFor(page, () => CG.game.shared.capital.filled === 1 && CG.game.shared.capital.influence > 0 && [...document.querySelectorAll('.toast')].some(n => /delivered. You got/.test(n.textContent)), 4000)) bad.push('a full contract did not pay or say so');
         bad.push(...(await check(page)).map(b => 'capital contract: ' + b));
