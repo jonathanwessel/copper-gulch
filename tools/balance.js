@@ -426,9 +426,15 @@ export const STRATEGIES = {
   // upgrade it wants when it cannot pay yet (PLAN.md M6a, minmax's wave 20: with the town first it bought buildings
   // through waves 16-19, met the war wagon with 854 coins and its Cannons a level short at 895, and lost on 2 of 6 seeds)
   // wall: at a wall of vault falls (no new best wave between them) it adds a tower for each fall, up to this many: its
-  // seven towers at levels 26-29 in Thunder Mesa waited on goods for every level and lost the vault on most waves from
+  // seven towers at levels 26-29 in Thunder Mesa waited on coins for every level (not goods, as first written: wallSave
+  // below) and lost the vault on most waves from
   // 53 to 59 for four hours, so it signed the Mesa's charter for Radium Springs 3.5 h after the others (part 1c)
-  minmax: { want: w => Math.min(7, 1 + Math.ceil(w / 4)), level: w => 2 + w / 2, ups: true, most: 2, one: ['cannon', 'frost', 'still'], bossSave: 3, wall: 3 },
+  // wallSave: from the Falls on, while its vault falls at a wall it saves for its towers' next levels as before a boss,
+  // and its helpers wait (other towns' buildings and foremen, its own foremen, the imports): at the Mesa's wall (waves
+  // 52-61, 12.5-16 h, seed 1) its towers never waited on goods (5 to 50 times a level's need in the yard) but on coins
+  // nearly every second, while half or more of each half hour's coins went to buildings in the Falls, the Gulch and the
+  // Ridge (the box "Min-max's high levels in the Mesa", 2026-12-03)
+  minmax: { want: w => Math.min(7, 1 + Math.ceil(w / 4)), level: w => 2 + w / 2, ups: true, most: 2, one: ['cannon', 'frost', 'still'], bossSave: 3, wall: 3, wallSave: fromFalls },
   // full: once every pad holds a tower, a swarm player has nowhere to put a new one and raises them all evenly on this
   // curve (PLAN.md M6a, the swarm's Ridge wall: at 1 + w / 4 its 23 Ridge towers stopped at level 13-15 by wave 46
   // with 300-700K coins in the purse, and it never opened Silver Falls on any of 6 seeds)
@@ -448,6 +454,10 @@ export const STRATEGIES = {
   // (tools/radium-w10-probe.js; 7.6 with the standing guess)
   defense: { want: w => 1 + Math.ceil(w / 2.5), level: w => 1.5 + w / 2.8, stand: fromFalls },
 };
+
+/* A strategy with `wallSave` (a rule by town) losing at a wall in this town: its vault fell since its best wave last
+   moved (r.wall, r.wallBest). */
+export const wallOn = (S, t, r) => !!S.wallSave && S.wallSave(t) && (r.wall || 0) > 0 && t.bestWave <= (r.wallBest ?? -1);
 
 /* The coins of the cheapest new tower (not a far-pad kind) the town can build now. */
 export const newTowerCoins = t => Math.min(...Object.keys(TOWERS).filter(k => !TOWERS[k].long && towerOpen(t, k)).map(k => towerCost(t, k, 0).coins));
@@ -592,7 +602,8 @@ export function play(seed, minutes = MINUTES, strategy = 'active', watch = null,
     }
     // a min-max player saves for the boss: with a boss among the next waves it keeps its coins for the upgrade it wants
     // once that upgrade's goods are in the yard (returns true: the town does not spend them either)
-    if (!pick && S.bossSave && bossSoon(t, S.bossSave)) {
+    // (and at a wall, wallSave)
+    if (!pick && S.bossSave && (bossSoon(t, S.bossSave) || wallOn(S, t, r))) {
       const up = options(t, standFor(S, t)).filter(o => o.up && o.level < lv && Object.entries(towerCost(t, o.kind, o.level).goods).every(([k, n]) => t.has(k, n)))[0];
       if (up) return true;
     }
@@ -659,6 +670,9 @@ export function play(seed, minutes = MINUTES, strategy = 'active', watch = null,
     if (s % (60 * 4) === 0 || s === minutes * 240 - 1) { r.waveAt[Math.round(s / 240)] = t.wave; r.life[Math.round(s / 240)] = [t.bestWave, Math.round(t.lifetime), deedsFor(t)]; }
     if (watch && s % 240 === 0) watch(g, t, r);
     if (s % 4) continue;
+    // losing at a wall (wallSave): the helpers read r.wallSave, and the town's own foremen stop while it lasts
+    r.wallSave = wallOn(S, t, r);
+    if (r.wallSave !== !!r.wallWas) { for (const id of Object.keys(t.foremen)) setForeman(t, id, !r.wallSave); r.wallWas = r.wallSave; }
     if (tick) tick(g, t, r);
     if (s % 240 === 0) { r.rate = Math.max(0, t.lifetime - (r.lastLife ?? t.lifetime)); r.lastLife = t.lifetime; r.all = Math.max(0, g.earned - (r.lastAll ?? g.earned)); r.lastAll = g.earned; } // coins earned in the last minute (this town, and every town into the purse)
     // the first charter: signed once it pays SIGN_AT deeds; then pick the first side of each open perk pair
@@ -697,7 +711,7 @@ export function play(seed, minutes = MINUTES, strategy = 'active', watch = null,
     // a building that pays for itself within the strategy's payback time comes before the towers
     pickBuilding();
     // a boss is next (or among the next S.bossSave waves), or beat it last time: the towers come first
-    const boss = (bossWave(t, t.wave) && (S.prep ?? BOSS.prep) > 0) || (S.bossSave && bossSoon(t, S.bossSave)) || r.bossLost > 0;
+    const boss = (bossWave(t, t.wave) && (S.prep ?? BOSS.prep) > 0) || (S.bossSave && bossSoon(t, S.bossSave)) || r.bossLost > 0 || r.wallSave;
     const safe = t.towers.length > 0 && t.wave - r.leakAt > 2 && !boss;
     const pays = saving = t.towers.length > 0 && t.wave - r.leakAt > 1 && !boss && bv * PAYBACK[strategy] > 1; // not right after a leak
     if (((S.eco && safe) || pays) && grow()) continue;
@@ -808,8 +822,8 @@ export function capitalPick(g, out, now, others) {
       if (!id || !buyNode(g, id)) break;
       tr.nodes.push([id, at()]);
     }
-    for (const x of typeof others === 'function' ? others(t) : others) for (const id of Object.keys(x.foremen || {})) setForeman(x, id, !r.savingNow);
-    if (!r.savingNow && Math.round(t.t) % 60 === 0) tendTowns(g2, t, out.tended ||= []);
+    for (const x of typeof others === 'function' ? others(t) : others) for (const id of Object.keys(x.foremen || {})) setForeman(x, id, !r.savingNow && !r.wallSave);
+    if (!r.savingNow && !r.wallSave && Math.round(t.t) % 60 === 0) tendTowns(g2, t, out.tended ||= []);
   };
 }
 export function empire(seed, strategy = 'active', { ridgeMinutes = RIDGE_MINUTES, gulchMinutes = GULCH_MINUTES, capital = false, falls = false, mesa = false } = {}) {
@@ -999,7 +1013,7 @@ export function toMesa(seed, g, strategy, out, now, { log = null, saveMinutes = 
     if (r.savingNow && Math.round(t.t) % 60 === 0 && r.all > 0) (out.mRates ||= []).push(r.all);
     // a player saving for the Mesa stops raising the makers in other towns (2026.11.26-6: on seed 3 they took 40M of a
     // 3M save over six hours)
-    if (!r.savingNow && Math.round(t.t) % 60 === 0) tendImports(g2, t, imp);
+    if (!r.savingNow && !r.wallSave && Math.round(t.t) % 60 === 0) tendImports(g2, t, imp);
     if (now() >= hour * 3600) {
       const row = [hour, Math.round(t.coins), Math.round(r.all || 0), t.bestWave, nodesHeld(g2, 'transport'), deedsHeld(g2), deedsFor(t)];
       out.mLog.push(row); if (log) log(row); hour++;
@@ -1068,7 +1082,7 @@ export function toRadium(seed, g, strategy, out, now, { log = null, saveMinutes 
   const tick = (g2, t, r) => {
     r.noInst = !!r.savingNow; out.pick(g2, t, r); fallsTick(t, imp); airTick(g2, t, r, strategy, out, now);
     if (r.savingNow && Math.round(t.t) % 60 === 0 && r.all > 0) (out.rRates ||= []).push(r.all);
-    if (!r.savingNow && Math.round(t.t) % 60 === 0) tendImports(g2, t, imp);
+    if (!r.savingNow && !r.wallSave && Math.round(t.t) % 60 === 0) tendImports(g2, t, imp);
     if (now() >= hour * 3600) {
       const fresh = out.rNew.length - lastNew; lastNew = out.rNew.length;
       const row = [hour, Math.round(g2.town.coins), Math.round(r.all || 0), g2.towns.mesa.bestWave, nodesHeld(g2, 'university'), deedsHeld(g2), deedsFor(g2.towns.mesa), fresh];
