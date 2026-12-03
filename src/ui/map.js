@@ -153,6 +153,80 @@ const area = (a, b) => Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)) * Ma
 const clip = (q, W, H) => ({ l: Math.max(0, q.l), t: Math.max(0, q.t), r: Math.min(W, q.r), b: Math.min(H, q.b) });
 /* The gap in pixels between two boxes (0 when they touch or overlap). */
 export const gapTo = (a, b) => Math.hypot(Math.max(0, a.l - b.r, b.l - a.r), Math.max(0, a.t - b.b, b.t - a.b));
+/* The gap in pixels between a box and a convex outline ([[x, y]] in turn): 0 when they touch or overlap. */
+const ptGap = (x, y, a) => Math.hypot(Math.max(0, a.l - x, x - a.r), Math.max(0, a.t - y, y - a.b));
+const segPt = (x, y, p, q) => {
+  const dx = q[0] - p[0], dy = q[1] - p[1], n = dx * dx + dy * dy, k = n > 0 ? Math.max(0, Math.min(1, ((x - p[0]) * dx + (y - p[1]) * dy) / n)) : 0;
+  return Math.hypot(x - p[0] - k * dx, y - p[1] - k * dy);
+};
+// whether a segment crosses a box (Liang-Barsky)
+const segHits = (p, q, a) => {
+  let t0 = 0, t1 = 1;
+  const dx = q[0] - p[0], dy = q[1] - p[1];
+  for (const [pp, qq] of [[-dx, p[0] - a.l], [dx, a.r - p[0]], [-dy, p[1] - a.t], [dy, a.b - p[1]]]) {
+    if (pp === 0) { if (qq < 0) return false; continue; }
+    const t = qq / pp;
+    if (pp < 0) t0 = Math.max(t0, t); else t1 = Math.min(t1, t);
+    if (t0 > t1) return false;
+  }
+  return true;
+};
+const inPoly = (x, y, poly) => {
+  let s = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i], q = poly[(i + 1) % poly.length], c = (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]);
+    if (c !== 0) { if (s && Math.sign(c) !== s) return false; s = Math.sign(c); }
+  }
+  return true;
+};
+export function polyGap(a, poly, box = null) {
+  // apart from the box that holds the outline, the label can neither cross it nor lie in it (their tests cost)
+  const apart = !!box && gapTo(a, box) > 0;
+  if (!poly || poly.length < 3) return poly && poly.length ? Math.min(...poly.map(p => ptGap(p[0], p[1], a))) : Infinity;
+  if (!apart && inPoly(a.l, a.t, poly)) return 0;
+  let d = Infinity;
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i], q = poly[(i + 1) % poly.length];
+    if (!apart && segHits(p, q, a)) return 0;
+    d = Math.min(d, ptGap(p[0], p[1], a), segPt(a.l, a.t, p, q), segPt(a.r, a.t, p, q), segPt(a.l, a.b, p, q), segPt(a.r, a.b, p, q));
+  }
+  return d;
+}
+/* The gap between a label and a place as the eye sees it: to the place's outline on screen when it has one (a board
+   turned on the ring fills only part of its box), else to its box (clarity fix 8au). */
+export const placeGap = (me, q) => (q.hull && q.hull.length > 2 ? polyGap(me, q.hull, q) : gapTo(me, q));
+/* The area of a box that lies on a convex outline (the outline clipped to the box, Sutherland-Hodgman). */
+export function polyArea(a, poly) {
+  let p = poly;
+  const cut = (inside, at) => {
+    const out = [];
+    for (let i = 0; i < p.length; i++) {
+      const u = p[i], v = p[(i + 1) % p.length], iu = inside(u), iv = inside(v);
+      if (iu) out.push(u);
+      if (iu !== iv) out.push(at(u, v));
+    }
+    p = out;
+  };
+  const X = k => (u, v) => [k, u[1] + (v[1] - u[1]) * (k - u[0]) / (v[0] - u[0])], Y = k => (u, v) => [u[0] + (v[0] - u[0]) * (k - u[1]) / (v[1] - u[1]), k];
+  cut(u => u[0] >= a.l, X(a.l)); if (p.length) cut(u => u[0] <= a.r, X(a.r));
+  if (p.length) cut(u => u[1] >= a.t, Y(a.t)); if (p.length) cut(u => u[1] <= a.b, Y(a.b));
+  let s = 0;
+  for (let i = 0; i < p.length; i++) { const u = p[i], v = p[(i + 1) % p.length]; s += u[0] * v[1] - v[0] * u[1]; }
+  return Math.abs(s) / 2;
+}
+/* How much of a label lies on a place: on its outline when it has one, else on its box. */
+export const placeArea = (me, q, c = q) => (q.hull && q.hull.length > 2 ? polyArea(me, q.hull) : area(me, c));
+/* Whether a label reads as another place's name: nearer that place's outline than its own, or, lying on both, more of it
+   on the other (clarity fix 8au; fresh-eyes read: Thunder Mesa's full label on the Gulch's road loop and its own corner,
+   glowrock-map-desk, a tie of two gaps of 0). own: the label's own place's box, or null. */
+export function nearerOther(me, own, q) {
+  // a place's box holds its outline, so the gap to the box is never more than the gap to the outline: a box farther off
+  // than the label's own outline settles it without the outline's sums (the map's script part, 8 ms to 26 ms without)
+  const o = own ? placeGap(me, own) : Infinity;
+  if (gapTo(me, q) > o) return false;
+  const g = placeGap(me, q);
+  return g < o || (g === 0 && o === 0 && placeArea(me, q) > placeArea(me, own));
+}
 /* A label reads best over its town's far side, as all of them did before (review of 2026.11.21-6: Copper Gulch was
    clearer at its top); the other sides cost a little more, so they win only when the far side is covered. */
 const SIDE_COST = { far: 0, above: 0, aboveleft: 100, aboveright: 100, below: 300, belowleft: 400, belowright: 400, left: 250, right: 250 };
@@ -210,10 +284,10 @@ export function spotBadges(rs, boxes, { W = 400, H = 800, gap = BADGE_GAP, avoid
       // can cover its canyon (2026-11-24, the Gulch on a phone)
       Object.assign(tries, { left: [B.l - r.w / 2 - 2, cy + r.h / 2], right: [B.r + r.w / 2 + 2, cy + r.h / 2] });
     }
-    return [r, { B, cx, cy, tries }];
+    return [r, { B, cx, cy, tries, ownGap: {} }];
   }));
   const pick = (r, others) => {
-    const { B, cx, cy, tries } = spots.get(r);
+    const { B, cx, cy, tries, ownGap } = spots.get(r);
     let best = null;
     // a pinned label tries only its pinned side (trialLabels' search below)
     for (const [side, [x0, y0]] of Object.entries(tries)) {
@@ -224,16 +298,20 @@ export function spotBadges(rs, boxes, { W = 400, H = 800, gap = BADGE_GAP, avoid
       const y = Math.max(r.h + 4, Math.min(y0, H - 4), ...bar.filter(q => q.l < x + r.w / 2 && q.r > x - r.w / 2).map(q => q.b + gap + r.h));
       const me = badgeBox({ x, y, w: r.w, h: r.h }), pad = { l: me.l - gap, t: me.t - gap, r: me.r + gap, b: me.b + gap };
       let cost = Math.hypot(x - cx, y - r.h / 2 - cy) * 4 + (SIDE_COST[side] || 0);
-      const own = B ? gapTo(me, B) : 0;
+      // judged by each place's outline (clarity fix 8au): a board turned on the ring leaves its box's corners empty, so the
+      // box called every spot round the ring near some place, and the cost told the spots apart no more
+      // a side's spot is the same on every pass of one placing, so its gap to its own place is worked out once
+      const own = B ? (ownGap[side] ??= placeGap(me, B)) : 0;
       for (const { q, c } of on) {
-        cost += area(me, c) * (q === B ? 1.5 : 1);
+        // the outline's overlap only where the box on screen overlaps at all (its sums cost)
+        if (area(me, c) > 0) cost += placeArea(me, q, c) * (q === B ? 1.5 : 1);
         if (q.x > me.l - 6 && q.x < me.r + 6 && q.y > me.t - 6 && q.y < me.b + 6) cost += 2e4; // a town's middle, the dome
         // the open place past a corner of its box, where a label hides, costs as much as a middle (clarity fix 8al: the
         // Gulch's label below it on the open Radium Springs, cheap here and trouble in the trial, so it hid in radium-map)
         if (q === openBox && q !== B && onOpenEdge(me, q)) cost += 2e4;
         // a label nearer another place than its own reads as that place's name (review of 2026.11.21-6: Silver Falls
         // over the Gulch's loop, the Capital inside Iron Ridge's ring, Copper Gulch on Dry Creek)
-        if (q !== B) { const d = gapTo(me, q); if (d < own + 14) cost += 4000 + (own + 14 - d) * 150; }
+        if (q !== B && gapTo(me, q) < own + 14) { const d = placeGap(me, q); if (d < own + 14) cost += 4000 + (own + 14 - d) * 150; }
       }
       // outside the ring: a label on the Capital's side of its town costs more, the more it points at the Capital
       if (hub && B && r.id !== 'capital') cost += Math.max(0, inwardness({ x, y: y - r.h / 2 }, B, hub)) * INWARD_COST;
@@ -267,9 +345,15 @@ export function spotBadges(rs, boxes, { W = 400, H = 800, gap = BADGE_GAP, avoid
 export function trialClash(r, all, boxes, avoid = [], gap = BADGE_GAP, open = null) {
   const me = badgeBox(r), pad = { l: me.l - gap, t: me.t - gap, r: me.r + gap, b: me.b + gap };
   for (const o of all) if (o !== r && area(pad, badgeBox(o)) > 0) return true;
+  // at home (no card open), over a third of its own place, smoke's line (clarity fix 8au: placed by outline, the Capital's
+  // label lay on 39% of the Capital in landscape with nothing in the trial to say so)
+  if (!open && boxes[r.id] && coverShare(me, boxes[r.id]) > 1 / 3) return true;
   for (const [id, q] of Object.entries(boxes)) {
     if (!q || id === r.id) continue;
     if ((q.x > me.l && q.x < me.r && q.y > me.t && q.y < me.b) || coverShare(me, q) > .2 || (id === open && onOpenEdge(me, q))) return true;
+    // nearer another place's outline than its own: it reads as that place's name (clarity fix 8au). Only by an outline:
+    // a box's corner is often empty ground, and touching the open place's corner is allowed (8ah)
+    if (q.hull && nearerOther(me, boxes[r.id], q)) return true;
   }
   return avoid.some(a => area(me, a) > 0);
 }
@@ -332,6 +416,8 @@ export function pickSmall(cand, ranks, ys, near, shrink, clash, grow = null) {
 export const SETTLE = 5;
 export function trialLabels(rs, cand, { boxes, W, H, avoid = [], bar = [], hub = null, first = -1, open = null, sides = {}, keep = null, pins = null }) {
   const trial = rs.map(r => ({ id: r.id, x: r.x, y: r.y, w: r.full[0], h: r.full[1] }));
+  // the sides it starts from, for a second search from no pins (at its end)
+  const sides0 = keep ? null : { ...sides };
   let pin = { ...(pins || {}) };
   const pts = rs.map(r => ({ x: r.x, y: r.y, w: r.full[0], h: r.full[1] }));
   let judged = trial;
@@ -398,10 +484,27 @@ export function trialLabels(rs, cand, { boxes, W, H, avoid = [], bar = [], hub =
         if (best && best.sc < clear) break search;
       }
     }
-    if (!best) break;
+    // nothing better: placed again with the pins it keeps, since the trial still holds the last pin it tried (clarity fix
+    // 8au: the real labels took that layout, and Silver Falls hid in radium-map-land while the search judged it clear)
+    if (!best) { bad = clash(); now = score(bad); break; }
     pin = best.pin; bad = clash(); now = score(bad);
   }
-  return { small: new Set([...got].map(i => rs[i].id)), pins: pin, trial, judged };
+  const out = { small: new Set([...got].map(i => rs[i].id)), pins: pin, trial, judged };
+  // A search that started from the last search's pins and still leaves a label that is fighting or needs you on trouble
+  // searches once more from no pins and from the sides it started from, and the better one stays: which labels give way
+  // is decided under those pins, and a pin the last state needed can keep a louder label from any room (clarity fix 8au:
+  // with the Gulch's label pinned left, the Gulch and the Mesa kept full labels and Silver Falls hid in radium-map-land,
+  // two of four runs; from no pins both show their names alone and the Falls keeps its full label)
+  if (pins && Object.keys(pins).length && bad.some(i => cand.includes(i) && rs[i].rank >= 2)) {
+    const was = { ...sides }, set = o => { for (const k of Object.keys(sides)) delete sides[k]; Object.assign(sides, o); };
+    set(sides0);
+    const fresh = trialLabels(rs, cand, { boxes, W, H, avoid, bar, hub, first, open, sides, pins: null });
+    const after = fresh.judged.map((r, i) => i).filter(i => trialClash(fresh.judged[i], fresh.judged, boxes, avoid, BADGE_GAP, open));
+    if (score(after) < now) return fresh;
+    set(was);
+    clash();
+  }
+  return out;
 }
 /* The sides a label can be pinned to (spotBadges' tries). */
 const PIN_SIDES = ['far', 'above', 'below', 'aboveleft', 'aboveright', 'belowleft', 'belowright', 'left', 'right'];
@@ -723,8 +826,16 @@ export function mountMap(root, game, view, shell) {
   // 8ad: the locked Thunder Mesa's name under the Capital's, south of the railroad, in landscape with the Capital's card)
   const pushedOff = (r, W, H) => {
     if ((r.B.rank || 0) > 0 || !(r.shift > r.h) || !boxes[r.id]) return false;
-    const me = badgeBox(r), own = gapTo(me, clip(boxes[r.id], W, H));
-    return Object.entries(boxes).some(([id, q]) => id !== r.id && q && q.r > 0 && q.l < W && q.b > 0 && q.t < H && gapTo(me, clip(q, W, H)) < own);
+    const me = badgeBox(r);
+    return Object.entries(boxes).some(([id, q]) => id !== r.id && q && q.r > 0 && q.l < W && q.b > 0 && q.t < H && nearerOther(me, boxes[r.id], q));
+  };
+  // with a card open, a label nearer another place's outline than its own hides when it is the open place's (its card
+  // names it) or a quiet one (labelRank 1 or less): it read as that place's name (clarity fix 8au; Pine Hollow's on Iron
+  // Ridge with the Ridge's card open, the Capital's on Radium Springs' camp with its own card open)
+  const readsElse = (r, W, H) => {
+    if (!boxes[r.id] || ((r.B.rank || 0) > 1 && r.B !== badge[openId])) return false;
+    const me = badgeBox(r);
+    return Object.entries(boxes).some(([id, q]) => id !== r.id && q && q.hull && q.r > 0 && q.l < W && q.b > 0 && q.t < H && nearerOther(me, boxes[r.id], q));
   };
   function placeBadges() {
     const W = innerWidth, H = innerHeight, shown = [];
@@ -783,7 +894,7 @@ export function mountMap(root, game, view, shell) {
       const key = shown.map(r => r.id).join() + '|' + (openId || '') + '|' + !!cardBox;
       const search = retrial || key !== smallKey || !smallIds;
       const opts = { boxes, W, H, avoid, bar, hub, first: first ? shown.indexOf(first) : -1, open: openId, sides: trialSides, keep: search ? null : smallIds, pins: key === smallKey ? smallPins : null };
-      const input = search ? JSON.parse(JSON.stringify({ rs, cand, ...opts, keep: null, pins: null })) : null; // for probes, as it was before the search
+      const input = search ? JSON.parse(JSON.stringify({ rs, cand, ...opts, keep: null })) : null; // for probes, as it was before the search (with the pins it starts from, 8au)
       const { small, pins, trial, judged } = trialLabels(rs, cand, opts);
       if (search) { smallIds = small; smallPins = pins; smallKey = key; retrial = false; }
       crowd = new Set(shown.map((r, i) => i).filter(i => smallIds.has(shown[i].id)));
@@ -792,7 +903,11 @@ export function mountMap(root, game, view, shell) {
       // their own they could land elsewhere, on trouble the trial had cleared (8ad: Iron Ridge hid at a desktop). They take
       // its sizes too: a hidden label is never measured again, so the size it had when it hid (full) kept it hidden
       shown.forEach((r, i) => { r.x = trial[i].x; r.y = trial[i].y; r.w = trial[i].w; r.h = trial[i].h; r.side = sides[r.id] = trial[i].side; });
-    } else smallIds = null;
+    } else {
+      smallIds = null;
+      // no trial: the labels as the placer takes them, kept for probes as a trial's input with no label to shrink
+      if (retrial) retrial = false, lastTrial = { trial: [], crowd: [], ranks: {}, boxes, avoid, input: JSON.parse(JSON.stringify({ rs: shown.map(r => ({ id: r.id, x: r.x, y: r.y, full: fullOf(r), small: smallOf(r), rank: r.B.rank || 0 })), cand: [], boxes, W, H, avoid, bar, hub, first: first ? shown.indexOf(first) : -1, open: openId, sides: {} })) };
+    }
     // with a card open the full-size trial above decides too, as with none open: every other label showed only its name
     // (the ring, part 1c, when full labels piled onto each other and the Capital), and in landscape that hid the wave and
     // coins of labels with room round them (clarity fix 8g; the trial came later, in clarity fix 8c)
@@ -805,7 +920,7 @@ export function mountMap(root, game, view, shell) {
       // and the open place's own label hides where its only room is on its own town: its card names it and its ring marks
       // it, as a building's tag hides while its card is open (clarity fix 8g: on a phone Iron Ridge's label lay over 60% of
       // the Ridge, its middle too, with its card open)
-      const c = cardBox, under = (c && r.x - r.w / 2 < c.r && r.x + r.w / 2 > c.l && r.y - r.h < c.b && r.y > c.t) || (c && r.B !== badge[openId] && overMiddle(r, boxes)) || (c && r.B === badge[openId] && Object.values(boxes).some(q => onOwn(r, q, W, H))) || pushedOff(r, W, H); // or on another place (Pine Hollow's on 42% of Iron Ridge)
+      const c = cardBox, under = (c && r.x - r.w / 2 < c.r && r.x + r.w / 2 > c.l && r.y - r.h < c.b && r.y > c.t) || (c && r.B !== badge[openId] && overMiddle(r, boxes)) || (c && r.B === badge[openId] && Object.values(boxes).some(q => onOwn(r, q, W, H))) || pushedOff(r, W, H) || (c && readsElse(r, W, H)); // or on another place (Pine Hollow's on 42% of Iron Ridge)
       if (r.B.b.hidden !== !!under) r.B.b.hidden = !!under;
       if (under) continue;
       const tr = `translate(${r.x.toFixed(1)}px, ${r.y.toFixed(1)}px) translate(-50%, -100%)`;
@@ -832,13 +947,23 @@ export function mountMap(root, game, view, shell) {
        places whose middle a label covers (the Capital's dome for the Capital). */
     cover() {
       const W = innerWidth, H = innerHeight, out = { share: {}, mids: [] }, rects = placed.filter(r => !r.B.b.hidden).map(r => ({ id: r.id, q: r.B.b.getBoundingClientRect() }));
-      for (const [id, m] of Object.entries(boxes)) if (m && m.r > 0 && m.l < W && m.b > 0 && m.t < H) out.share[id] = +rects.reduce((a, { q }) => a + coverShare({ l: q.left, t: q.top, r: q.right, b: q.bottom }, m, W, H), 0).toFixed(2);
+      // the share of each place's outline on screen that labels cover (by outline since clarity fix 8au, as the placer
+      // judges: by box a label in the empty corner of the Capital's plaza box counted as on the Capital); out.boxShare keeps
+      // the old measure for a probe
+      out.boxShare = {};
+      const scr = { l: 0, t: 0, r: W, b: H };
+      for (const [id, m] of Object.entries(boxes)) if (m && m.r > 0 && m.l < W && m.b > 0 && m.t < H) {
+        const lab = rects.map(({ q }) => ({ l: q.left, t: q.top, r: q.right, b: q.bottom })), A = m.hull && m.hull.length > 2 ? polyArea(scr, m.hull) : 0;
+        out.share[id] = +(A > 0 ? lab.reduce((a, q) => a + polyArea(q, m.hull), 0) / A : lab.reduce((a, q) => a + coverShare(q, m, W, H), 0)).toFixed(2);
+        out.boxShare[id] = +lab.reduce((a, q) => a + coverShare(q, m, W, H), 0).toFixed(2);
+      }
       for (const [id, m] of Object.entries(boxes)) if (m && m.x > 0 && m.x < W && m.y > 0 && m.y < H) for (const { id: o, q } of rects) if (m.x > q.left && m.x < q.right && m.y > q.top && m.y < q.bottom) out.mids.push(id + ' under ' + o);
-      // labels nearer another place on screen than their own (it reads as that place's name)
+      // labels nearer another place's outline on screen than their own (it reads as that place's name), with the two gaps
+      // in pixels (own/other). By outline since clarity fix 8au: by box, a label touched a turned board's empty corner
       out.near = [];
       for (const { id, q } of rects) {
-        const me = { l: q.left, t: q.top, r: q.right, b: q.bottom }, own = boxes[id] ? gapTo(me, clip(boxes[id], W, H)) : 0;
-        for (const [o, m] of Object.entries(boxes)) if (o !== id && m && m.r > 0 && m.l < W && m.b > 0 && m.t < H && gapTo(me, clip(m, W, H)) < own) out.near.push(id + ' nearer ' + o);
+        const me = { l: q.left, t: q.top, r: q.right, b: q.bottom }, own = boxes[id] ? placeGap(me, boxes[id]) : 0;
+        for (const [o, m] of Object.entries(boxes)) if (o !== id && m && m.r > 0 && m.l < W && m.b > 0 && m.t < H) { const g = placeGap(me, m); if (nearerOther(me, boxes[id], m)) out.near.push(id + ' nearer ' + o + ' ' + Math.round(own) + '/' + Math.round(g)); }
       }
       // town labels on the Capital's side of their own town (the ring, part 1c): over .5 points at the middle
       out.inward = [];

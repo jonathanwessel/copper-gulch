@@ -739,11 +739,23 @@ async function shotNow(pg, f, size) {
   for (const k of LEFT[path.basename(f)] || []) if (!loud.split(', ').includes(k)) console.log('note: ' + path.basename(f) + ' ' + k + ' no longer, take it off LEFT');
   // a map label nearer another place than its own reads as that place's name (smoke measures it at the home view only;
   // clarity fix 8al (2): Thunder Mesa's cut by Iron Ridge in tarseep-map-land, Tar Seep's nearer Thunder Mesa in
-  // mesa-map-desk). Read in every map shot, it found ten shots in the Ridge and Falls runs (map-land: Pine Hollow's label
-  // over Iron Ridge's edge and the Ridge's under it, read as swapped), so it prints a note until box 8au fixes the
-  // placement and makes it a gate
+  // mesa-map-desk). A note from 8al to 8au (16 to 22 shots a run), a gate since 8au, judged by each place's outline on
+  // screen: by box, a label touched a turned board's empty corner; by outline, 21 of 22 were a label 2 px off its own
+  // place and on another's (map-phone: Iron Ridge's on Pine Hollow's loop, read as swapped)
   const near = await pg.evaluate(() => (CG.mapui && CG.mapui.cover && document.querySelector('.mapui') ? CG.mapui.cover().near : []).join(', '));
-  if (near) console.log('note: ' + size + ' ' + path.basename(f) + ' map labels nearer another place (' + near + ')');
+  // Left with a cause (8au, box 8az): the Capital's loud label with a card open, boxed in by the top bar, the Gulch's
+  // label above it and a camp or town on every other side. A near label named here is noted, any other fails
+  const NEAR_LEFT = { 'falls-map-phone.png': ['capital nearer', 'ridge nearer'], 'radium-map-land.png': ['capital nearer'] };
+  if (near) {
+    const known = NEAR_LEFT[path.basename(f)] || [], left = near.split(', ').filter(x => !known.some(k => x.startsWith(k + ' ')));
+    if (left.length) errs.push(size + ': ' + path.basename(f) + ' map labels nearer another place (' + left.join(', ') + ')');
+    else console.log('note: ' + size + ' ' + path.basename(f) + ' map labels nearer another place, left for 8az (' + near + ')');
+  }
+  // SHOT_TRIALS=1 keeps each map shot's label trial input in <dir>/trials.json, for a probe of the placer in node
+  if (process.env.SHOT_TRIALS) {
+    const inp = await pg.evaluate(() => (CG.mapui && CG.mapui.trial && document.querySelector('.mapui') && CG.mapui.trial() ? CG.mapui.trial().input : null));
+    if (inp) { const tf = path.join(dir, 'trials.json'), all = fs.existsSync(tf) ? JSON.parse(fs.readFileSync(tf, 'utf8')) : {}; all[path.basename(f)] = inp; fs.writeFileSync(tf, JSON.stringify(all)); }
+  }
   // a tower card's Sell price is real: a shot that sets a tower's level by hand counts its spend too (seen three
   // times: a level-4 Mortar sold for 240 like a new one, 2026.11.19-5; a level-6 Storm Coil for 54 like a level 4,
   // clarity fix 8x). Half the list price is the floor, since research and perks make towers cheaper

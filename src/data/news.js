@@ -3,6 +3,13 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.02-6',
+    lines: [
+      'On the map, each town name now sits by its own town, not on the roads of the town next to it.',
+      'With a town card open, a name that would land on another town hides until you close the card.',
+    ],
+  },
+  {
     v: '2026.12.02-5',
     lines: [
       'A new outpost, Glowrock, opens when you start Radium Springs. Its road starts at a green glowing crack in the rocks.',

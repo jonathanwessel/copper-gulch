@@ -32,6 +32,17 @@ import '../assets/models/ridge.js';
 
 const S = DIORAMA, MAXWAGONS = 48, MAXENGINES = 32, MAXCARS = 64;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(1, 1, 1), _p = new THREE.Vector3(), _e = new THREE.Euler(), _v = new THREE.Vector3();
+/* The outline of points on screen ([[x, y]]) as a convex hull, its points in turn (monotone chain). A board turned on the
+   ring fills only part of its box on screen, so labels judge their nearness by this (clarity fix 8au). */
+export function hullOf(pts) {
+  const p = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (p.length < 3) return p;
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], hi = [];
+  for (const q of p) { while (lo.length > 1 && cross(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+  for (let i = p.length - 1; i >= 0; i--) { const q = p[i]; while (hi.length > 1 && cross(hi[hi.length - 2], hi[hi.length - 1], q) <= 0) hi.pop(); hi.push(q); }
+  return lo.slice(0, -1).concat(hi.slice(0, -1));
+}
 /* How far a site reaches on the map (map units): an open town's board at diorama scale, the Capital's plaza, or a
    surveyed plot. */
 export const siteRadius = id => {
@@ -405,11 +416,14 @@ export function startEmpireView(canvas, game, { onTap = () => {}, onFrame = () =
       const s = at[id], d = game.towns[id] ? TOWNS[id] : null, W = size.w || canvas.clientWidth, H = size.h || canvas.clientHeight;
       const hx = d ? d.board.cols * S / 2 : id === 'capital' ? CITY.plaza : 2.2, hz = d ? d.board.rows * S / 2 : hx, hy = id === 'capital' && dio.capital ? 2.4 : d ? .5 : 0;
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      // every point on screen, for the place's outline (hullOf): a board turned on the ring fills only part of its box
+      const pts = [];
       const tn = d ? turnOf(id) : 0, c = Math.cos(tn), sn = Math.sin(tn);
       for (const dx of [-1, 1]) for (const dz of [-1, 1]) for (const y of hy ? [0, hy] : [0]) {
         _v.set(s[0] + dx * hx * c + dz * hz * sn, y, s[1] + dz * hz * c - dx * hx * sn).project(v.cam);
         if (_v.z > 1) return null;
         const x = (_v.x + 1) / 2 * W, yy = (1 - _v.y) / 2 * H; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, yy); y1 = Math.max(y1, yy);
+        pts.push([x, yy]);
       }
       // an open town's entrance stands past its board: it is part of the town (review of 2026.11.21-6: the Gulch's label sat
       // on its canyon road, over Dry Creek)
@@ -417,10 +431,11 @@ export function startEmpireView(canvas, game, { onTap = () => {}, onFrame = () =
         const [ex, ez] = toMap(id, [e.mouth[0] + dx * e.width / 2, Math.min(e.portal[1], e.mouth[1])]); _v.set(ex, y, ez).project(v.cam);
         if (_v.z > 1) continue;
         const x = (_v.x + 1) / 2 * W, yy = (1 - _v.y) / 2 * H; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, yy); y1 = Math.max(y1, yy);
+        pts.push([x, yy]);
       }
       if (id === 'capital' && dio.capital) _v.set(s[0] + CITY.capitol.at[0], 1.2, s[1] + CITY.capitol.at[1]).project(v.cam);
       else _v.set(s[0], .3, s[1]).project(v.cam);
-      return { l: x0, t: y0, r: x1, b: y1, x: (_v.x + 1) / 2 * W, y: (1 - _v.y) / 2 * H };
+      return { l: x0, t: y0, r: x1, b: y1, x: (_v.x + 1) / 2 * W, y: (1 - _v.y) / 2 * H, hull: hullOf(pts) };
     },
     projectSite(id) {
       const s = at[id]; _v.set(s[0], .6, s[1]).project(v.cam);
