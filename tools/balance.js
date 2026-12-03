@@ -1361,6 +1361,25 @@ export function strategies(seeds = SEEDS) {
    kind) must also be the best pick on some pad over all the runs (owner, 2026-11-22, the Crossbow's fork: "each of the
    4 Crossbow finishes is the best buy in some bot run"). */
 export const FORK_CLOSE = 2;
+/* One town and kind: on every pad that fits it, a level-19 tower of each path in turn, and the side the active player's
+   own guess picks for it. Adds each finish's wins to `finish` and returns the pads won by each side. Shared by forkCheck
+   (the Ridge and the Falls) and tools/radium-road.js (the Mesa's Tesla Coil, 2026.12.03-4: no Tesla Coil stands in the
+   Ridge or the Falls, so its fork had no release gate). */
+export function forkJudge(t, kind, finish = {}) {
+  const won = Object.fromEntries(Object.keys(FORKS[kind]).map(k => [k, 0])), keep = t.towers;
+  try {
+    for (let i = 0; i < t.def.board.spots.length; i++) {
+      if (!fitsSpot(t, i, kind)) continue;
+      for (const path of Object.keys(PATHS[kind])) {
+        t.towers = keep.filter(x => x.spot !== i).concat([{ spot: i, kind, level: FORK_LEVEL - 1, path, fork: null, cd: 0, spent: 0, pulses: 0 }]);
+        // judged with the active player's own guess in that town (standFor), since these are its towns
+        const o = options(t, standFor(STRATEGIES.active, t)).filter(o => o.up && o.spot === i).sort((a, b) => b.value - a.value)[0];
+        if (o) { won[o.path]++; const f = kind + ' ' + PATHS[kind][path].name + ' + ' + FORKS[kind][o.path].name; finish[f] = (finish[f] || 0) + 1; }
+      }
+    }
+  } finally { t.towers = keep; }
+  return won;
+}
 export function forkCheck(actives) {
   const rows = [], misses = [], finish = {};
   for (const e of actives) for (const id of ['ridge', 'falls']) {
@@ -1368,17 +1387,7 @@ export function forkCheck(actives) {
     if (!t) continue;
     for (const kind of Object.keys(FORKS)) {
       if (!towerOpen(t, kind)) continue;
-      const won = Object.fromEntries(Object.keys(FORKS[kind]).map(k => [k, 0])), keep = t.towers;
-      for (let i = 0; i < t.def.board.spots.length; i++) {
-        if (!fitsSpot(t, i, kind)) continue;
-        for (const path of Object.keys(PATHS[kind])) {
-          t.towers = keep.filter(x => x.spot !== i).concat([{ spot: i, kind, level: FORK_LEVEL - 1, path, fork: null, cd: 0, spent: 0, pulses: 0 }]);
-          // judged with the active player's own guess in that town (standFor), since these are its towns
-          const o = options(t, standFor(STRATEGIES.active, t)).filter(o => o.up && o.spot === i).sort((a, b) => b.value - a.value)[0];
-          if (o) { won[o.path]++; const f = kind + ' ' + PATHS[kind][path].name + ' + ' + FORKS[kind][o.path].name; finish[f] = (finish[f] || 0) + 1; }
-        }
-      }
-      t.towers = keep;
+      const won = forkJudge(t, kind, finish);
       rows.push({ seed: e.dc.seed, town: id, kind, won, took: (e.falls && e.falls.forks) || {} });
       for (const [k, n] of Object.entries(won)) if (!n) misses.push(`seed ${e.dc.seed}: ${FORKS[kind][k].name} is the best pick on no pad in ${id}`);
       // a side best on only a pad or two is a close line (2026.11.27-9: seed 4's Ridge had Blizzard on 2 of 36 pads for

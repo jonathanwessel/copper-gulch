@@ -8,6 +8,7 @@
 // (tools/balance.js), and prints one line each hour of play: the purse, what every town earned in the last minute, the
 // Mesa's best wave, the University's upgrades, the deeds held, what the Mesa's charter would pay and how many new things
 // came that hour (a building, a research level, a goal, an upgrade), then the last new things and when they came.
+// It also gates the Tesla Coil's level-20 fork in the Mesa (FORK_SEEDS, 2026.12.03-4).
 // node tools/radium-road.js --seed N [--block] [--hours H] [--coins C] [--wave W] [--save M]: one seed. --block never
 // founds Radium Springs, to see when the Mesa era runs out of new things; --coins and --wave try another founding rule in
 // this process only, --save the minutes of income the save waits for.
@@ -22,7 +23,8 @@ import { TOWNS } from '../src/data/towns/index.js';
 import { GOALS } from '../src/data/goals.js';
 import { BUILDINGS } from '../src/data/buildings.js';
 import { goalNow } from '../src/core/goals.js';
-import { goalBuilding } from './balance.js';
+import { goalBuilding, forkJudge, FORK_CLOSE, tune } from './balance.js';
+import { FORKS, PATHS, FORK_LEVEL } from '../src/data/towers.js';
 import { FOES } from '../src/data/foes.js';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
@@ -39,6 +41,13 @@ export const SAVE_SLACK = 10;
 export const AIR_MOST = .2, AIR_TO = 20;
 // Radium's steps and its outpost's (Glowrock, part 3), which the active player wins first, as it wins Tar Seep
 const RADIUM_GOALS = GOALS.filter(x => (x.town === 'radium' || x.town === 'glowrock') && x.within);
+/* The Tesla Coil's fork (2026.12.03-4): the Mesa is the only town before Radium Springs with Tesla Coils, and the
+   balance bot's fork check reads only the Ridge and the Falls. Each seed judges the Mesa (tools/balance.js forkJudge, the
+   active player's own guess) when its first Tesla Coil reaches level FORK_LEVEL - 1, as the fork's runs were played,
+   before the Mesa's charter takes its towers. Each side must be the best pick on some pad on every seed judged, each of
+   the 4 finishes somewhere, and at least FORK_SEEDS seeds must have a coil reach it (a run with none judged is red, not
+   quiet). */
+export const FORK_SEEDS = 4;
 
 if (arg('seed') == null) {
   const me = fileURLToPath(import.meta.url), t0 = Date.now(), pass = process.argv.slice(2);
@@ -79,6 +88,23 @@ if (arg('seed') == null) {
     if (!r.jam || !(r.jam.towers > 0)) misses.push(`seed ${seed}: no Jammer stopped a tower in Radium's hour`);
     for (const x of RADIUM_GOALS) if (r.goals[x.id] == null || r.goals[x.id] > x.within * 60) misses.push(`seed ${seed}: goal ${x.id} not done within ${x.within} min`);
   }
+  const judged = runs.filter(x => x.r && x.r.fork), finish = {};
+  console.log("the Tesla Coil's fork in the Mesa (active, when its first coil reached " + (FORK_LEVEL - 1) + '): seed | play time | Mesa wave | pads where each side is the best pick (a level-19 coil of each path)');
+  for (const { seed, r } of judged) {
+    const x = r.fork;
+    console.log(`  ${seed} | ${(x.at / 3600).toFixed(2)} h | ${x.wave} | ${Object.entries(x.won).map(([k, n]) => FORKS.tesla[k].name + ' ' + n).join(', ')}`);
+    for (const [k, n] of Object.entries(x.won)) if (!n) misses.push(`seed ${seed}: ${FORKS.tesla[k].name} is the best pick on no pad in the Mesa`);
+      else if (n <= FORK_CLOSE) close.push(`seed ${seed}: ${FORKS.tesla[k].name} is the best pick on ${n} pad${n === 1 ? '' : 's'} in the Mesa`);
+    for (const [f, n] of Object.entries(x.finish)) finish[f] = (finish[f] || 0) + n;
+  }
+  console.log('  finishes (pads won over every seed): ' + (Object.entries(finish).map(([f, n]) => f + ' ' + n).join(', ') || 'none'));
+  if (judged.length < FORK_SEEDS) misses.push(`a Mesa Tesla Coil reached level ${FORK_LEVEL - 1} on ${judged.length} of ${runs.length} seeds (want ${FORK_SEEDS}, to judge its fork)`);
+  else for (const p of Object.values(PATHS.tesla)) for (const k of Object.values(FORKS.tesla)) {
+    const n = finish['tesla ' + p.name + ' + ' + k.name] || 0;
+    if (!n) misses.push(`${p.name} with ${k.name} is the best pick on no Mesa pad on any seed`);
+    // a finish best on FORK_CLOSE pads a seed or fewer is a close line, as a side is
+    else if (n <= FORK_CLOSE * judged.length) close.push(`${p.name} with ${k.name} is the best pick on ${n} Mesa pads over ${judged.length} seeds`);
+  }
   for (const c of close) console.log('close ' + c);
   console.log((misses.length ? 'FAIL ' + misses.join('; ') : 'ok Radium Springs founded at ' + RADIUM_AT.join('-') + ' h on every seed, after the Airship Works, the Airfield and the Mesa charter, wave 10 at 7-9 min') + ` (${((Date.now() - t0) / 60000).toFixed(1)} min)`);
   process.exitCode = misses.length ? 1 : 0;
@@ -93,7 +119,20 @@ if (arg('seed') == null) {
   for (const x of ['wave', 'coins', 'deeds']) if (arg(x) != null) F[x] = +arg(x);
   // --price rocketworks=2000000,radioworks=500000: try other building prices in this process only
   for (const kv of (arg('price') || '').split(',').filter(Boolean)) { const [id, v] = kv.split('='); BUILDINGS[id].cost = +v; }
+  // --tune grounddmg=1.6: tools/balance.js tune(), in this process only (the fork gate's seen-red run)
+  for (const kv of (arg('tune') || '').split(',').filter(Boolean)) { const [key, v] = kv.split('='); tune(key, +v); }
   const now = () => g.stats.steps * .25, out = { capital: now() }, goals = {}, firsts = {};
+  // the Tesla Coil's fork, judged once when the Mesa's first coil reaches FORK_LEVEL - 1 (FORK_SEEDS)
+  let fork = null;
+  const forkLook = () => {
+    const mt = g.towns.mesa;
+    if (fork || !mt || !(mt.towers || []).some(x => x.kind === 'tesla' && x.level >= FORK_LEVEL - 1)) return;
+    const fin = {};
+    fork = { at: now(), wave: mt.wave, won: forkJudge(mt, 'tesla', fin), finish: fin };
+  };
+  forkLook();
+  const step0 = g.step.bind(g);
+  g.step = dt => { step0(dt); if (!fork && g.stats.steps % 40 === 0) forkLook(); };
   // when each strip goal was done, in play time from the new game (a goal's `within` counts from there, as the Mesa's)
   g.bus.on('goal:done', e => { goals[e.id] ??= now(); });
   // Radium's airships of its first airship waves that fell and that got through (part 2a)
@@ -147,5 +186,6 @@ if (arg('seed') == null) {
     console.log(`  Radium goals (minutes from getting there): ${Object.entries(goals).filter(([id]) => id.startsWith('rs-')).map(([id, s]) => id + ' ' + ((s - found) / 60).toFixed(0)).join(', ')}`);
   }
   if (out.gc) console.log(`  Glowrock won in ${out.gc.won == null ? 'never' : (out.gc.won / 60).toFixed(1) + ' min'}, breaches ${out.gc.breaches.join(',') || 'none'}, towers ${g.towns.glowrock.towers.map(t => t.kind[0] + t.level).join(' ')}`);
-  console.log('result ' + JSON.stringify({ seed: SEED, gc: out.gc ? out.gc.won : null, mesa: mesaAt, found, held: out.rHeld || 0, price: out.rPriceMin ?? null, w10: out.radium ? out.radium.w10 : null, air, jam, early: out.radium ? out.radium.breaches.filter(w => w <= 3) : [], log: out.rLog, lastNew, goals, firsts }));
+  console.log(fork ? `  the Tesla Coil's fork judged at ${(fork.at / 3600).toFixed(2)} h, Mesa wave ${fork.wave}: ${Object.entries(fork.won).map(([k, n]) => FORKS.tesla[k].name + ' ' + n).join(', ')}` : `  no Mesa Tesla Coil reached ${FORK_LEVEL - 1} before the end`);
+  console.log('result ' + JSON.stringify({ seed: SEED, fork, gc: out.gc ? out.gc.won : null, mesa: mesaAt, found, held: out.rHeld || 0, price: out.rPriceMin ?? null, w10: out.radium ? out.radium.w10 : null, air, jam, early: out.radium ? out.radium.breaches.filter(w => w <= 3) : [], log: out.rLog, lastNew, goals, firsts }));
 }
