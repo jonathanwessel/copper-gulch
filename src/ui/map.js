@@ -562,6 +562,67 @@ export function trialLabels(rs, cand, { boxes, W, H, avoid = [], bar = [], hub =
   }
   return out;
 }
+/* The label search as the map runs it: a function of its input alone (the placer box of 2026.12.03). Three times a
+   search's own history decided what the screen drew (8al, 8au, the near check): each search started from the last
+   one's pins and sides, kept across a change of state, so the same map gave other labels after other maps before it
+   (falls-map-phone shrank the Gulch, Iron Ridge and Sandy Bend from no pins, and the Capital alone from the pins of the
+   frames before). Now any change of input starts from no pins and no sides, and the search runs again from its own
+   result until that result repeats: the labels shown are where the input alone settles.
+   st: { key, pins, sides, n, seen, done } kept by the caller ({} at first); rs and o as trialLabels takes them (the
+   caller rounds the points first, so the key and the search see the same numbers). Returns trialLabels' result. */
+export const SETTLE_SEARCHES = 12;
+export function trialKey(rs, cand, o) {
+  return JSON.stringify([rs.map(r => [r.id, r.rank, r.full, r.small, r.x, r.y]), cand, o.W, o.H, o.open, o.first, o.avoid, o.bar, o.hub]);
+}
+/* A result's score, lower is better: each label on trouble counts 10 to the power of its rank, and each label that gave
+   way a hundredth of that. loud: the labels that may give way, are fighting or need you, and lie on trouble. */
+export function trialScore(rs, cand, o, res) {
+  const bad = res.judged.map((r, i) => i).filter(i => trialClash(res.judged[i], res.judged, o.boxes, o.avoid, BADGE_GAP, o.open));
+  const rank = Object.fromEntries(rs.map(r => [r.id, r.rank]));
+  // a label nearer another place on screen than its own reads as that place's name (the shots' and smoke's near check):
+  // trouble too, at its rank (2026.12.03-3: from no pins the locked Thunder Mesa's name lay nearer the Capital in smoke's
+  // home map at phone size, where the old search's history had kept it off)
+  const B = o.boxes || {}, on = q => q && q.r > 0 && q.l < o.W && q.b > 0 && q.t < o.H;
+  const near = res.judged.map((r, i) => i).filter(i => !bad.includes(i) && B[rs[i].id] && Object.entries(B).some(([id, q]) => id !== rs[i].id && on(q) && nearerOther(badgeBox(res.judged[i]), B[rs[i].id], q)));
+  return { loud: bad.filter(i => cand.includes(i) && rs[i].rank >= 2), bad, near, sc: [...bad, ...near].reduce((a, i) => a + 10 ** rs[i].rank, 0) + [...res.small].reduce((a, id) => a + 10 ** rank[id] / 100, 0) };
+}
+export function trialStep(st, rs, cand, o) {
+  const key = trialKey(rs, cand, o);
+  if (key !== st.key) Object.assign(st, { key, pins: null, sides: {}, n: 0, seen: [], done: false, tries: null, best: null, last: null, restarted: false });
+  st.n++;
+  // A settled result that leaves a loud label on trouble is a place the search got stuck from no pins: it starts again
+  // with each such label pinned to each of its other sides, one start a frame, and the best start by trialScore (the
+  // first on a tie) settles in its place if it beats the result (radium-map-land, 2026.12.03: from no pins the Mesa,
+  // which is fighting, and the Capital lay on trouble and the Mesa hid; pinned to most other sides it had room)
+  if (st.tries && st.tries.length) {
+    const pins = st.tries.shift(), sides = {};
+    const res = trialLabels(rs, cand, { ...o, sides, pins, keep: null });
+    const sc = trialScore(rs, cand, o, res).sc;
+    if (sc < st.best.sc) st.best = { sc, pins: res.pins, sides };
+    if (!st.tries.length && st.best.sides) Object.assign(st, { pins: st.best.pins, sides: st.best.sides, seen: [] });
+    else if (!st.tries.length) st.done = true;
+    return st.last;
+  }
+  const res = trialLabels(rs, cand, { ...o, sides: st.sides, pins: st.pins, keep: null });
+  const sig = JSON.stringify(res.pins) + '|' + [...res.small].sort().join();
+  st.done = st.seen.includes(sig) || st.n >= SETTLE_SEARCHES * 2;
+  st.seen.push(sig); st.pins = res.pins; st.last = res;
+  if (st.done && !st.restarted) {
+    st.restarted = true;
+    // the loud ones first, then any other label on trouble or nearer another place, louder first
+    const { loud, bad, near, sc } = trialScore(rs, cand, o, res);
+    const rest = [...bad, ...near].filter(i => !loud.includes(i)).sort((x, y) => rs[y].rank - rs[x].rank || x - y);
+    st.tries = [...loud, ...rest].flatMap(i => PIN_SIDES.filter(s => s !== res.judged[i].side).map(s => ({ [rs[i].id]: s })));
+    if (st.tries.length) { st.best = { sc }; st.done = false; }
+  }
+  return res;
+}
+/* Where trialStep settles for one input, as the map reaches it over its frames (for tests and probes). */
+export function settleTrial(rs, cand, o, st = {}) {
+  let res;
+  do res = trialStep(st, rs, cand, o); while (!st.done);
+  return { ...res, st };
+}
 /* The sides a label can be pinned to (spotBadges' tries). */
 const PIN_SIDES = ['far', 'above', 'below', 'aboveleft', 'aboveright', 'belowleft', 'belowright', 'left', 'right'];
 /* Whether a label (x center, y bottom, w, h) lies on its own place: over its middle or over a fifth of its box on screen. */
@@ -850,7 +911,7 @@ export function mountMap(root, game, view, shell) {
   // badges sit above their towns, kept inside the screen (their sizes are measured with the 4-a-second paint). Two
   // badges never cover each other: the one lower on screen (the nearer town) keeps its place and the other is lifted
   // just above it (the 2026.11.18-15 screenshots had the labels round the Capital piled on top of each other).
-  const widths = {}, heights = {}, full = {}, sides = {}, trialSides = {}; let bar = [], cardBox = null, boxes = {}, placed = [], hub = null, lastTrial = null;
+  const widths = {}, heights = {}, full = {}, sides = {}, trialSt = {}; let bar = [], cardBox = null, boxes = {}, placed = [], hub = null, lastTrial = null;
   // a label's full size, measured once with small off when it was small from the start (it had none to judge by)
   const fullOf = r => {
     if (!full[r.id]) { const b = r.B.b, was = b.classList.contains('small'); if (was) b.classList.remove('small'); full[r.id] = [b.offsetWidth, b.offsetHeight]; if (was) b.classList.add('small'); }
@@ -859,7 +920,7 @@ export function mountMap(root, game, view, shell) {
   // and its size with its name alone, for the trial (clarity fix 8ad: a label that gives way frees only that much room)
   const smallSz = {};
   // the labels that last gave way (pickSmall), what they were worked out for, and whether to work them out again
-  let smallIds = null, smallPins = null, smallKey = '', retrial = true;
+  let smallIds = null, smallPins = null, retrial = true, searches = 0, resets = 0;
   const smallOf = r => {
     if (!smallSz[r.id]) { const b = r.B.b, was = b.classList.contains('small'); if (!was) b.classList.add('small'); smallSz[r.id] = [b.offsetWidth, b.offsetHeight]; if (!was) b.classList.remove('small'); }
     return smallSz[r.id];
@@ -917,7 +978,7 @@ export function mountMap(root, game, view, shell) {
       // a town left of a side card keeps its label left of the card, never pushed under it (review of 2026.11.20-4: the
       // open card's own town lost its label in landscape)
       const R = cardBox && cardBox.l > W * .35 && p.x < cardBox.l ? cardBox.l - 4 : W;
-      shown.push({ B, id: s.id, w, h: heights[s.id] || 40, x: Math.max(w / 2 + 4, Math.min(p.x, R - w / 2 - 4)), y: p.y });
+      shown.push({ B, id: s.id, w, h: heights[s.id] || 40, x: Math.max(w / 2 + 4, Math.min(p.x, R - w / 2 - 4)), y: p.y, px: p.x, R });
     }
     // crowded labels show only their name, judged at full size so a label does not flip between the two
     let crowd = crowdedBadges(shown.map(r => ({ x: r.x, y: r.y, w: fullOf(r)[0], h: fullOf(r)[1], keep: r.B === badge[openId] || r.B.b.classList.contains('dot') })));
@@ -935,16 +996,25 @@ export function mountMap(root, game, view, shell) {
     // With a card open a label on trouble hides, so every label but the open place's is tried: it shows its name alone
     // where the full one has no room, not nothing (8ad: Iron Ridge fighting, with no label at a desktop, the Gulch's card open)
     const cand = cardBox ? shown.map((r, i) => i).filter(i => shown[i] !== first) : [...crowd];
-    if (cand.length) {
-      const rs = shown.map(r => ({ id: r.id, x: r.x, y: r.y, full: fullOf(r), small: smallOf(r), rank: r.B.rank || 0 }));
-      // which labels give way is worked out four times a second (with the measure), or when the labels shown or the open
-      // card change; each frame between places the labels at those sizes once, so the search never runs every frame
-      const key = shown.map(r => r.id).join() + '|' + (openId || '') + '|' + !!cardBox;
-      const search = retrial || key !== smallKey || !smallIds;
-      const opts = { boxes, W, H, avoid, bar, hub, first: first ? shown.indexOf(first) : -1, open: openId, sides: trialSides, keep: search ? null : smallIds, pins: key === smallKey ? smallPins : null };
-      const input = search ? JSON.parse(JSON.stringify({ rs, cand, ...opts, keep: null })) : null; // for probes, as it was before the search (with the pins it starts from, 8au)
-      const { small, pins, trial, judged } = trialLabels(rs, cand, opts);
-      if (search) { smallIds = small; smallPins = pins; smallKey = key; retrial = false; }
+    // the search runs with no label to shrink too, so the labels' sides never come from the frames before (2026.12.03-3:
+    // with nothing crowded the placer took each label's last side, and smoke's home map at phone size left the locked
+    // Thunder Mesa's name nearer the Capital, where the restarts would have moved it)
+    if (shown.length) {
+      // the points to half a pixel, so the search and its key (trialStep) see the same numbers
+      const half = v => Math.round(v * 2) / 2, halfBox = q => q && Object.fromEntries(Object.entries(q).map(([k, v]) => [k, typeof v === 'number' ? half(v) : v]));
+      // kept inside the screen by the label's full width, not the width it shows now: a label the search made small came
+      // back wider, moved its point by the screen's edge, and made a new input that searched again from the start
+      const rs = shown.map(r => { const f = fullOf(r); return { id: r.id, x: half(Math.max(f[0] / 2 + 4, Math.min(r.px, r.R - f[0] / 2 - 4))), y: half(r.y), full: f, small: smallOf(r), rank: r.B.rank || 0 }; });
+      // which labels give way is worked out when the input changes, then again from its own result each frame until that
+      // result repeats (trialStep), and not again until the input changes; each frame between places the labels at those
+      // sizes from the search's own sides, so the frames between never change what the next search starts from
+      const opts = { boxes, W, H, avoid: avoid.map(halfBox), bar: bar.map(halfBox), hub: halfBox(hub), first: first ? shown.indexOf(first) : -1, open: openId };
+      const key = trialKey(rs, cand, opts);
+      if (key !== trialSt.key) resets++;
+      const search = key !== trialSt.key || !trialSt.done || !smallIds;
+      const input = search ? JSON.parse(JSON.stringify({ rs, cand, ...opts, sides: key === trialSt.key ? trialSt.sides : {}, pins: key === trialSt.key ? trialSt.pins : null, keep: null })) : null; // for probes, as it was before the search (with the pins it starts from, 8au)
+      const { small, pins, trial, judged } = search ? trialStep(trialSt, rs, cand, opts) : trialLabels(rs, cand, { ...opts, sides: { ...trialSt.sides }, keep: smallIds, pins: smallPins });
+      if (search) { smallIds = small; smallPins = pins; searches++; }
       crowd = new Set(shown.map((r, i) => i).filter(i => smallIds.has(shown[i].id)));
       lastTrial = { trial: judged, crowd: [...crowd].map(i => trial[i].id), ranks: Object.fromEntries(shown.map(r => [r.id, r.B.rank || 0])), boxes, avoid, input: input || (lastTrial && lastTrial.input) };
       // the trial's last placing has every label at its final size, so the real labels take its spots: placed again on
@@ -953,6 +1023,8 @@ export function mountMap(root, game, view, shell) {
       shown.forEach((r, i) => { r.x = trial[i].x; r.y = trial[i].y; r.w = trial[i].w; r.h = trial[i].h; r.side = sides[r.id] = trial[i].side; });
     } else {
       smallIds = null;
+      // nothing to search: settled, and the next trial starts from no pins and no sides
+      trialSt.key = ''; trialSt.done = true;
       // no trial: the labels as the placer takes them, kept for probes as a trial's input with no label to shrink
       if (retrial) retrial = false, lastTrial = { trial: [], crowd: [], ranks: {}, boxes, avoid, input: JSON.parse(JSON.stringify({ rs: shown.map(r => ({ id: r.id, x: r.x, y: r.y, full: fullOf(r), small: smallOf(r), rank: r.B.rank || 0 })), cand: [], boxes, W, H, avoid, bar, hub, first: first ? shown.indexOf(first) : -1, open: openId, sides: {} })) };
     }
@@ -961,7 +1033,6 @@ export function mountMap(root, game, view, shell) {
     // coins of labels with room round them (clarity fix 8g; the trial came later, in clarity fix 8c)
     shown.forEach((r, i) => { const c = crowd.has(i); if (r.B.b.classList.contains('small') !== c) r.B.b.classList.toggle('small', c); });
     // each label beside its town, off the towns' middles and the Capital's dome (reviews of 2026.11.21-5)
-    if (!cand.length) spotBadges(shown, boxes, { W, H, gap: BADGE_GAP, avoid, first, last: sides, hub, bar, open: openId });
     placed = shown;
     for (const r of liftBadges(shown, bar, BADGE_GAP, { W, first })) {
       // a label the open card would cut in half hides under it (review of 2026.11.19-5: Dry Creek and Sandy Bend cut off)
@@ -981,6 +1052,8 @@ export function mountMap(root, game, view, shell) {
     get current() { return openId; },
     /* For probes: the last full-size trial, the labels it shrank and the boxes it judged them by. */
     trial: () => lastTrial,
+    /* For probes: how many label searches ran, and whether the last input has settled (trialStep). */
+    searches: () => ({ n: searches, resets, settled: !!trialSt.done }),
     /* For the shots' check (clarity fix 8ad): each place's labelRank, whether its label is hidden or small, and whether
        half of its place is on screen and clear of the open card (a label is owed there). */
     labels() {

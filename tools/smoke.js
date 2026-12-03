@@ -3,6 +3,7 @@
 // Play and checks the town the same way, opens a building card and buys a level with its button.
 // Then it turns the server off and reloads, to prove the installed app runs offline.
 // Prints one line per size ("phone ok") and exits non-zero on any failure.
+import fs from 'node:fs';
 import { start } from './serve.js';
 import { chromium } from './cdp.js';
 import { mergeCheck, towerCheck } from './merge-check.js';
@@ -1594,8 +1595,13 @@ async function run() {
       // the ring, part 1c: at home no label sits nearer another place than its own (it reads as that place's name), and with
       // each open place's card open, that place is in the free part of the screen (not under the top bar or the card) and no
       // label covers another place's middle (seen red before 1c: Pine Hollow's label on Iron Ridge with the Ridge's card open)
-      { const cv = await page.evaluate(() => CG.mapui.cover());
-        if (cv.near.length) bad.push('map labels read as another place (' + cv.near.join(', ') + ')');
+      // read once the labels' search has settled (trialStep, 2026.12.03-3), as the shots do
+      { for (let i = 0; i < 60 && !(await page.evaluate(() => CG.mapui.searches().settled)); i++) await sleep(100);
+        await sleep(250);
+        const cv = await page.evaluate(() => CG.mapui.cover()), st = await page.evaluate(() => CG.mapui.searches());
+        if (cv.near.length) bad.push('map labels read as another place (' + cv.near.join(', ') + ') ' + JSON.stringify(st));
+        // SMOKE_TRIAL=<file> keeps the label search's input of a red near check, for a replay in node (rule 18)
+        if (cv.near.length && process.env.SMOKE_TRIAL) fs.writeFileSync(process.env.SMOKE_TRIAL, JSON.stringify(await page.evaluate(() => CG.mapui.trial().input)));
         const cards = await page.evaluate(async () => {
           const out = [], wait = ms => new Promise(r => setTimeout(r, ms)), r = CG.map.rig;
           for (const id of Object.keys(CG.game.towns)) {

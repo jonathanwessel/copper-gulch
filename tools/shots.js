@@ -659,7 +659,14 @@ const waveTops = {};
    started or ended between the picture and the label check gave a different verdict from run to run (clarity fix 8al) */
 async function shot(pg, f, size) {
   const froze = await pg.evaluate(() => !!(window.CG && CG.map && CG.mapui && document.querySelector('.mapui')) && (CG.map.pause('shots', true), true));
-  if (froze) await sleep(600); // the labels' search runs four times a second: two more at the held state
+  // the labels' search runs again from its own result each frame until it settles at the held state (trialStep, the placer
+  // box of 2026.12.03): the shot waits for that, so it never shows a search halfway, and fails when it never settles
+  if (froze) {
+    let settled = false;
+    for (let i = 0; i < 60 && !settled; i++) { await sleep(100); settled = await pg.evaluate(() => !window.CG || !CG.mapui || !CG.mapui.searches || CG.mapui.searches().settled); }
+    if (!settled) errs.push(size + ': ' + path.basename(f) + ' map labels never settled in 6 sec ' + JSON.stringify(await pg.evaluate(() => CG.mapui && CG.mapui.searches && CG.mapui.searches())));
+    await sleep(250);
+  }
   try { await shotNow(pg, f, size); } finally { if (froze) await pg.evaluate(() => CG.map && CG.map.pause('shots', false)).catch(() => {}); }
 }
 async function shotNow(pg, f, size) {
@@ -791,7 +798,7 @@ async function shotNow(pg, f, size) {
   // Left with a cause, in the open (2026.12.03-2): the locked Thunder Mesa's name, small, finds no spot clear of the Capital
   // between the Gulch and the Capital in landscape, and the trial leaves it on trouble on this placer and the last
   // release's alike (the captured map-land input replays the same on both); a locked name that reads as the Capital's
-  // part is clarity fix 8bc item 1, which takes these off
+  // part is clarity fix 8bc item 1 (hiding it failed smoke's every-place-has-a-label check on the open map, 2026.12.03-3)
   const NEAR_LEFT = { 'map-land.png': ['mesa'], 'map-states-land.png': ['mesa'], 'map-states2-land.png': ['mesa'] };
   if (near) {
     const known = NEAR_LEFT[path.basename(f)] || [], left = near.split(', ').filter(x => !known.some(k => x.startsWith(k + ' ')));

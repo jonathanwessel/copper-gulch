@@ -3,6 +3,13 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.03-3',
+    lines: [
+      'On the map, the town labels now find the same spots every time you look at the same map.',
+      'A town that is fighting keeps its label on the map in more places, such as Thunder Mesa beside Radium Springs.',
+    ],
+  },
+  {
     v: '2026.12.03-2',
     lines: [
       'When a Tesla Coil reaches level 20, you pick Sky Hunter or Ground Strike. Sky Hunter aims at airships first and hits them 3 times as hard. Ground Strike hits raiders twice as hard, but cannot hit airships.',
