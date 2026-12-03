@@ -154,7 +154,28 @@ export const FORKS = {
     a: { name: 'Barrage', about: 'Fires 3 shells in a row. Softer hits.', bestText: 'Big groups', barrage: true, dmg: .65 },
     b: { name: 'Shockwave', about: 'Blast throws raiders back. Fires slower.', push: true, rate: .85 },
   },
+  /* The Tesla Coil (part 5, 2026-12-03: the bots' Mesa Tesla Coils reach level 19 at 11.3-11.8 h, every strategy but
+     swarm), on top of Storm Coil or Lightning Rod. The only kind that reaches the sky, so:
+       Sky Hunter (sky) aims at an airship in reach before any raider on the road, and hits airships SKY.dmg times as
+         hard (every airship its spark jumps to as well). It wants a pad under the airships' way, and does nothing more
+         than the coil it was on a wave with none.
+       Ground Strike (ground) hits raiders on the road GROUND.dmg times as hard and no longer reaches the sky, so another
+         tower (another Tesla Coil, or the Airfield's planes) has to stop the airships. It wants a pad by a long stretch
+         of road, out from under the airships' way.
+     A first try (2026-12-03) was Supercharge, a hit charged while no raider was in reach: the late Mesa's waves are so
+     thick that a coil is almost never idle, and runs of the waves gave it 2-3% over no fork at any charge.
+     Runs of the waves on the bots' late Mesa (tools/fork-runs.js --kind tesla, saved when their first Tesla Coil reached
+     19): Ground Strike at 2 wins 15, 13 and 6 of 36 pad and path pairs (active seeds 1, 2, minmax 1), mostly Storm Coils
+     by the road's start; Sky Hunter the rest, mostly Lightning Rods by the vault. Each of the 4 finishes wins somewhere. */
+  tesla: {
+    a: { name: 'Sky Hunter', about: 'Aims at airships first. Hits them 3 times as hard.', sky: true },
+    b: { name: 'Ground Strike', about: 'Hits raiders twice as hard. Cannot hit airships.', ground: true },
+  },
 };
+/* Sky Hunter: how many times as hard it hits an airship. */
+export const SKY = { dmg: 3 };
+/* Ground Strike: how many times as hard it hits a raider on the road (it hits no airship). */
+export const GROUND = { dmg: 2 };
 /* Barrage: shells a volley fires, and how far apart they land along the road, in blasts (the tower's blast reach). */
 export const BARRAGE = { count: 3, gap: 1.3 };
 /* Shockwave: how far back along its road a raider is thrown, the share of that for a boss, and the seconds before the

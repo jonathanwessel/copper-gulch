@@ -298,7 +298,11 @@ export function makeTower(type, br, lvl, fk = null) {
       for (let i = 0; i < 6; i++) k.torus(0, .2 + i * .09, 0, .14 - i * .01, .024, 'copper', { rx: Math.PI / 2, mat: 'metal', ts: 10 });
       for (const a of [.5, 2.6, 4.7]) k.box(Math.cos(a) * .19, 0, Math.sin(a) * .19, .04, .26, .04, 'woodD', { rz: Math.cos(a) * .35, rx: -Math.sin(a) * .35 });
       if (br === 'a') for (const sx of [-1, 1]) { k.box(sx * .17, .52, 0, .22, .03, .03, 'iron', { mat: 'metal' }); k.cyl(sx * .28, .4, 0, .05, .24, 'copper', { seg: 6, mat: 'metal' }); k.ball(sx * .28, .68, 0, .055, 'glowI', { mat: 'glow' }); }
-      if (br === 'b') for (let i = 0; i < 3; i++) k.torus(0, .74 + i * .05, 0, .1, .018, 'gold', { rx: Math.PI / 2, mat: 'metal', ts: 10 }); }
+      if (br === 'b') for (let i = 0; i < 3; i++) k.torus(0, .74 + i * .05, 0, .1, .018, 'gold', { rx: Math.PI / 2, mat: 'metal', ts: 10 });
+      // the level-20 fork (2026.12.03): Ground Strike three thick copper rods leaning out from the mast into the ground,
+      // each ending in a glowing pool on the sand (read from above as a three-legged star round the foot); Sky Hunter's
+      // ring is on the head
+      if (fk === 'b') for (let i = 0; i < 3; i++) { const a = i * 2.094 + 1.2, c = Math.cos(a), sn = Math.sin(a); k.cyl(c * .5, 0, sn * .5, .045, .67, 'copper', { seg: 8, mat: 'metal', rz: c * .73, rx: -sn * .73 }); k.cyl(c * .5, 0, sn * .5, .1, .03, 'glowI', { seg: 10, mat: 'glow' }); } }
     else { for (let i = 0; i < 10; i++) { const a = i / 10 * 6.28; k.ball(Math.cos(a) * .3, .07 + (i % 2) * .02, Math.sin(a) * .3, .1, 'sand', { sy: .6, ry: a }); } k.cyl(0, 0, 0, .06, .4, 'iron', { seg: 6 }); for (const a of [0, 2.1, 4.2]) k.box(Math.cos(a) * .12, 0, Math.sin(a) * .12, .03, .3, .03, 'iron', { rz: Math.cos(a) * .4, rx: -Math.sin(a) * .4 }); }
     if (gold) k.cyl(0, .02, 0, type === 'crossbow' ? .4 : .38, .04, 'gold', { seg: 10, mat: 'metal' });
     if (lvl >= 6) for (let i = 0; i < 3; i++) k.box(-.2 + i * .2, 0, .42, .06, .06, .06, 'gold', { mat: 'metal' });
@@ -344,6 +348,9 @@ export function makeTower(type, br, lvl, fk = null) {
   else if (type === 'tesla') bar.add(part(k => { // the glowing ball on top, ringed in copper (from level 6 a crown of copper points)
     k.ball(0, .04, 0, br === 'b' ? .1 : .13, 'glowI', { mat: 'glow', det: 1 }); k.torus(0, -.02, 0, .15, .025, 'copper', { rx: Math.PI / 2, mat: 'metal', ts: 12 });
     if (br === 'b') k.cone(0, .12, 0, .035, .42, 'iron', { seg: 6, mat: 'metal' });
+    // Sky Hunter: a wide gold ring on four spokes round the ball and three spikes leaning out at the sky (from above a
+    // wheel round the light)
+    if (fk === 'a') { k.torus(0, .0, 0, .34, .03, 'gold', { rx: Math.PI / 2, mat: 'metal', ts: 18 }); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + .4; k.box(Math.cos(a) * .25, 0, Math.sin(a) * .25, .2, .02, .02, 'gold', { ry: -a, mat: 'metal' }); } for (let i = 0; i < 3; i++) { const a = i * 2.094 + .2; k.cone(Math.cos(a) * .3, .02, Math.sin(a) * .3, .03, .3, 'iron', { seg: 5, mat: 'metal', rz: -Math.cos(a) * .5, rx: Math.sin(a) * .5 }); } }
     if (lvl >= 6) for (let i = 0; i < 5; i++) { const a = i * 1.2566; k.cone(Math.cos(a) * .15, .0, Math.sin(a) * .15, .025, .1, 'copper', { seg: 4, mat: 'metal' }); }
   }, { cast: false }));
   else {

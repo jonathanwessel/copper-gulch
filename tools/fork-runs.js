@@ -10,6 +10,9 @@
 // --against <file> (with --noruns) reads the side the runs favored on each pad from an earlier run's output (its first
 // set) and prints how many pads each set's guess agrees on (2026.11.22-6: the third time the guess was off after a fork
 // changed, worked out by hand before this).
+// --from <saved game> plays the towns of that game instead of the active player's empire run, and --towns mesa,radium
+// names the towns (the Tesla Coil's fork, part 5: only the Mesa and Radium Springs build it; its default towns are those,
+// from a late Mesa saved when the bots' first Tesla Coil reached level 19).
 import fs from 'node:fs';
 import * as BAL from './balance.js';
 const { empire, options } = BAL;
@@ -18,12 +21,15 @@ import { fight, startWave, fitsSpot, roadOf, towerOpen, lanesOf } from '../src/c
 import { STEP } from '../src/core/clock.js';
 import { FORKS, FORK_LEVEL, PATHS } from '../src/data/towers.js';
 import { pointAt, dist } from '../src/core/path.js';
+import { loadGame } from '../src/core/setup.js';
+import { decode } from '../src/core/save.js';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 /* The side the runs favored on each pad, from an earlier run's printed rows (its first set only). */
 const readRuns = file => { const out = {}; let sets = 0; for (const l of fs.readFileSync(file, 'utf8').split('\n')) { if (l.startsWith('set ') && ++sets > 1) break; const m = l.match(/\| (\w+) pad (\d+) (\w) at [\d.]+ \|.*\| runs ([\w ]+?) \| guess/); if (m) out[m[1] + ' ' + m[2] + ' ' + m[3]] = m[4]; } return out; };
 const AGAINST = process.argv.includes('--against') ? readRuns(process.argv[process.argv.indexOf('--against') + 1]) : null;
-const NORUNS = process.argv.includes('--noruns'), KIND = arg('kind', 'cannon'), SEED = +arg('seed', 1), WAVES = +arg('waves', 5), PATH = arg('path', null);
+const NORUNS = process.argv.includes('--noruns'), KIND = arg('kind', 'cannon'), SEED = +arg('seed', 1), WAVES = +arg('waves', 5), PATH = arg('path', null), FROM = arg('from', null);
+const TOWNS = arg('towns', KIND === 'tesla' ? 'mesa,radium' : 'ridge,falls').split(',');
 
 /* Where the road passes closest to a pad: 0 at the entrance, 1 at the vault. */
 const along = (town, p) => { const r = roadOf(town); let best = 0, bd = 1e9; for (let s = 0; s <= r.length; s += .1) { const d = dist(p, pointAt(r, s)); if (d < bd) { bd = d; best = s; } } return best / r.length; };
@@ -51,7 +57,7 @@ export function runs(town, spot, kind, path, fork, waves = WAVES) {
 export const SUPPORT = new Set(['frost', 'mortar']); // the Mortar too since its fork (2026.12.02-7): Shockwave's worth is in the raiders it throws back past the others
 export function forkRuns(e, kind = KIND) {
   const rows = [];
-  for (const id of ['ridge', 'falls']) {
+  for (const id of TOWNS) {
     const t = e.game && e.game.towns[id];
     if (!t || !towerOpen(t, kind)) continue;
     for (let i = 0; i < t.def.board.spots.length; i++) {
@@ -74,7 +80,7 @@ export function forkRuns(e, kind = KIND) {
 }
 
 if (process.argv[1].endsWith('fork-runs.js')) {
-  const e = empire(SEED, 'active', { capital: true, falls: true });
+  const e = FROM ? { game: loadGame(decode(fs.readFileSync(FROM, 'utf8')).game) } : empire(SEED, 'active', { capital: true, falls: true });
   const base = JSON.parse(JSON.stringify(FORKS[KIND]));
   for (const set of (arg('sets', '') || '').split(';')) {
   for (const k of Object.keys(FORKS[KIND])) { for (const x of Object.keys(FORKS[KIND][k])) delete FORKS[KIND][k][x]; Object.assign(FORKS[KIND][k], base[k]); }
@@ -82,7 +88,7 @@ if (process.argv[1].endsWith('fork-runs.js')) {
   if (set) console.log('set ' + set);
   const rows = forkRuns(e), F = Object.keys(FORKS[KIND]), N = k => FORKS[KIND][k].name, M = n => (n / 1e6).toFixed(2) + 'M';
   for (const r of rows) console.log(`seed ${SEED} | ${r.town} pad ${r.spot} ${r.path} at ${r.at.toFixed(2)} | none ${M(r.none.own)} ${r.none.leaks} | ${F.map(k => N(k) + ' ' + M(r[k].own) + ' ' + r[k].leaks + (SUPPORT.has(KIND) ? ' fell ' + r[k].fell.toFixed(3) : '')).join(' | ')} | runs ${N(r.best)} | guess ${r.guess === '-' ? '-' : N(r.guess)}`);
-  for (const id of ['ridge', 'falls']) {
+  for (const id of TOWNS) {
     const rs = rows.filter(r => r.town === id);
     if (!rs.length) continue;
     if (AGAINST) { const ok = rs.filter(r => AGAINST[id + ' ' + r.spot + ' ' + r.path] === (FORKS[KIND][r.guess] || {}).name).length, n = rs.filter(r => AGAINST[id + ' ' + r.spot + ' ' + r.path]).length; console.log(`seed ${SEED} | ${id} | guess agrees with the earlier runs on ${ok} of ${n} | guess: ${F.map(k => N(k) + ' ' + rs.filter(r => r.guess === k).length).join(', ')}`); continue; }

@@ -419,7 +419,7 @@ async function run() {
       bad.push(...(await uncovered(page)).map(b => 'building card: ' + b));
       await page.evaluate(() => CG.play.close());
       // the second fork at level 20 (M6a): a level-19 Still and a level-19 Cannon show both sides, and two taps on one takes it
-      for (const [kind, want, took] of [['still', 'Slow Rot,Last Call', 'Slow Rot'], ['cannon', 'Rocket Battery,Big Shell', 'Rocket Battery'], ['crossbow', 'Piercing Bolts,Sharpshooter', 'Piercing Bolts'], ['frost', 'Blizzard,Cold Snap', 'Blizzard'], ['mortar', 'Barrage,Shockwave', 'Barrage']]) {
+      for (const [kind, want, took] of [['still', 'Slow Rot,Last Call', 'Slow Rot'], ['cannon', 'Rocket Battery,Big Shell', 'Rocket Battery'], ['crossbow', 'Piercing Bolts,Sharpshooter', 'Piercing Bolts'], ['frost', 'Blizzard,Cold Snap', 'Blizzard'], ['mortar', 'Barrage,Shockwave', 'Barrage'], ['tesla', 'Sky Hunter,Ground Strike', 'Sky Hunter']]) {
       const fork = await page.evaluate(async kind => {
         const t = CG.game.town, keep = JSON.stringify(t.towers), goods = JSON.stringify(t.goods), coins = t.coins, wait = ms => new Promise(r => setTimeout(r, ms));
         // until the card stops moving: 150 ms after it opened it was still sizing on about a third of the reads, on this
@@ -442,7 +442,9 @@ async function run() {
         for (const g of Object.keys(t.goods)) t.goods[g] = 0;
         CG.play.close(); t.towers = t.towers.filter(x => x.spot !== 2).concat([{ spot: 2, kind, level: 19, path: 'a', fork: null, cd: 0, spent: 0, pulses: 0 }]); CG.play.openSpot(2); await settle();
         const c3 = document.querySelector('#card'), r3 = c3.getBoundingClientRect(), inView = el => { const r = el.getBoundingClientRect(); return r.height > 0 && r.top >= r3.top - 1 && r.bottom <= Math.min(r3.bottom, innerHeight) + 1; };
-        const notes = [...c3.querySelectorAll('.pathnotes > p')].filter(inView).length, gray = [...c3.querySelectorAll('.option .btn')], shortOk = notes >= needs.length && gray.every(b => b.disabled && inView(b));
+        // a kind with no goods price in this town (the Tesla Coil here in the Gulch, 2026.12.03-2) has no good to be short of,
+        // so this step has nothing to judge and the coins keep its buttons on
+        const notes = [...c3.querySelectorAll('.pathnotes > p')].filter(inView).length, gray = [...c3.querySelectorAll('.option .btn')], shortOk = !needs.length || (notes >= needs.length && gray.every(b => b.disabled && inView(b)));
         CG.play.close(); t.towers = JSON.parse(keep); const was = JSON.parse(goods); for (const g of Object.keys(t.goods)) t.goods[g] = was[g] || 0; t.coins = coins; CG.town.pause('smoke', false);
         return { opts, took, name, hidden, wraps, notes, needs: needs.length, shortOk };
       }, kind);

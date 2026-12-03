@@ -16,7 +16,7 @@
    player taps Resume waves or Call now there.
    A won outpost (town.won, src/core/outpost.js) keeps fighting: its raids stay at its last wave's strength without the
    boss, one every town.def.raid seconds, and a breach there takes part of its goods, never its waves. */
-import { TOWERS, PATHS, PATH_LEVEL, FORKS, FORK_LEVEL, HURT, ROCKETS, PIERCE, EATS_ARMOR, SLOW_SECONDS, POISON_SECONDS, SELL_BACK, PER_LEVEL, HIGH_LEVEL, FIRE, FREEZE, EXTRA_TOWER, SLOW_MOST, ARC, BARRAGE, PUSH } from '../data/towers.js';
+import { TOWERS, PATHS, PATH_LEVEL, FORKS, FORK_LEVEL, HURT, ROCKETS, PIERCE, EATS_ARMOR, SLOW_SECONDS, POISON_SECONDS, SELL_BACK, PER_LEVEL, HIGH_LEVEL, FIRE, FREEZE, EXTRA_TOWER, SLOW_MOST, ARC, BARRAGE, PUSH, SKY, GROUND } from '../data/towers.js';
 import { FOES, WAVE_TYPES, WAVE, JAM } from '../data/foes.js';
 import { makePath, pointAt, dist } from './path.js';
 import { demand, output, buildingsOf } from './economy.js';
@@ -106,7 +106,8 @@ export function towerStats(town, t) {
     cloud: (d.cloud || 0) * (p.cloud || 1), freeze: !!p.freeze, brittle: p.brittle || 0, spread: !!p.spread,
     minRange: d.minRange || 0, flight: d.flight || 0, lob: !!d.lob, fire: !!p.fire, hurt: !!k.hurt, rot: 0, rockets: k.rockets ? ROCKETS.count : 0, boss: k.boss || 1, pierce: k.pierce ? PIERCE.count : 0, sharp: !!k.sharp,
     barrage: k.barrage ? BARRAGE.count : 0, push: k.push ? PUSH.back : 0, // the Mortar's fork: a volley of shells, or a blast that throws raiders back
-    arcs: p.arcs !== undefined ? p.arcs : d.arcs || 0, fall: p.fall || d.fall || 0, bare: !!p.bare, air: !!d.air, // the Tesla Coil's spark jumps (ARC), and it reaches the sky
+    arcs: p.arcs !== undefined ? p.arcs : d.arcs || 0, fall: p.fall || d.fall || 0, bare: !!p.bare, air: !!d.air && !k.ground, // the Tesla Coil's spark jumps (ARC), and it reaches the sky (not with Ground Strike)
+    sky: k.sky ? SKY.dmg : 0, ground: k.ground ? GROUND.dmg : 0, // the Tesla Coil's fork: airships first and harder, or the road harder and no airships
     eat: d.poison && L >= EATS_ARMOR.from ? EATS_ARMOR.share : 0, // poison eats armor (EATS_ARMOR)
   };
   // Slow Rot: a share of its hit damage a second, in place of the normal poison
@@ -502,7 +503,9 @@ export function fight(game, town, dt) {
         continue;
       }
       // the one closest to the vault; Sharpshooter the one with the most health left (the closest to the vault of equals)
-      const target = st.sharp ? inReach.reduce((a, b) => (b.hp > a.hp + 1e-9 || (Math.abs(b.hp - a.hp) <= 1e-9 && b.s > a.s) ? b : a)) : inReach.reduce((a, b) => (b.s > a.s ? b : a));
+      // Sky Hunter: an airship in reach first (the one closest to the vault)
+      const pool = st.sky && inReach.some(f => !grounded(f)) ? inReach.filter(f => !grounded(f)) : inReach;
+      const target = st.sharp ? inReach.reduce((a, b) => (b.hp > a.hp + 1e-9 || (Math.abs(b.hp - a.hp) <= 1e-9 && b.s > a.s) ? b : a)) : pool.reduce((a, b) => (b.s > a.s ? b : a));
       let to = pos.get(target);
       if (st.flight) { // a lobbed shell: aim where the target will be when it comes down, and hit on landing
         const lead = speedOf(target) * wavesOf(town).speed * (1 - (target.slowT > 0 ? target.slow : 0)) * st.flight;
@@ -539,8 +542,10 @@ export function fight(game, town, dt) {
       } else if (st.fall) { // the Tesla Coil (any path): the spark jumps on to the nearest raider it has not hit (sparked)
         const line = sparked(ws.foes, pos, target, st.arcs, st);
         // each jump fall times the hit before it; Lightning Rod's bolt goes through armor (bare)
-        line.forEach((f, j) => hurt(game, town, f, st.dmg * st.fall ** j, st.bare, t.kind));
-        game.bus.emit('shot', { town: town.id, spot: t.spot, kind: t.kind, foe: target.id, from: at, to, chain: line.map(f => f.id), pts: line.map(f => pos.get(f)) });
+        // Sky Hunter hits every airship in the line SKY.dmg times as hard, Ground Strike every raider GROUND.dmg times
+        // (it reaches no airship, so every one in its line is on the road)
+        line.forEach((f, j) => hurt(game, town, f, st.dmg * st.fall ** j * (st.sky && !grounded(f) ? st.sky : st.ground || 1), st.bare, t.kind));
+        game.bus.emit('shot', { town: town.id, spot: t.spot, kind: t.kind, foe: target.id, from: at, to, chain: line.map(f => f.id), pts: line.map(f => pos.get(f)), ...(st.ground ? { ground: true } : {}) });
         continue;
       } else if (st.pierce) { // Piercing Bolts: the bolt goes on through the raiders in line behind the first
         const line = pierced(ws.foes, pos, at, target, st.pierce);

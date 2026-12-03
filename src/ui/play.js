@@ -572,7 +572,11 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     if (st.push) line('Raiders it hits', 'Thrown back');
     if (st.arcs) line('Each spark hits', 'Up to ' + (st.arcs + 1) + ' raiders');
     if (st.bare) line('Armor', 'Does not stop it');
-    if (st.air) line('Hits airships', 'Yes');
+    // the Tesla Coil's fork: Sky Hunter's airships first and harder, Ground Strike's road harder and no airships
+    if (st.air) line('Hits airships', st.sky ? st.sky + ' times as hard' : 'Yes');
+    else if (d.air) line('Hits airships', 'No');
+    if (st.sky) line('Aims at', 'Airships first');
+    if (st.ground) line('Raiders on the road', st.ground === 2 ? 'Twice as hard' : st.ground + ' times as hard');
     if (st.sharp) line('Aims at', 'The toughest raider');
     if (st.boss > 1) { const b = bossWords('{boss}'); line('Against ' + b, st.boss === 2 ? 'Twice the damage' : st.boss + ' times the damage'); }
     line('Shots', shotsWord(st.rate), 'rate'); line('Range', reachWord(st.range, st.minRange), 'range');

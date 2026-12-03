@@ -525,7 +525,27 @@ export function trialLabels(rs, cand, { boxes, W, H, avoid = [], bar = [], hub =
     if (!best) { bad = clash(); now = score(bad); break; }
     pin = best.pin; bad = clash(); now = score(bad);
   }
-  const out = { small: new Set([...got].map(i => rs[i].id)), pins: pin, trial, judged };
+  // A full label the pin search left on trouble gives way after all, the quietest first, then the farther town, as in
+  // pickSmall: the search moves labels after pickSmall judged them, and nothing shrank one it moved onto trouble (the map
+  // shots' near check: from the pins of the frames before, the Capital's full "Ready to build" lay between Iron Ridge and
+  // Silver Falls in falls-map-phone, 3 runs of 4, while from others it showed its name alone, clear)
+  const late = [];
+  for (let k = 0; k < cand.length; k++) {
+    const hit = bad.filter(i => cand.includes(i) && !got.has(i));
+    if (!hit.length) break;
+    const low = Math.min(...hit.map(i => rs[i].rank));
+    const i = hit.filter(i => rs[i].rank === low).reduce((a, b) => (rs[b].y < rs[a].y ? b : a));
+    got.add(i); shrink(i); late.push(i); bad = clash(); now = score(bad);
+  }
+  // and a label that gave way for it earlier gets its full size back where that adds no trouble, the loudest first (the
+  // same shot: with the Capital's label its name alone, the Gulch, which needs you, kept its name alone from one start
+  // and its full label from the other)
+  if (late.length) for (const i of [...got].filter(i => !late.includes(i)).sort((a, b) => rs[b].rank - rs[a].rank || rs[b].y - rs[a].y)) {
+    got.delete(i); trial[i].w = rs[i].full[0]; trial[i].h = rs[i].full[1];
+    const b2 = clash();
+    if (b2.some(j => cand.includes(j) && !got.has(j)) || score(b2) > now) { got.add(i); shrink(i); bad = clash(); } else { bad = b2; now = score(bad); }
+  }
+  const out ={ small: new Set([...got].map(i => rs[i].id)), pins: pin, trial, judged };
   // A search that started from the last search's pins and still leaves a label that is fighting or needs you on trouble
   // searches once more from no pins and from the sides it started from, and the better one stays: which labels give way
   // is decided under those pins, and a pin the last state needed can keep a louder label from any room (clarity fix 8au:

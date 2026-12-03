@@ -113,6 +113,7 @@ export function helper(town, game = null) {
     forkCrossbow: (() => { const t = (town.towers || []).find(x => x.kind === 'crossbow' && forkNext(x)); return t ? t.spot : null; })(),
     forkFrost: (() => { const t = (town.towers || []).find(x => x.kind === 'frost' && forkNext(x)); return t ? t.spot : null; })(),
     forkMortar: (() => { const t = (town.towers || []).find(x => x.kind === 'mortar' && forkNext(x)); return t ? t.spot : null; })(),
+    forkTesla: (() => { const t = (town.towers || []).find(x => x.kind === 'tesla' && forkNext(x)); return t ? t.spot : null; })(),
   };
 }
 

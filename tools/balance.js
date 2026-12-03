@@ -22,7 +22,7 @@ import { RUSH, rushOf, setHold, bestFactor, oldGround, buildTower, upgradeTower,
 import { pointAt, dist } from '../src/core/path.js';
 import { BUILDINGS } from '../src/data/buildings.js';
 import { GOODS } from '../src/data/goods.js';
-import { TOWERS, PATHS, PATH_LEVEL, POISON_SECONDS, FORKS, FORK_LEVEL, EATS_ARMOR, HURT, BARRAGE, PUSH } from '../src/data/towers.js';
+import { TOWERS, PATHS, PATH_LEVEL, POISON_SECONDS, FORKS, FORK_LEVEL, EATS_ARMOR, HURT, BARRAGE, PUSH, SKY, GROUND } from '../src/data/towers.js';
 import { itemsOf, researchBlock, researchCost, startResearch } from '../src/core/research.js';
 import { canHire, hireCost, hireForeman, setForeman, foremanWait, nextGain, wanted, importShort } from '../src/core/foremen.js';
 import { deedsFor, deedsHeld, signCharter, pickPerk, perkState } from '../src/core/charter.js';
@@ -267,8 +267,15 @@ export const arcGain = (n, fall) => { let g = 1; for (let j = 1; j <= n; j++) g 
    and 9 of 16 pits, and gives each side a pit in both towns on seeds 1-6; at .85 Shockwave had no Falls pit on seed 5,
    at .6 none on any seed. */
 export let BARRAGE_HITS = .8, PUSH_OWN = .5, PUSH_HELP = 1;
+/* The Tesla Coil's fork (part 5, 2026-12-03). Sky Hunter (FORKS.tesla.a): a careful player counts the sky it covers
+   SKY_SEEN of its SKY.dmg times as hard (an airship can fall before the coil's turn comes). Ground Strike (FORKS.tesla.b)
+   covers no sky (towerStats: air off), and a careful player counts the road it covers GROUND_SEEN of its GROUND.dmg
+   times as hard. Set from tools/fork-runs.js --kind tesla --from <a late Mesa> (2026.12.03-2: at .7 the guess agrees
+   with the runs on 26, 30 and 33 of the late Mesa's 36 pad and path pairs, active seeds 1 and 2 and minmax seed 1; at 1
+   it took Ground Strike everywhere, at .6 Sky Hunter on all but 3). */
+export let SKY_SEEN = 1, GROUND_SEEN = .7;
 /* For tools/fork-runs.js --sets: try a worth number without editing this file. */
-export const tune = (k, v) => { if (k === 'pushback') PUSH.back = v; if (k === 'pushagain') PUSH.again = v; if (k === 'pushboss') PUSH.boss = v; if (k === 'bargap') BARRAGE.gap = v; if (k === 'barhits') BARRAGE_HITS = v; if (k === 'pushown') PUSH_OWN = v; if (k === 'pushhelp') PUSH_HELP = v; if (k === 'airneed') AIR_NEED = v; if (k === 'airleak') AIR_LEAK = v; if (k === 'archits') ARC_HITS = v; if (k === 'rod') ROD_SHARE = v; if (k === 'slowextra') SLOW_EXTRA = v; if (k === 'alone') ALONE_SLOW = v; if (k === 'pulsecap') PULSE_CAP = v; if (k === 'pline') PIERCE_LINE = v; if (k === 'sharpboss') SHARP_BOSS = v; if (k === 'sharpcover') SHARP_COVER = v; if (k === 'sharpfrom') SHARP_FROM = v; if (k === 'hits') ROCKET_HITS = v; if (k === 'hurtat') HURT_AT = v; if (k === 'rotlives') ROT_LIVES = v; if (k === 'hurtbase') HURT.base = v; if (k === 'hurtgain') HURT.gain = v; if (k === 'standfloor') STAND_FLOOR = v; if (k === 'standeff') STAND_EFF = v; if (k === 'stand') STAND_ON = !!v; };
+export const tune = (k, v) => { if (k === 'pushback') PUSH.back = v; if (k === 'pushagain') PUSH.again = v; if (k === 'pushboss') PUSH.boss = v; if (k === 'bargap') BARRAGE.gap = v; if (k === 'barhits') BARRAGE_HITS = v; if (k === 'pushown') PUSH_OWN = v; if (k === 'pushhelp') PUSH_HELP = v; if (k === 'skyseen') SKY_SEEN = v; if (k === 'groundseen') GROUND_SEEN = v; if (k === 'grounddmg') GROUND.dmg = v; if (k === 'skydmg') SKY.dmg = v; if (k === 'airneed') AIR_NEED = v; if (k === 'airleak') AIR_LEAK = v; if (k === 'archits') ARC_HITS = v; if (k === 'rod') ROD_SHARE = v; if (k === 'slowextra') SLOW_EXTRA = v; if (k === 'alone') ALONE_SLOW = v; if (k === 'pulsecap') PULSE_CAP = v; if (k === 'pline') PIERCE_LINE = v; if (k === 'sharpboss') SHARP_BOSS = v; if (k === 'sharpcover') SHARP_COVER = v; if (k === 'sharpfrom') SHARP_FROM = v; if (k === 'hits') ROCKET_HITS = v; if (k === 'hurtat') HURT_AT = v; if (k === 'rotlives') ROT_LIVES = v; if (k === 'hurtbase') HURT.base = v; if (k === 'hurtgain') HURT.gain = v; if (k === 'standfloor') STAND_FLOOR = v; if (k === 'standeff') STAND_EFF = v; if (k === 'stand') STAND_ON = !!v; };
 /* standShare in worth, off by default and on with --stand (or tune('stand', 1)). 2026.11.26-3: on, it took the
    active bot's late Falls Frost share from 35% to 25-32%, and every try tipped a gate of a weaker player, who leans on
    a slow by the vault to stop breaches (min-max's Silver Falls 29% behind against 25%, idle's later hours under 90%,
@@ -309,11 +316,13 @@ export function worth(town, t, support = true) {
   else if (st.splash) dps *= targets(st.splash);
   else if (st.arcs) dps *= arcGain(st.arcs, st.fall);
   else if (st.bare) dps *= ROD_SHARE;
+  if (st.ground) dps *= 1 + (st.ground * GROUND_SEEN - 1);
   if (st.poison) dps += st.poison * ahead(town, t.kind, town.wave, true) * Math.min(1, st.rate * POISON_SECONDS) * targets(st.cloud) / share; // past armor
   if (st.slow) dps *= 1 + (slowPart + far) * 2; // slowed raiders take longer to pass every tower
   if (st.fire) dps *= 1.35;
   if (st.push) dps *= 1 + PUSH_OWN * st.push * st.rate;
-  let w = dps * cover(town, t.spot, st.minRange, st.range, st.air);
+  // Sky Hunter: the sky in its reach counts SKY_SEEN of its harder hit
+  let w = dps * (cover(town, t.spot, st.minRange, st.range, st.air) + (st.sky ? (st.sky * SKY_SEEN - 1) * (cover(town, t.spot, st.minRange, st.range, true) - cover(town, t.spot, st.minRange, st.range, false)) : 0));
   // a slowing tower also gives the towers around it more time to shoot
   if (st.slow && support) for (const o of town.towers) if (o.spot !== t.spot && o.kind !== t.kind && dist(town.def.board.spots[o.spot], town.def.board.spots[t.spot]) < st.range + towerStats(town, o).range) w += (slowPart + far) * .5 * worth(town, o, false);
   // Shockwave: raiders thrown back pass the towers near it again

@@ -32,10 +32,10 @@ test('a Still at level 19 needs one of its two forks to reach 20, and keeps its 
   assert.ok(upgradeTower(g, t, 0, 'a'));
   assert.equal(x.level, FORK_LEVEL); assert.equal(x.fork, 'a'); assert.equal(x.path, 'b');
   assert.ok(upgradeTower(g, t, 0)); assert.equal(x.level, 21); assert.equal(x.fork, 'a', 'the fork stays');
-  // a kind with no second fork passes level 20 as any other level
-  // (the Tesla Coil, since the Mortar's fork in 2026.12.02-7)
-  const c = tower(t, 1, 'tesla', 19);
-  assert.ok(!forkNext(c) && upgradeTower(g, t, 1)); assert.equal(c.fork, null);
+  // a kind with no second fork passes level 20 as any other level (every kind has one since the Tesla Coil's, 2026.12.03,
+  // so the Tesla Coil's is taken away for this check)
+  const keep = FORKS.tesla; delete FORKS.tesla;
+  try { const c = tower(t, 1, 'tesla', 19); assert.ok(!forkNext(c) && upgradeTower(g, t, 1)); assert.equal(c.fork, null); } finally { FORKS.tesla = keep; }
 });
 
 test('Slow Rot trades its normal poison and some hit for a poison that never wears off', () => {
@@ -98,8 +98,8 @@ test('the bots weigh both forks, and Auto-towers leaves the choice to the player
   assert.deepEqual(ups.map(o => o.path).sort(), ['a', 'b']);
   const n = nextTowerUp(t);
   assert.equal(n.tower, null); assert.equal(n.needPath, 1);
-  tower(t, 1, 'tesla', 19);
-  assert.equal(nextTowerUp(t).tower.kind, 'tesla');
+  tower(t, 1, 'crossbow', 10);
+  assert.equal(nextTowerUp(t).tower.kind, 'crossbow');
 });
 
 test('save v22: old towers have taken no fork and no raider rots', () => {

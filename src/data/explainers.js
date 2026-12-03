@@ -258,6 +258,12 @@ export const EXPLAINERS = [
     when: h => h.forkMortar != null, at: h => ({ tower: h.forkMortar }),
   },
   {
+    id: 'fork-tesla', now: true, covers: ['fork:tesla'],
+    title: 'Tesla Coil at level 20',
+    text: 'Its next upgrade is Sky Hunter or Ground Strike. Sky Hunter aims at airships first and hits them 3 times as hard. Ground Strike hits raiders twice as hard, but cannot hit airships. Tap the Tesla Coil to pick.',
+    when: h => h.forkTesla != null, at: h => ({ tower: h.forkTesla }),
+  },
+  {
     id: 'boss', town: 'gulch', now: true, covers: ['boss'],
     title: 'The war wagon',
     text: 'Every 10th wave brings the war wagon. It is slow and heavily armored. At half health its crew jumps off and runs for the vault. If the wagon gets there, the wave is lost.',

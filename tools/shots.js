@@ -374,7 +374,7 @@ const FALLS = [
     CG.openMap(); for (let i = 0; i < 60 && !(CG.mapui && CG.map && CG.map.frames > 10); i++) await wait(100);
     CG.mapui.openSite('falls'); await wait(1000);
   }],
-  ['falls', async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); CG.game.shared.charter.deeds = 5; CG.mapui.openSite('falls'); await wait(400); document.getElementById('mapFound').click(); for (let i = 0; i < 60 && !(CG.town && CG.game.active === 'falls'); i++) await wait(100); }],
+  ['falls', async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); CG.game.shared.charter.deeds = 5; CG.mapui.openSite('falls'); await wait(400); for (let i = 0; i < 60 && !document.getElementById('mapFound'); i++) await wait(100); /* under load the card took longer than 400 ms (2026.12.03-2, a race run beside the bots) */ document.getElementById('mapFound').click(); for (let i = 0; i < 60 && !(CG.town && CG.game.active === 'falls'); i++) await wait(100); }],
   ['falls-entry', () => { const t = CG.game.town, r = CG.town.rig, v = { x: 7.2, z: 1.4, yaw: 0, pitch: .5, dist: 10.5 }; Object.assign(r.t, v); Object.assign(r.c, v); Object.assign(t.waves, { phase: 'break', timer: 4.5, hold: false, queue: [], foes: [] }); }],
   ['falls-built', () => {
     CG.town.rig.reset(); const t = CG.game.town; t.coins = 1e9;
@@ -510,7 +510,13 @@ const MESA = [
   // spent counts every level, so its sell price is real (clarity fix 8x: a level-6 Storm Coil sold for 54 like a level 4)
   ['mesa-tesla', async () => { const D = await import(new URL('src/core/defense.js', location.href).href), t = CG.game.town, x = t.towers.find(y => y.spot === 1 && y.kind === 'tesla'); if (x) { let spent = 0; for (let L = 0; L < 6; L++) spent += D.towerCost(t, 'tesla', L).coins; Object.assign(x, { level: 6, path: 'a', spent }); } CG.play.openSpot(1); }],
   ['mesa-tesla-path', async () => { const D = await import(new URL('src/core/defense.js', location.href).href), t = CG.game.town, x = t.towers.find(y => y.spot === 6 && y.kind === 'tesla'); if (x) { let spent = 0; for (let L = 0; L < 4; L++) spent += D.towerCost(t, 'tesla', L).coins; Object.assign(x, { level: 4, path: null, spent }); } t.coins = 1e10; CG.game.shared.purse.coins = 1e10; CG.play.openSpot(6); }],
-  ['mesa-map', async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); CG.openMap(); for (let i = 0; i < 40 && !(CG.map && CG.map.frames > 5); i++) await wait(100); CG.mapui.openSite('mesa'); }],
+  // the Tesla Coil's fork (part 5, 2026-12-03): a level-19 Lightning Rod's pick card, then each finish's card with the
+  // airships of mesa-sky still up, then its tip card (with coach=off the card still shows once its seen mark goes)
+  ['fork-tesla', async () => { const D = await import(new URL('src/core/defense.js', location.href).href), t = CG.game.town, x = t.towers.find(y => y.spot === 1 && y.kind === 'tesla'); if (x) { let spent = 0; for (let L = 0; L < 19; L++) spent += D.towerCost(t, 'tesla', L).coins; Object.assign(x, { level: 19, path: 'b', fork: null, spent }); } t.coins = 1e12; CG.game.shared.purse.coins = 1e12; CG.play.close(); CG.play.openSpot(1); }],
+  ['fork-sky', async () => { const D = await import(new URL('src/core/defense.js', location.href).href), t = CG.game.town, x = t.towers.find(y => y.spot === 1 && y.kind === 'tesla'); if (x) { let spent = 0; for (let L = 0; L < 20; L++) spent += D.towerCost(t, 'tesla', L).coins; Object.assign(x, { level: 20, fork: 'a', spent, cd: 0 }); } CG.play.close(); CG.play.openSpot(1); }],
+  ['fork-ground', async () => { const t = CG.game.town, x = t.towers.find(y => y.spot === 1 && y.kind === 'tesla'); if (x) Object.assign(x, { fork: 'b' }); CG.play.close(); CG.play.openSpot(1); }],
+  ['fork-tesla-tip', async () => { CG.play.close(); CG.coach.dismiss(); const t = CG.game.town, x = t.towers.find(y => y.spot === 6 && y.kind === 'tesla'); if (x) Object.assign(x, { level: 19, path: 'a', fork: null }); delete CG.game.shared.seen['fork-tesla']; CG.game.cardAt = null; CG.coach.wake(); for (let i = 0; i < 60 && CG.coach.current !== 'fork-tesla'; i++) await new Promise(r => setTimeout(r, 100)); if (CG.coach.current !== 'fork-tesla') window.__tipMiss = 'fork-tesla'; }],
+  ['mesa-map', async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); CG.coach.dismiss(); CG.coach.wake(false); CG.openMap(); for (let i = 0; i < 40 && !(CG.map && CG.map.frames > 5); i++) await wait(100); CG.mapui.openSite('mesa'); }],
   // Tar Seep, the Mesa's outpost (part 3): its card on the map, the flight there with its welcome card, the camp, and its
   // gully under the leaning derrick with the dust before a wave
   ['tarseep-map', () => { CG.mapui.openSite('tarseep'); }],
@@ -782,12 +788,20 @@ async function shotNow(pg, f, size) {
   const near = await pg.evaluate(() => (CG.mapui && CG.mapui.cover && document.querySelector('.mapui') ? CG.mapui.cover().near : []).join(', '));
   // A near label named here with a cause is noted, any other fails. Empty since clarity fix 8az: with its name alone the
   // Capital's label found a spot in falls-map-phone and radium-map-land, boxed in there since 8au
-  const NEAR_LEFT = {};
+  // Left with a cause, in the open (2026.12.03-2): the locked Thunder Mesa's name, small, finds no spot clear of the Capital
+  // between the Gulch and the Capital in landscape, and the trial leaves it on trouble on this placer and the last
+  // release's alike (the captured map-land input replays the same on both); a locked name that reads as the Capital's
+  // part is clarity fix 8bc item 1, which takes these off
+  const NEAR_LEFT = { 'map-land.png': ['mesa'], 'map-states-land.png': ['mesa'], 'map-states2-land.png': ['mesa'] };
   if (near) {
     const known = NEAR_LEFT[path.basename(f)] || [], left = near.split(', ').filter(x => !known.some(k => x.startsWith(k + ' ')));
     if (left.length) errs.push(size + ': ' + path.basename(f) + ' map labels nearer another place (' + left.join(', ') + ')');
     else console.log('note: ' + size + ' ' + path.basename(f) + ' map labels nearer another place, left with a cause (' + near + ')');
   }
+  // a tip scene that waited for its card and never saw it says so (window.__tipMiss): the Tesla Coil's tip shot showed
+  // no card in the Mesa run, whose coach is off until a scene wakes it, and passed (2026.12.03-2)
+  const tipMiss = await pg.evaluate(() => { const m = window.__tipMiss || null; window.__tipMiss = null; return m; });
+  if (tipMiss) errs.push(size + ': ' + path.basename(f) + ' shows no ' + tipMiss + ' card');
   // SHOT_TRIALS=1 keeps each map shot's label trial input in <dir>/trials.json, for a probe of the placer in node
   if (process.env.SHOT_TRIALS) {
     const inp = await pg.evaluate(() => (CG.mapui && CG.mapui.trial && document.querySelector('.mapui') && CG.mapui.trial() ? CG.mapui.trial().input : null));

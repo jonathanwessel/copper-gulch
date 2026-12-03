@@ -3,6 +3,14 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.03-2',
+    lines: [
+      'When a Tesla Coil reaches level 20, you pick Sky Hunter or Ground Strike. Sky Hunter aims at airships first and hits them 3 times as hard. Ground Strike hits raiders twice as hard, but cannot hit airships.',
+      'Tesla Coils already at level 20 or higher pick with their next upgrade.',
+      'On the map, the Capital label no longer lands between two towns.',
+    ],
+  },
+  {
     v: '2026.12.03-1',
     lines: [
       'Tap a Jammer to see a green circle around it. Its pulse jams the towers inside that circle.',
