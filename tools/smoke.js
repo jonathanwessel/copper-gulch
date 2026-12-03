@@ -2301,11 +2301,11 @@ async function run() {
       else {
         if (!(r.ring >= 1)) bad.push(name + ': no green ring drawn for the pulse');
         if (!(r.crackle >= 2)) bad.push(name + ': no crackle on the jammed towers (' + r.crackle + ' sparks)');
-        if (!r.row || !/^Jammed Fires again in [1-3]s$/.test(r.row)) bad.push(name + ': the jammed tower\'s card has no Jammed row ' + JSON.stringify(r.row));
+        if (!r.row || !/^Jammed Fires again in [1-3] sec$/.test(r.row)) bad.push(name + ': the jammed tower\'s card has no Jammed row ' + JSON.stringify(r.row));
         if (r.first !== r.row) bad.push(name + ': the Jammed row is not the card\'s first ' + JSON.stringify(r.first));
         if (r.after) bad.push(name + ': the Jammed row stayed after the jam ended');
       }
-      if (!r.card || !r.card.open || r.card.name !== 'Jammer' || !r.card.fx.includes('Jams towers')) bad.push(name + ': a tap on the Jammer did not open its card with its effect ' + JSON.stringify(r.card));
+      if (!r.card || !r.card.open || r.card.name !== 'Jammer' || !r.card.fx.includes('Jams towers for 3 sec')) bad.push(name + ': a tap on the Jammer did not open its card with its effect ' + JSON.stringify(r.card));
       if (errs.length) bad.push(name + ': ' + errs[0]);
       await page.close();
     }

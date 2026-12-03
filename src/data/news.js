@@ -3,6 +3,15 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.03-1',
+    lines: [
+      'Tap a Jammer to see a green circle around it. Its pulse jams the towers inside that circle.',
+      'A jammed tower now says how many seconds until it fires again, and the Jammer says how long its jam lasts.',
+      'On a wide screen, a tip card no longer covers the Goal box.',
+      'The two Choose buttons on an upgrade pick now line up, and the last button on the goods strip says how many more goods it shows.',
+    ],
+  },
+  {
     v: '2026.12.02-8',
     lines: [
       'On the map, a town that is fighting or needs you now keeps its wave and coins on its label more often.',

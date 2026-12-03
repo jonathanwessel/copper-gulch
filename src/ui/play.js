@@ -203,7 +203,8 @@ export function mountPlay(root, game, viewApi, shell = {}) {
         powerChip.append(goodIcon(g), el('span', 'gname', GOODS[g].name), powerNum = el('b'));
         powerChip.addEventListener('click', () => open(gm)); strip.append(powerChip);
       }
-      if (more) { const m = el('button', 'morechip', more + ' more'); m.id = 'stripMore'; m.addEventListener('click', () => openGoods()); strip.append(m); }
+      // it names what it opens (clarity fix 8bb: "1 more" did not say more of what)
+      if (more) { const m = el('button', 'morechip', more + (more === 1 ? ' more good' : ' more goods')); m.id = 'stripMore'; m.addEventListener('click', () => openGoods()); strip.append(m); }
     }
     if (powerNum) { const gr = gridOf(town); setText(powerNum, fmtLive(Math.floor(gr.made + 1e-9))); const low = gr.share < .999; if (powerChip.classList.contains('low') !== low) { powerChip.classList.toggle('low', low); powerChip.title = GOODS[BUILDINGS[gm].makes].name + (low ? ', short' : ''); } }
     // the red count says it is short (review of 2026.11.23-9), and the chip keeps the name the cards use, Power (clarity fix 8i: "Low power 6" beside "Town power 6 / 9")

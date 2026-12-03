@@ -4,7 +4,7 @@
    coins it pays and the tower that hits it hardest. It follows the raider live while the game runs, and when the raider
    falls or gets through it says so for a moment and closes. Every value comes from foeStatus (src/core/defense.js),
    which the bots count with too. Live numbers sit in cells of fixed width, so the card never twitches. */
-import { FOES, STAGE_LINES } from '../data/foes.js';
+import { FOES, STAGE_LINES, JAM } from '../data/foes.js';
 import { foeStatus } from '../core/defense.js';
 import { bestView, BEST_LABEL } from './wave.js';
 import { drawFoe } from '../art/foes.js';
@@ -18,8 +18,14 @@ export const EFFECT_WORDS = { frozen: 'Frozen', poison: 'Poisoned', rot: 'Rottin
 const pct = x => Math.round(x * 100) + '%';
 /* Seconds left, at most 3 characters ("4s", "12s"), or "No end" for an effect that lasts until the raider falls. */
 export const fxLeft = s => (s === null || s === undefined ? 'No end' : Math.min(99, Math.max(1, Math.ceil(s - 1e-9))) + 's');
-/* A jammed tower's row on its card (Radium Springs part 2b): when it fires again, in the effects' seconds. */
-export const jamWords = s => 'Fires again in ' + fxLeft(s);
+/* Whole seconds in words, "3 sec", as the map card's clocks say them. */
+const secWords = s => Math.max(1, Math.ceil(s - 1e-9)) + ' sec';
+/* A jammed tower's row on its card (Radium Springs part 2b): when it fires again, in words (clarity fix 8aw: "Fires
+   again in 2s" read as a code). */
+export const jamWords = s => 'Fires again in ' + secWords(s);
+/* The Jammer's row on its own card says once how long a tower stays jammed (clarity fix 8aw: only its tip said 3
+   seconds). */
+export const JAM_ROW = EFFECT_WORDS.jam + ' for ' + secWords(JAM.seconds);
 const coins = n => { const r = Math.max(1, Math.round(n)); return 'Worth ' + fmt(r) + (r === 1 ? ' coin.' : ' coins.'); };
 
 /* What the card shows for one raider (pure, for the tests and the words check). store: what raiders ride for in this
@@ -34,7 +40,7 @@ export function foeView(town, f, store = 'vault') {
     // what armor does, not a bare share (clarity fix 8m: "Armor 35%")
     armor: st.armorFull > 0 ? { text: 'Blocks ' + pct(st.armor) + (st.eaten > 0 ? ', was ' + pct(st.armorFull) : ''), share: st.armor, full: st.armorFull } : null,
     // a boss's stage leads its effects, in the boss bar's words (one state, one source: both read foeStatus)
-    effects: [...(st.stage ? [{ key: 'stage', word: STAGE_LINES[st.stage], left: '' }] : []), ...st.effects.map(e => ({ key: e.key, word: EFFECT_WORDS[e.key], left: e.key === 'spread' || e.key === 'jam' ? '' : fxLeft(e.left) }))],
+    effects: [...(st.stage ? [{ key: 'stage', word: STAGE_LINES[st.stage], left: '' }] : []), ...st.effects.map(e => ({ key: e.key, word: e.key === 'jam' ? JAM_ROW : EFFECT_WORDS[e.key], left: e.key === 'spread' || e.key === 'jam' ? '' : fxLeft(e.left) }))],
     worth: coins(st.worth), best: bestView(town, f.kind, f),
     gone: st.gone === 'down' ? F.name + ' down!' : st.gone === 'through' ? 'It got to the ' + store + '.' : null,
   };

@@ -226,33 +226,35 @@ export const EXPLAINERS = [
     when: h => h.towerAtLevel(4) !== null, at: h => ({ tower: h.towerAtLevel(4) }),
   },
   {
+    // every fork's card opens with the same words, naming both sides (clarity fix 8bb: "is a choice of two" read as a
+    // manual in the Mortar's)
     id: 'fork', now: true, covers: ['fork'],
     title: 'Still at level 20',
-    text: 'The next upgrade for this Still is a choice of two. Slow Rot poisons raiders until they fall. Last Call hits raiders low on health much harder. Tap the Still to pick.',
+    text: 'Its next upgrade is Slow Rot or Last Call. Slow Rot poisons raiders until they fall. Last Call hits raiders low on health much harder. Tap the Still to pick.',
     when: h => h.forkReady !== null, at: h => ({ tower: h.forkReady }),
   },
   {
     id: 'fork-cannon', now: true, covers: ['fork:cannon'],
     title: 'Cannon at level 20',
-    text: 'The next upgrade for this Cannon is a choice of two. Rocket Battery fires 4 rockets at once and reaches far. Big Shell fires one huge shot. Tap the Cannon to pick.',
+    text: 'Its next upgrade is Rocket Battery or Big Shell. Rocket Battery fires 4 rockets at once and reaches far. Big Shell fires one huge shot. Tap the Cannon to pick.',
     when: h => h.forkCannon != null, at: h => ({ tower: h.forkCannon }),
   },
   {
     id: 'fork-crossbow', now: true, covers: ['fork:crossbow'],
     title: 'Crossbow at level 20',
-    text: 'The next upgrade for this Crossbow is a choice of two. Piercing Bolts go through up to 3 raiders. Sharpshooter aims at the toughest raider and hits much harder. Tap the Crossbow to pick.',
+    text: 'Its next upgrade is Piercing Bolts or Sharpshooter. Piercing Bolts pass through up to 3 raiders, one behind another. Sharpshooter aims at the toughest raider and hits much harder. Tap the Crossbow to pick.',
     when: h => h.forkCrossbow != null, at: h => ({ tower: h.forkCrossbow }),
   },
   {
     id: 'fork-frost', now: true, covers: ['fork:frost'],
     title: 'Frost Lens at level 20',
-    text: 'The next upgrade for this Frost Lens is a choice of two. Blizzard reaches much farther. Cold Snap slows raiders much more. Tap the Frost Lens to pick.',
+    text: 'Its next upgrade is Blizzard or Cold Snap. Blizzard reaches much farther. Cold Snap slows raiders much more. Tap the Frost Lens to pick.',
     when: h => h.forkFrost != null, at: h => ({ tower: h.forkFrost }),
   },
   {
     id: 'fork-mortar', now: true, covers: ['fork:mortar'],
     title: 'Mortar at level 20',
-    text: 'Its next upgrade, to level 20, is Barrage or Shockwave. Barrage fires 3 shells in a row. Shockwave throws raiders back. Tap the Mortar to pick.',
+    text: 'Its next upgrade is Barrage or Shockwave. Barrage fires 3 shells in a row. Shockwave throws raiders back. Tap the Mortar to pick.',
     when: h => h.forkMortar != null, at: h => ({ tower: h.forkMortar }),
   },
   {
@@ -553,7 +555,8 @@ export const EXPLAINERS = [
     title: 'Jammers',
     // one word for one thing: the tower card says Jammed and the Jammer's card Jams towers (fresh-eyes read of part 2b:
     // "stops", "spark" and "Jammed" read as three things, and "Towers farther away are not hit" said it twice)
-    text: 'A Jammer is coming down the road. Every few seconds it sends out a green pulse. It jams the towers close to it, and a jammed tower stops firing for ' + JAM.seconds + ' seconds.',
+    // what it does, not a story (clarity fix 8aw: "A Jammer is coming down the road" read as a narrator)
+    text: 'Each Jammer sends out a green pulse every ' + JAM.every + ' seconds. Towers close to it are jammed and stop firing for ' + JAM.seconds + ' seconds.',
     when: h => h.jamOut != null, at: h => (h.jamOut != null ? { foe: h.jamOut } : null),
   },
   {

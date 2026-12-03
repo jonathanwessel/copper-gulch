@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { towerAt, towerStats, isPit } from '../core/defense.js';
 import { TOWERS } from '../data/towers.js';
+import { FOES, JAM } from '../data/foes.js';
 
 const mat = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, fog: false });
 
@@ -69,6 +70,7 @@ export class Selection {
     const pit = !tg.plot && isPit(this.town, tg.spot);
     const r = tg.plot ? 0 : tw ? towerStats(this.town, tw).range : pit ? TOWERS.mortar.range : TOWERS.crossbow.range;
     const r0 = tg.plot ? 0 : tw ? towerStats(this.town, tw).minRange : pit ? TOWERS.mortar.minRange : 0;
+    this.range.material.color.set('#ffc58f'); this.fill.material.color.set('#ffd36a'); this.jamReach = 0;
     this.reach = r; // read by the camera, so the whole circle is kept in view (src/render/town-view.js)
     this.range.visible = this.fill.visible = r > 0;
     if (r > 0) { this.range.scale.set(r, 1, r); this.fill.scale.set(r, 1, r); }
@@ -87,6 +89,12 @@ export class Selection {
     this.group.position.set(u.obj.position.x, Math.max(0, u.obj.position.y) + (air ? .3 : .035), u.obj.position.z);
     this.square.visible = false; this.ring.visible = true;
     this.range.visible = this.fill.visible = this.dead.visible = this.inner.visible = false; this.reach = 0;
+    // a Jammer: how far its pulse reaches, as a tower's range in the pulse's green, so the towers it can jam stand inside
+    // it (clarity fix 8aw: its ring alone did not show which towers it reaches). The camera does not chase it (reach 0).
+    const jam = !!(FOES[u.kind] && FOES[u.kind].jam);
+    this.range.material.color.set(jam ? '#7dff9a' : '#ffc58f'); this.fill.material.color.set(jam ? '#7dff9a' : '#ffd36a');
+    if (jam) { this.range.visible = this.fill.visible = true; this.range.scale.set(JAM.reach, 1, JAM.reach); this.fill.scale.set(JAM.reach, 1, JAM.reach); }
+    this.jamReach = jam ? JAM.reach : 0;
     const big = u.boss ? 1.5 : 1, s = big * (1 + pulse * .08);
     this.ring.scale.set(s, 1, s); this.ring.material.opacity = .65 + .35 * pulse;
     this.glow.scale.set(.5 * big, 1.1 * big, .5 * big); this.glowMat.uniforms.uOp.value = .32 + .28 * pulse;

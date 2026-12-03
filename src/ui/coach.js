@@ -211,12 +211,29 @@ export function startCoach({ game, town, root, locate = () => null, pause = () =
     const low = r && r.y + r.h > innerHeight - card.offsetHeight - 32 - lift;
     // on a wide screen it moves to the side away from the spotlight instead, so it covers neither the spotlight nor
     // the top bar (review of 2026.11.24-2: on a short landscape screen the tip card covered "Dry" of Dry Creek)
-    const w = card.offsetWidth + 32, mid = r ? r.x + r.w / 2 : 0, left = mid > innerWidth / 2;
+    // (judged at the card's own width, never the wider one fit() gives it below, so the side never flips back and forth)
+    const w = Math.min(card.offsetWidth, 380) + 32, mid = r ? r.x + r.w / 2 : 0, left = mid > innerWidth / 2;
     const side = low && innerWidth > innerHeight && (left ? r.x >= w : r.x + r.w <= innerWidth - w);
     card.classList.toggle('top', !!low && !side);
     { const b = low && !side ? '' : lift ? 'calc(max(16px, env(safe-area-inset-bottom)) + ' + lift + 'px)' : ''; if (card.style.bottom !== b) card.style.bottom = b; }
     card.classList.toggle('left', !!side && left);
     card.classList.toggle('right', !!side && !left);
+    fit(side ? { left, room: left ? r.x - 32 : innerWidth - r.x - r.w - 32, foot: sr && sr.height ? sr.top - 6 : innerHeight - 16 } : null);
+  }
+  /* A card beside the spotlight on a short wide screen stands under that side's column (the goal strip on the left, the
+     side buttons on the right), so it widens into the room beside the spotlight, a step at a time, until its words take
+     few enough lines to fit under the column (clarity fix 8aw: the Jammer's card covered the Goal box in landscape).
+     Measured once per card, side and screen size, never every frame. */
+  function fit(s) {
+    const key = s ? [cur.e.id, s.left, Math.round(s.room), innerWidth, innerHeight].join() : '';
+    if (key === cur.fitKey) return;
+    cur.fitKey = key; card.style.width = '';
+    if (!s) return;
+    const ui = document.getElementById('play-ui'), cs = ui ? getComputedStyle(ui) : null;
+    const col = cs ? parseFloat(cs.getPropertyValue(s.left ? '--hudtopl' : '--cardtop')) || 0 : 0;
+    const roomH = s.foot - col, base = card.offsetWidth, most = Math.min(560, Math.floor(s.room));
+    for (let wd = base + 40; card.offsetHeight > roomH && wd <= most; wd += 40) card.style.width = wd + 'px';
+    if (card.offsetHeight > roomH && most > base && card.style.width !== most + 'px') card.style.width = most + 'px';
   }
   const api = {
     get current() { return cur ? cur.e.id : null; },

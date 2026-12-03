@@ -98,7 +98,10 @@ test('the cards read one state: the raider card names the jam, the wave card the
   assert.ok(v.effects.some(e => e.key === 'jam' && e.word && e.left === ''));
   for (const line of foeLines(t, f)) assert.deepEqual(textIssues(line), [], line);
   assert.ok(!foeStatus(t, put(t, 'raider', 3)).effects.some(e => e.key === 'jam'), 'a plain raider jams nothing');
-  assert.equal(jamWords(2.2), 'Fires again in 3s');
+  assert.equal(jamWords(2.2), 'Fires again in 3 sec');
+  assert.equal(jamWords(.1), 'Fires again in 1 sec');
+  // the Jammer's own card says once how long a tower stays jammed (clarity fix 8aw)
+  assert.equal(v.effects.find(e => e.key === 'jam').word, 'Jams towers for ' + JAM.seconds + ' sec');
   // the wave card of a wave that brings them names them; one before does not
   t.waves.phase = 'break'; t.waves.foes = [];
   t.wave = wavesOf(t).jamFrom - 1; assert.ok(!waveLines(t).join(' ').includes('Jammers'));
@@ -131,6 +134,7 @@ test('the Jammer has its explainer, spotlit on the Jammer itself, in plain words
   assert.deepEqual(e.at({ jamOut: 4 }), { foe: 4 });
   assert.deepEqual(textIssues(e.text), []);
   assert.ok(e.text.includes(JAM.seconds + ' seconds'));
+  assert.doesNotMatch(e.text, /is coming/, 'what it does, not a story (clarity fix 8aw)');
   assert.ok(FOES.jammer.jam && !FOES.jammer.boss && !FOES.jammer.air);
 });
 

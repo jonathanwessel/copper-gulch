@@ -240,13 +240,18 @@ export function explainerRules() {
 /* Player text (owner rule): no narrator lines about how the interface works, no internal numbers a player cannot
    read (a bare decimal distance like 1.4), and no card that says the same thing twice. Checks the explainers, the
    tower and path text, and the quoted sentences in the interface code. */
-export const NARRATOR = [/makes you/i, /both are shown/i, /you can'?t switch/i, /can not switch/i, /this upgrade/i, /is shown (on|in)/i];
+// a scene told as a story, "A Jammer is coming down the road" (clarity fix 8aw), and the fork card's manual line (8bb)
+export const NARRATOR = [/makes you/i, /both are shown/i, /you can'?t switch/i, /can not switch/i, /this upgrade/i, /is shown (on|in)/i, /(is|are) coming down/i, /a choice of two/i];
+const UPGRADE_NAMES = [...Object.values(PATHS), ...Object.values(FORKS)].flatMap(k => Object.values(k).map(P => P.name)).sort((x, y) => y.length - x.length);
 export function textIssues(text) {
   const p = [];
   for (const r of NARRATOR) if (r.test(text)) p.push('reads like a narrator (' + r.source + ')');
   if (/(^|[^\w.])\d+\.\d+(?![\w%]|\.\d)/.test(text)) p.push('a bare decimal number');
   const words = x => new Set((x.toLowerCase().match(/[a-z']{5,}/g) || []));
-  const sent = text.split(/(?<=[.!?])\s+/).filter(Boolean).map(words);
+  // an upgrade's name is not a fact: naming a side in the line about it is not saying one thing twice (clarity fix 8bb:
+  // "Its next upgrade is Piercing Bolts or Sharpshooter. Piercing Bolts pass through...")
+  const named = UPGRADE_NAMES.reduce((t, n) => t.split(n).join(' '), text);
+  const sent = named.split(/(?<=[.!?])\s+/).filter(Boolean).map(words);
   for (let i = 0; i < sent.length; i++) for (let j = i + 1; j < sent.length; j++) {
     const a = sent[i], b = sent[j], same = [...a].filter(w => b.has(w)).length;
     if (same >= 2 && same / Math.min(a.size, b.size) >= .5) p.push('two sentences about the same thing');

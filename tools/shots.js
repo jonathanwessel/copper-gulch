@@ -103,11 +103,27 @@ const SCREENS = [
   // side selected with its shells in flight (Barrage's three in a row, Shockwave's one), raiders kept alive for the shot
   ['fork-mortar', async () => { const D = await import(new URL('src/core/defense.js', location.href).href), t = CG.game.town, s = t.def.board.far; CG.play.close(); t.towers = t.towers.filter(x => x.spot !== s); let spent = 0; for (let L = 0; L < 19; L++) spent += D.towerCost(t, 'mortar', L).coins; t.towers.push({ spot: s, kind: 'mortar', level: 19, path: 'a', fork: null, cd: 0, spent, pulses: 0 }); CG.play.openSpot(s); }],
   ['fork-barrage', async () => { const t = CG.game.town, s = t.def.board.far, tw = t.towers.find(x => x.spot === s), wait = ms => new Promise(r => setTimeout(r, ms)); if (tw) Object.assign(tw, { level: 20, fork: 'a', cd: 0 }); CG.play.close(); CG.play.openSpot(s); Object.assign(t.waves, { phase: 'break', timer: 0, hold: false, queue: [], foes: [] }); for (let i = 0; i < 400; i++) { await wait(100); for (const f of t.waves.foes) if (f.max < 1e9) f.hp = f.max = 1e9; const sh = (t.waves.shells || []).filter(x => x.spot === s); if (sh.length >= 3 && sh.every(x => x.t > .5 && x.t < 1.1)) break; } }],
-  ['fork-shockwave', async () => { const t = CG.game.town, s = t.def.board.far, tw = t.towers.find(x => x.spot === s), wait = ms => new Promise(r => setTimeout(r, ms)); if (tw) Object.assign(tw, { level: 20, fork: 'b', cd: 0 }); CG.play.close(); CG.play.openSpot(s); for (let i = 0; i < 400; i++) { await wait(100); for (const f of t.waves.foes) if (f.max < 1e9) f.hp = f.max = 1e9; if (t.waves.phase !== 'wave') Object.assign(t.waves, { phase: 'break', timer: 0, hold: false }); const sh = (t.waves.shells || []).filter(x => x.spot === s); if (sh.length && sh.every(x => x.t < .12)) break; } await wait(250); for (const f of t.waves.foes) if (f.max >= 1e9) { f.hp = f.max = 1; } }],
+  // (clarity fix 8bb: the shot was taken after the wave ended, so a landing was never seen) the shot is a shell that just
+  // landed, its dust ring out and the raider it hit stepped back along the road
+  ['fork-shockwave', async () => {
+    const t = CG.game.town, s = t.def.board.far, tw = t.towers.find(x => x.spot === s), wait = ms => new Promise(r => setTimeout(r, ms));
+    const { PUSH } = await import(new URL('src/data/towers.js', location.href).href);
+    if (tw) Object.assign(tw, { level: 20, fork: 'b', cd: 0 }); CG.play.close(); CG.play.openSpot(s);
+    const last = new Map(); let hit = null;
+    for (let i = 0; i < 800 && !hit; i++) {
+      await wait(50);
+      for (const f of t.waves.foes) if (f.max < 1e9) f.hp = f.max = 1e9;
+      if (t.waves.phase !== 'wave') Object.assign(t.waves, { phase: 'break', timer: 0, hold: false });
+      for (const f of t.waves.foes) { const was = last.get(f.id); if (was && f.pushT > PUSH.again - .4 && !(was.pushT > PUSH.again - .4) && was.s - f.s > .05) hit = f; last.set(f.id, { s: f.s, pushT: f.pushT }); }
+    }
+    if (!hit) setTimeout(() => { throw new Error('fork-shockwave: no Shockwave shell landed on a raider and threw it back'); });
+    await wait(150);
+  }],
   // Call to arms (M6a): the To arms button and its sheet with what a call costs, then the workers out by the road in a
   // wave, with the button's fight time
   ['arms', async () => {
     const g = CG.game, t = g.town, wait = ms => new Promise(r => setTimeout(r, ms));
+    for (const f of t.waves.foes) if (f.max >= 1e9) f.hp = f.max = 1; // the Shockwave shot's tough raiders fall
     CG.coach.dismiss(); CG.play.close(); t.bestWave = Math.max(t.bestWave, 20);
     const E = await import(new URL('src/core/empire.js', location.href).href), C = await import(new URL('src/core/capital.js', location.href).href), T = await import(new URL('src/core/tree.js', location.href).href);
     if (!g.towns.ridge) E.foundTown(g, 'ridge'); g.towns.ridge.bestWave = 30; g.towns.ridge.waves.hold = true; g.shared.purse.coins = Math.max(g.shared.purse.coins, 1e9);
@@ -570,8 +586,18 @@ const RADIUM = [
     const { EXPLAINERS } = await import(new URL('src/data/explainers.js', location.href).href), seen = CG.game.shared.seen;
     for (const e of EXPLAINERS) seen[e.id] = e.id !== 'jammer'; delete seen.jammer; CG.game.cardAt = null; CG.coach.wake();
     for (let i = 0; i < 60 && CG.coach.current !== 'jammer'; i++) await new Promise(r => setTimeout(r, 100));
+    // the tip card beside its spotlight stands clear of the Goal strip (clarity fix 8aw: it covered most of it in landscape)
+    await new Promise(r => setTimeout(r, 400));
+    const cc = document.querySelector('.coachcard'), gl = document.getElementById('goal');
+    if (cc && gl && !gl.hidden && cc.offsetParent !== null) { const a = cc.getBoundingClientRect(), b = gl.getBoundingClientRect(); if (a.left < b.right && b.left < a.right && a.top < b.bottom - 1 && b.top < a.bottom) { const m = 'the Jammer tip card covers the Goal strip by ' + Math.round(b.bottom - a.top) + ' px'; setTimeout(() => { throw new Error(m); }); } }
   }],
-  ['radium-jam-card', () => { CG.coach.dismiss(); CG.coach.wake(false); const f = CG.game.town.waves.foes.find(x => x.kind === 'jammer' && x.hp > 0); if (f) CG.play.openFoe(f.id); }],
+  ['radium-jam-card', async () => {
+    CG.coach.dismiss(); CG.coach.wake(false); const f = CG.game.town.waves.foes.find(x => x.kind === 'jammer' && x.hp > 0); if (f) CG.play.openFoe(f.id);
+    // a selected Jammer draws how far its pulse reaches (clarity fix 8aw), seen on the selection itself
+    await new Promise(r => setTimeout(r, 300));
+    const sel = CG.town.selection, { JAM } = await import(new URL('src/data/foes.js', location.href).href);
+    if (f && !(sel && sel.range.visible && Math.abs(sel.range.scale.x - JAM.reach) < 1e-6 && sel.jamReach === JAM.reach)) setTimeout(() => { throw new Error('a selected Jammer shows no reach circle'); });
+  }],
   ['radium-jam', async () => {
     const t = CG.game.town, j = t.waves.foes.find(x => x.kind === 'jammer' && x.hp > 0);
     CG.play.close(); if (!j) return;

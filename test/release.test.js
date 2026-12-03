@@ -53,6 +53,9 @@ test('the text guard catches narrator lines, bare decimals and repeated facts', 
   assert.ok(textIssues('It can\'t hit raiders closer than this. Raiders closer than this are safe from it.').some(p => /same thing/.test(p)));
   assert.deepEqual(textIssues('Drag to move the map. Pinch to zoom. Twist two fingers to turn it.'), []);
   assert.deepEqual(textIssues('Slows raiders 45%'), []);
+  // a side named in its own line is no repeat, but the same fact around the name still is
+  assert.deepEqual(textIssues('Its next upgrade is Piercing Bolts or Sharpshooter. Piercing Bolts pass through up to 3 raiders.'), []);
+  assert.ok(textIssues('Piercing Bolts pass through raiders standing close. Raiders standing close are passed through.').some(p => /same thing/.test(p)));
   assert.deepEqual(textRules(), []);
 });
 
