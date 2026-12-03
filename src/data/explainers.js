@@ -250,6 +250,12 @@ export const EXPLAINERS = [
     when: h => h.forkFrost != null, at: h => ({ tower: h.forkFrost }),
   },
   {
+    id: 'fork-mortar', now: true, covers: ['fork:mortar'],
+    title: 'Mortar at level 20',
+    text: 'Its next upgrade, to level 20, is Barrage or Shockwave. Barrage fires 3 shells in a row. Shockwave throws raiders back. Tap the Mortar to pick.',
+    when: h => h.forkMortar != null, at: h => ({ tower: h.forkMortar }),
+  },
+  {
     id: 'boss', town: 'gulch', now: true, covers: ['boss'],
     title: 'The war wagon',
     text: 'Every 10th wave brings the war wagon. It is slow and heavily armored. At half health its crew jumps off and runs for the vault. If the wagon gets there, the wave is lost.',

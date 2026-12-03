@@ -16,7 +16,7 @@
    player taps Resume waves or Call now there.
    A won outpost (town.won, src/core/outpost.js) keeps fighting: its raids stay at its last wave's strength without the
    boss, one every town.def.raid seconds, and a breach there takes part of its goods, never its waves. */
-import { TOWERS, PATHS, PATH_LEVEL, FORKS, FORK_LEVEL, HURT, ROCKETS, PIERCE, EATS_ARMOR, SLOW_SECONDS, POISON_SECONDS, SELL_BACK, PER_LEVEL, HIGH_LEVEL, FIRE, FREEZE, EXTRA_TOWER, SLOW_MOST, ARC } from '../data/towers.js';
+import { TOWERS, PATHS, PATH_LEVEL, FORKS, FORK_LEVEL, HURT, ROCKETS, PIERCE, EATS_ARMOR, SLOW_SECONDS, POISON_SECONDS, SELL_BACK, PER_LEVEL, HIGH_LEVEL, FIRE, FREEZE, EXTRA_TOWER, SLOW_MOST, ARC, BARRAGE, PUSH } from '../data/towers.js';
 import { FOES, WAVE_TYPES, WAVE, JAM } from '../data/foes.js';
 import { makePath, pointAt, dist } from './path.js';
 import { demand, output, buildingsOf } from './economy.js';
@@ -105,6 +105,7 @@ export function towerStats(town, t) {
     poison: (d.poison || 0) * (p.poison || 1) * PER_LEVEL.poison ** (L - 1) * town.mods.factor('towerDmg'),
     cloud: (d.cloud || 0) * (p.cloud || 1), freeze: !!p.freeze, brittle: p.brittle || 0, spread: !!p.spread,
     minRange: d.minRange || 0, flight: d.flight || 0, lob: !!d.lob, fire: !!p.fire, hurt: !!k.hurt, rot: 0, rockets: k.rockets ? ROCKETS.count : 0, boss: k.boss || 1, pierce: k.pierce ? PIERCE.count : 0, sharp: !!k.sharp,
+    barrage: k.barrage ? BARRAGE.count : 0, push: k.push ? PUSH.back : 0, // the Mortar's fork: a volley of shells, or a blast that throws raiders back
     arcs: p.arcs !== undefined ? p.arcs : d.arcs || 0, fall: p.fall || d.fall || 0, bare: !!p.bare, air: !!d.air, // the Tesla Coil's spark jumps (ARC), and it reaches the sky
     eat: d.poison && L >= EATS_ARMOR.from ? EATS_ARMOR.share : 0, // poison eats armor (EATS_ARMOR)
   };
@@ -432,6 +433,7 @@ export function fight(game, town, dt) {
     if (f.poisonT > 0) { const n = f.poison * Math.min(dt, f.poisonT); tally(game, town, 'still', Math.min(Math.max(0, f.hp), n)); f.hp -= n; f.poisonT -= dt; }
     if (f.rot > 0) { const n = f.rot * dt; tally(game, town, 'still', Math.min(Math.max(0, f.hp), n)); f.hp -= n; } // Slow Rot never wears off
     if (f.thawT > 0) f.thawT -= dt;
+    if (f.pushT > 0) f.pushT -= dt;
     if (f.frozenT > 0) { f.frozenT -= dt; continue; }
     const slow = f.slowT > 0 ? f.slow : 0; f.slowT -= dt;
     f.s += speedOf(f) * wavesOf(town).speed * (1 - slow) * dt;
@@ -450,10 +452,14 @@ export function fight(game, town, dt) {
     if (sh.t > 1e-9) continue;
     if (sh.foe != null) { const to = ws.foes.find(f => f.id === sh.foe && f.hp > 0); if (to) sh.at = pos.get(to); } // a rocket finds its raider
     firing = { kind: sh.by || 'mortar', spot: sh.spot };
-    for (const f of ws.foes) if (f.hp > 0 && grounded(f) && dist(sh.at, pos.get(f)) <= sh.splash) hurt(game, town, f, sh.dmg, false, sh.by || 'mortar');
+    for (const f of ws.foes) if (f.hp > 0 && grounded(f) && dist(sh.at, pos.get(f)) <= sh.splash) {
+      hurt(game, town, f, sh.dmg, false, sh.by || 'mortar');
+      // Shockwave: a raider still standing is thrown back along its road, once in PUSH.again seconds (a boss less far)
+      if (sh.push && f.hp > 0 && !(f.pushT > 0)) { f.s = Math.max(0, f.s - sh.push * (FOES[f.kind].boss ? PUSH.boss : 1)); f.pushT = PUSH.again; }
+    }
     firing = null;
     if (sh.fire) fires.push({ at: sh.at, r: sh.splash, t: FIRE.seconds, dps: sh.dmg * FIRE.dps });
-    game.bus.emit('land', { town: town.id, spot: sh.spot, at: sh.at, splash: sh.splash, fire: !!sh.fire });
+    game.bus.emit('land', { town: town.id, spot: sh.spot, at: sh.at, splash: sh.splash, fire: !!sh.fire, push: !!sh.push });
   }
   ws.shells = shells.filter(sh => sh.t > 1e-9);
   for (const fi of fires) {
@@ -501,9 +507,16 @@ export function fight(game, town, dt) {
       if (st.flight) { // a lobbed shell: aim where the target will be when it comes down, and hit on landing
         const lead = speedOf(target) * wavesOf(town).speed * (1 - (target.slowT > 0 ? target.slow : 0)) * st.flight;
         const lane = laneOf(target);
-        to = pointAt(lane, Math.min(lane.length, target.s + (target.frozenT > 0 ? 0 : lead)));
-        ws.shells.push({ spot: t.spot, by: t.kind, at: to, t: st.flight, dmg: st.dmg, splash: st.splash, fire: st.fire });
-        game.bus.emit('shot', { town: town.id, spot: t.spot, kind: t.kind, foe: target.id, from: at, to, flight: st.flight });
+        const s0 = Math.min(lane.length, target.s + (target.frozenT > 0 ? 0 : lead));
+        // Barrage: the shells land along the road, the first where one shell would, the others BARRAGE.gap blasts ahead
+        // and behind it in turn (ahead first), each kept on the road
+        const n = st.barrage || 1;
+        for (let j = 0; j < n; j++) {
+          const off = j ? Math.ceil(j / 2) * (j % 2 ? 1 : -1) * BARRAGE.gap * st.splash : 0, p = pointAt(lane, Math.max(0, Math.min(lane.length, s0 + off)));
+          if (!j) to = p;
+          ws.shells.push({ spot: t.spot, by: t.kind, at: p, t: st.flight, dmg: st.dmg, splash: st.splash, fire: st.fire, push: st.push });
+          game.bus.emit('shot', { town: town.id, spot: t.spot, kind: t.kind, foe: target.id, from: at, to: p, flight: st.flight, salvo: n > 1 ? j : null, push: !!st.push });
+        }
         continue;
       }
       if (st.pulse) { // frost: chills everything in reach

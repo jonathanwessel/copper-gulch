@@ -48,7 +48,7 @@ export function runs(town, spot, kind, path, fork, waves = WAVES) {
 }
 
 /* Kinds whose fork trades the tower's own hits for help to the others: judged by the whole defense, not its own damage. */
-export const SUPPORT = new Set(['frost']);
+export const SUPPORT = new Set(['frost', 'mortar']); // the Mortar too since its fork (2026.12.02-7): Shockwave's worth is in the raiders it throws back past the others
 export function forkRuns(e, kind = KIND) {
   const rows = [];
   for (const id of ['ridge', 'falls']) {

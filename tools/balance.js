@@ -22,7 +22,7 @@ import { RUSH, rushOf, setHold, bestFactor, oldGround, buildTower, upgradeTower,
 import { pointAt, dist } from '../src/core/path.js';
 import { BUILDINGS } from '../src/data/buildings.js';
 import { GOODS } from '../src/data/goods.js';
-import { TOWERS, PATHS, PATH_LEVEL, POISON_SECONDS, FORKS, FORK_LEVEL, EATS_ARMOR, HURT } from '../src/data/towers.js';
+import { TOWERS, PATHS, PATH_LEVEL, POISON_SECONDS, FORKS, FORK_LEVEL, EATS_ARMOR, HURT, BARRAGE, PUSH } from '../src/data/towers.js';
 import { itemsOf, researchBlock, researchCost, startResearch } from '../src/core/research.js';
 import { canHire, hireCost, hireForeman, setForeman, foremanWait, nextGain, wanted, importShort } from '../src/core/foremen.js';
 import { deedsFor, deedsHeld, signCharter, pickPerk, perkState } from '../src/core/charter.js';
@@ -258,8 +258,17 @@ export let PULSE_CAP = 4;
    Both set from tools/tesla-runs.js, so the guess splits the pads between the paths about as the runs do. */
 export let ARC_HITS = .8, ROD_SHARE = .92;
 export const arcGain = (n, fall) => { let g = 1; for (let j = 1; j <= n; j++) g += ARC_HITS * fall ** j; return g; };
+/* The Mortar's fork (part 4, 2026-12-02). Barrage (FORKS.mortar.a): its middle shell lands as one shell would, and a
+   careful player counts each other shell as BARRAGE_HITS of the raiders a blast finds there (the row thins out ahead
+   and behind). Shockwave (FORKS.mortar.b): a raider thrown back walks the stretch again, so a careful player counts
+   PUSH_OWN times the road it throws a raider a second (push times rate) on the Mortar's own hits, and PUSH_HELP times
+   it on the towers that reach near it (their worth). All set from tools/fork-runs.js.
+   PUSH_HELP 1 (2026.12.02-7, with --noruns --against the runs of seeds 1-3): the guess agrees with the runs on 12, 11
+   and 9 of 16 pits, and gives each side a pit in both towns on seeds 1-6; at .85 Shockwave had no Falls pit on seed 5,
+   at .6 none on any seed. */
+export let BARRAGE_HITS = .8, PUSH_OWN = .5, PUSH_HELP = 1;
 /* For tools/fork-runs.js --sets: try a worth number without editing this file. */
-export const tune = (k, v) => { if (k === 'airneed') AIR_NEED = v; if (k === 'airleak') AIR_LEAK = v; if (k === 'archits') ARC_HITS = v; if (k === 'rod') ROD_SHARE = v; if (k === 'slowextra') SLOW_EXTRA = v; if (k === 'alone') ALONE_SLOW = v; if (k === 'pulsecap') PULSE_CAP = v; if (k === 'pline') PIERCE_LINE = v; if (k === 'sharpboss') SHARP_BOSS = v; if (k === 'sharpcover') SHARP_COVER = v; if (k === 'sharpfrom') SHARP_FROM = v; if (k === 'hits') ROCKET_HITS = v; if (k === 'hurtat') HURT_AT = v; if (k === 'rotlives') ROT_LIVES = v; if (k === 'hurtbase') HURT.base = v; if (k === 'hurtgain') HURT.gain = v; if (k === 'standfloor') STAND_FLOOR = v; if (k === 'standeff') STAND_EFF = v; if (k === 'stand') STAND_ON = !!v; };
+export const tune = (k, v) => { if (k === 'pushback') PUSH.back = v; if (k === 'pushagain') PUSH.again = v; if (k === 'pushboss') PUSH.boss = v; if (k === 'bargap') BARRAGE.gap = v; if (k === 'barhits') BARRAGE_HITS = v; if (k === 'pushown') PUSH_OWN = v; if (k === 'pushhelp') PUSH_HELP = v; if (k === 'airneed') AIR_NEED = v; if (k === 'airleak') AIR_LEAK = v; if (k === 'archits') ARC_HITS = v; if (k === 'rod') ROD_SHARE = v; if (k === 'slowextra') SLOW_EXTRA = v; if (k === 'alone') ALONE_SLOW = v; if (k === 'pulsecap') PULSE_CAP = v; if (k === 'pline') PIERCE_LINE = v; if (k === 'sharpboss') SHARP_BOSS = v; if (k === 'sharpcover') SHARP_COVER = v; if (k === 'sharpfrom') SHARP_FROM = v; if (k === 'hits') ROCKET_HITS = v; if (k === 'hurtat') HURT_AT = v; if (k === 'rotlives') ROT_LIVES = v; if (k === 'hurtbase') HURT.base = v; if (k === 'hurtgain') HURT.gain = v; if (k === 'standfloor') STAND_FLOOR = v; if (k === 'standeff') STAND_EFF = v; if (k === 'stand') STAND_ON = !!v; };
 /* standShare in worth, off by default and on with --stand (or tune('stand', 1)). 2026.11.26-3: on, it took the
    active bot's late Falls Frost share from 35% to 25-32%, and every try tipped a gate of a weaker player, who leans on
    a slow by the vault to stop breaches (min-max's Silver Falls 29% behind against 25%, idle's later hours under 90%,
@@ -296,15 +305,19 @@ export function worth(town, t, support = true) {
   if (st.rot) dps += st.rot * ahead(town, t.kind, town.wave, true) * targets(st.cloud) / share * ROT_LIVES * (1 - at.first) * at.length / Math.max(1, cover(town, t.spot, st.minRange, st.range));
   if (st.pulse) dps *= Math.min(PULSE_CAP, targets(st.range) / 2);
   else if (st.rockets) dps *= st.rockets * targets(st.splash) * ROCKET_HITS;
+  else if (st.barrage) dps *= targets(st.splash) * (1 + (st.barrage - 1) * BARRAGE_HITS);
   else if (st.splash) dps *= targets(st.splash);
   else if (st.arcs) dps *= arcGain(st.arcs, st.fall);
   else if (st.bare) dps *= ROD_SHARE;
   if (st.poison) dps += st.poison * ahead(town, t.kind, town.wave, true) * Math.min(1, st.rate * POISON_SECONDS) * targets(st.cloud) / share; // past armor
   if (st.slow) dps *= 1 + (slowPart + far) * 2; // slowed raiders take longer to pass every tower
   if (st.fire) dps *= 1.35;
+  if (st.push) dps *= 1 + PUSH_OWN * st.push * st.rate;
   let w = dps * cover(town, t.spot, st.minRange, st.range, st.air);
   // a slowing tower also gives the towers around it more time to shoot
   if (st.slow && support) for (const o of town.towers) if (o.spot !== t.spot && o.kind !== t.kind && dist(town.def.board.spots[o.spot], town.def.board.spots[t.spot]) < st.range + towerStats(town, o).range) w += (slowPart + far) * .5 * worth(town, o, false);
+  // Shockwave: raiders thrown back pass the towers near it again
+  if (st.push && support) for (const o of town.towers) if (o.spot !== t.spot && dist(town.def.board.spots[o.spot], town.def.board.spots[t.spot]) < st.range + towerStats(town, o).range) w += PUSH_HELP * st.push * st.rate * worth(town, o, false);
   // poison eats armor: the towers around it land more on armored raiders (its own hit is left out, as a careful guess)
   const eat = eatSoon(t, st);
   if (eat && support) {

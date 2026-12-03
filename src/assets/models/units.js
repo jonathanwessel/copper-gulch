@@ -327,9 +327,14 @@ export function makeTower(type, br, lvl, fk = null) {
     if (gold && !fk) k.cyl(.2, 0, 0, .085, .03, 'gold', { rz: -Math.PI / 2, seg: 10, mat: 'metal' });
   }));
   else if (type === 'mortar') bar.add(part(k => { // a short, wide barrel tipped steeply up
-    const r = br === 'a' ? .17 : .14; k.cyl(0, 0, 0, r, .42, 'black', { r2: r * 1.1, rz: -.5, seg: 12, mat: 'metal' }); k.cyl(0, 0, 0, r * 1.25, .06, 'iron', { rz: -.5, seg: 12, mat: 'metal' });
+    const r = br === 'a' ? .17 : .14;
+    // the level-20 fork (2026.12.02-7): Barrage three thin barrels side by side on one iron bed; Shockwave one fat barrel
+    // flared at the mouth like a bell, with two iron bands
+    if (fk === 'a') { k.box(-.02, -.06, 0, .3, .06, .44, 'iron', { mat: 'metal' }); for (const z of [-.14, 0, .14]) { k.cyl(0, 0, z, .085, .4, 'black', { r2: .095, rz: -.5, seg: 10, mat: 'metal' }); k.cyl(.17, .3, z, .1, .04, 'iron', { rz: -.5, seg: 10, mat: 'metal' }); } }
+    else if (fk === 'b') { k.cyl(0, 0, 0, .2, .44, 'black', { r2: .29, rz: -.5, seg: 14, mat: 'metal' }); for (const u of [.08, .22]) k.cyl(u * .48, u * .88, 0, .235 + u * .2, .045, 'iron', { rz: -.5, seg: 14, mat: 'metal' }); }
+    else { k.cyl(0, 0, 0, r, .42, 'black', { r2: r * 1.1, rz: -.5, seg: 12, mat: 'metal' }); k.cyl(0, 0, 0, r * 1.25, .06, 'iron', { rz: -.5, seg: 12, mat: 'metal' }); }
     for (const sz of [-1, 1]) k.cyl(-.04, -.02, sz * .15, .05, .03, 'iron', { rx: Math.PI / 2, seg: 8 });
-    if (gold) k.cyl(.17, .3, 0, r * 1.18, .04, 'gold', { rz: -.5, seg: 12, mat: 'metal' });
+    if (gold && !fk) k.cyl(.17, .3, 0, r * 1.18, .04, 'gold', { rz: -.5, seg: 12, mat: 'metal' });
   }));
   else if (type === 'frost') {
     const cr = part(k => { k.cone(0, 0, 0, .14, .28, br === 'b' ? 'paintP' : 'glowI', { seg: 5, mat: 'glow' }); k.cone(0, 0, 0, .14, .16, br === 'b' ? 'paintP' : 'glowI', { seg: 5, mat: 'glow', rx: Math.PI }); if (br === 'a') for (let i = 0; i < 3; i++) k.cone(Math.cos(i * 2.1) * .2, -.05, Math.sin(i * 2.1) * .2, .05, .14, 'glowI', { seg: 4, mat: 'glow' }); }, { cast: false });

@@ -3,6 +3,13 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.02-7',
+    lines: [
+      'When a Mortar reaches level 20, you pick Barrage or Shockwave. Barrage fires 3 shells in a row. Shockwave throws raiders back down the road.',
+      'Mortars already at level 20 or higher pick with their next upgrade.',
+    ],
+  },
+  {
     v: '2026.12.02-6',
     lines: [
       'On the map, each town name now sits by its own town, not on the roads of the town next to it.',

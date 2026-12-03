@@ -567,6 +567,8 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     if (st.hurt) line('Raiders low on health', hurtWords());
     if (st.rockets) line('Rockets', st.rockets + ' at once');
     if (st.pierce) line('Each bolt hits', 'Up to ' + st.pierce + ' raiders');
+    if (st.barrage) line('Shells', st.barrage + ' in a row');
+    if (st.push) line('Raiders it hits', 'Thrown back');
     if (st.arcs) line('Each spark hits', 'Up to ' + (st.arcs + 1) + ' raiders');
     if (st.bare) line('Armor', 'Does not stop it');
     if (st.air) line('Hits airships', 'Yes');

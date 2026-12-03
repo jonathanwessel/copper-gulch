@@ -41,6 +41,8 @@ const FX = {
   jam: new THREE.MeshBasicMaterial({ color: '#7dff9a', transparent: true, depthWrite: false, side: THREE.DoubleSide }),
   jamspark: new THREE.MeshBasicMaterial({ color: '#b8ffc4', transparent: true, depthWrite: false }),
   mark: new THREE.MeshBasicMaterial({ color: '#2a1408', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, fog: false }),
+  // a Shockwave shell's ring of dust thrown out along the ground (the Mortar's fork, 2026.12.02-7)
+  dust: new THREE.MeshBasicMaterial({ color: '#e9d3a8', transparent: true, depthWrite: false, side: THREE.DoubleSide }),
   fire: new THREE.MeshBasicMaterial({ color: '#ff8a2a', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, fog: false }),
 };
 // which geometry and material each kind of effect uses; fading kinds get their own material per pooled mesh
@@ -49,6 +51,7 @@ const KINDS = {
   ring: ['ring', 'frost', true], boom: ['boom', 'boom', true], cloud: ['cloud', 'cloud', true],
   shell: ['shell', 'ball', false], mark: ['mark', 'mark', true], rocket: ['rocket', 'rocket', false], trail: ['cloud', 'trail', true],
   spark: ['spark', 'spark', true], jamring: ['ring', 'jam', true], jamspark: ['spark', 'jamspark', true],
+  dustring: ['ring', 'dust', true],
 };
 const GEO = {
   bolt: new THREE.BoxGeometry(.32, .03, .03), ball: new THREE.IcosahedronGeometry(.08, 1), boom: new THREE.IcosahedronGeometry(1, 1),
@@ -189,8 +192,9 @@ export class Battle {
       return;
     }
     if (e.flight) { // a lobbed shell: a high arc to where it will land, and its shadow growing on the ground there
-      const land = new THREE.Vector3(tx, .05, tz), muzzle = new THREE.Vector3(fx, .75, fz);
-      this.add('shell', { from: muzzle, to: land, life: e.flight + .1, arc: 3.2, then: 'bigboom', splash: e.splash || 1.3 });
+      // a Barrage's shells leave the three barrels side by side, each on its own arc (salvo, 0 the middle one)
+      const j = e.salvo || 0, side = j ? (j % 2 ? .14 : -.14) : 0, land = new THREE.Vector3(tx, .05, tz), muzzle = new THREE.Vector3(fx + side, .75, fz - side);
+      this.add('shell', { from: muzzle, to: land, life: e.flight + .1 + j * .06, arc: 3.2 - j * .3, then: e.push ? 'shock' : 'bigboom', splash: e.splash || 1.3 });
       const m = this.add('mark', { life: e.flight + .1, mark: e.splash || 1.3 }); m.mesh.position.set(tx, .04, tz);
       return;
     }
@@ -412,7 +416,9 @@ export class Battle {
       if (k < 1) return true;
       this.release(f);
       if (f.then === 'boom') this.add('boom', { life: .3, grow: .55, op: .85 }, after).mesh.position.copy(f.to);
-      if (f.then === 'bigboom') this.add('boom', { life: .4, grow: (f.splash || 1.3) * .75, op: .9 }, after).mesh.position.copy(f.to);
+      if (f.then === 'bigboom' || f.then === 'shock') this.add('boom', { life: .4, grow: (f.splash || 1.3) * .75, op: .9 }, after).mesh.position.copy(f.to);
+      // Shockwave: a ring of dust runs out over the blast, the raiders in it thrown back
+      if (f.then === 'shock') { const r = this.add('dustring', { life: .55, ring: (f.splash || 1.3) * 1.1 }, after); r.mesh.position.set(f.to.x, .1, f.to.z); }
       if (f.then === 'cloud') this.add('cloud', { life: 1.4, grow: .7, op: .45, flat: true }, after).mesh.position.copy(f.to);
       return false;
     });

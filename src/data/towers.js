@@ -139,7 +139,27 @@ export const FORKS = {
     a: { name: 'Blizzard', about: 'Reaches much farther. Softer hits.', range: 1.5, dmg: .55 },
     b: { name: 'Cold Snap', about: 'Slows raiders much more. Softer hits.', slow: 1.4, range: .8, dmg: .65 },
   },
+  /* The Mortar (part 4, 2026-12-02: the bots' Mesa Mortars reach level 20 at about 14 h), on top of Siege Mortar or
+     Shrapnel. Neither copies the Cannon's sides:
+       Barrage (barrage) fires BARRAGE.count softer shells at once, one where the shell would land and the others
+         BARRAGE.gap blasts ahead and behind it along the road. It wants a long line of raiders, and a lone {boss}
+         takes one soft shell.
+       Shockwave (push) fires slower, and its blast throws the raiders it hits PUSH.back back along their road ({boss}
+         PUSH.boss of that), each raider at most once in PUSH.again seconds. It wants other towers round the stretch
+         it lands on, which get the raiders twice.
+     Numbers from tools/fork-runs.js (seeds 1-3, the late Ridge and Falls): a first throw of 1 every 3 seconds locked
+     raiders in a bunch (a Mortar's own damage 3 times, leaks 130 to 63 on one pit), so the throw is short and rare.
+     With these the runs give Shockwave most Ridge pits (thick waves, many towers round it) and Barrage most Falls pits. */
+  mortar: {
+    a: { name: 'Barrage', about: 'Fires 3 shells in a row. Softer hits.', bestText: 'Big groups', barrage: true, dmg: .65 },
+    b: { name: 'Shockwave', about: 'Blast throws raiders back. Fires slower.', push: true, rate: .85 },
+  },
 };
+/* Barrage: shells a volley fires, and how far apart they land along the road, in blasts (the tower's blast reach). */
+export const BARRAGE = { count: 3, gap: 1.3 };
+/* Shockwave: how far back along its road a raider is thrown, the share of that for a boss, and the seconds before the
+   same raider can be thrown again. */
+export const PUSH = { back: .35, boss: .25, again: 5 };
 /* The most a slow takes off a raider's speed (Cold Snap). */
 export const SLOW_MOST = .8;
 /* Piercing Bolts: a bolt hits its raider and goes on along the same line, through the next raiders it meets within
