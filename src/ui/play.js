@@ -38,7 +38,7 @@ import { goalNow, goalContext, goalsOf, goalText, sendsAway, meterWords, readyIn
 import { lostToast, lostCard, bossName } from './lost.js';
 import { setSwitch } from './switch.js';
 import { waveSheet, waveBar, waveTitle, barTitle } from './wave.js';
-import { markEl, setMark } from './state.js';
+import { shortLines } from './short.js';
 import { trimBy } from './cardfoot.js';
 import { foeCard, jamWords } from './foe.js';
 import { bossBar } from './boss.js';
@@ -46,7 +46,7 @@ import { workerCard } from './worker.js';
 import { contractDone, contractMissed, capitalSheet, capitalReadyWords } from './capital.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-import { fmt, fmtDmg, fmtLive, sellsFor, perSecond, madeWords, oneOf, vaultCount, haveWords, modeState, PICK_PRICE, darkGood } from './format.js';
+import { fmt, fmtDmg, fmtLive, sellsFor, perSecond, madeWords, oneOf, vaultCount, haveWords, modeState, darkGood } from './format.js';
 import { heart } from './heart.js';
 const cap = s => s[0].toUpperCase() + s.slice(1);
 /* Pixels the goal's tag stands above its building, on a stem, so its frame never covers the building it names. */
@@ -488,17 +488,8 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     return r;
   };
   const haveSig = c => Object.keys(c.goods).map(g => Math.floor(town.goods[g] || 0)).join('/') + ',' + (town.coins >= c.coins);
-  /* What a tower buy is short of, in words: "Copper 6 of 10, about 40 s. Upgrade the Smelter to speed it up." */
-  const time = s => { const n = s < 60 ? Math.max(1, Math.round(s)) : Math.round(s / 60); return n + (s < 60 ? ' second' : ' minute') + (n === 1 ? '' : 's'); }; // not 84 seconds (fresh-eyes read of 2026.11.24-11)
-  const shortText = c => shortfall(town, c).map(s => {
-    const name = GOODS[s.good].name, b = s.maker && BUILDINGS[s.maker];
-    if (!b || !town.level(s.maker)) return 'Build ' + (b ? aName(b.name) : 'more') + ' to make ' + name.toLowerCase() + '.';
-    if (s.seconds === null) return 'Upgrade the ' + b.name + ' to make more ' + name.toLowerCase() + '.';
-    // a wait under 20 seconds gets no line: the have / need count above it rises as you watch (clarity fix 8x: "Enough
-    // copper ore in a moment." beside a red count gave no time and added little)
-    if (s.seconds < 20) return null;
-    return 'Enough ' + name.toLowerCase() + ' in about ' + time(s.seconds) + '. Upgrade the ' + b.name + ' to make ' + name.toLowerCase() + ' faster.'; // a status, not a narrator (clarity fix 8a)
-  }).filter(Boolean);
+  // what the buy is short of, in one line (src/ui/short.js)
+  const shortText = c => shortLines(game, town, c);
   // names the goods, not amounts: the cost row above has them (review of 2026.11.19-9: "20 copper and 20 bricks are set aside" said the cost twice)
   const keepText = c => { const g = Object.keys(c.goods).filter(k => ((town.keep || {})[k] || 0) > 0); if (!g.length) return ''; return keepLine(g.map(k => GOODS[k].name.toLowerCase()), pathNext ? 'path' : 'upgrade'); };
   // "You will have enough ... in about 4 seconds" is good news, so it reads in plain ink, not red (review 2026-11-18)
@@ -545,8 +536,15 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     // the finish is a gold badge with an upgrade mark, not a second name: "Cannon" over "Level 19 Heavy Cannon" read as
     // two towers (clarity fix 8af, the title's third flag, so the control changed and not the words)
     const lv = el('span', 'lv'); lv.append(el('span', '', 'Level ' + t.level));
-    if (fk || p) { const fin = el('span', 'finish'), mk = markEl('fmark'); setMark(mk, fk ? 'up2' : 'up'); fin.append(mk, (fk || p).name); lv.append(' ', fin); }
+    // every pick the tower took, each a badge of its own name, in the order taken: one badge with an up mark showed only
+    // the last pick ("^^ Shockwave", the path's name gone) and the mark meant nothing to a new player (clarity fixes 8bd
+    // item 5 and 8be item 5, the badge's third flag, so the control changed again: no mark, a badge a pick)
+    for (const x of [p, fk]) if (x) { const fin = el('span', 'finish', x.name); fin.title = x.about ? bossWords(x.about) : x.name; lv.append(' ', fin); }
     const nm = el('div', 'namecol'); nm.append(el('h2', null, d.name), lv); // the level drops under a long name (review of 2026.11.23-6: the Sharpshooter card scrolled sideways on a phone)
+    // a tower with picks has its level and badges on a line of their own under the name and buttons, the card's full
+    // width, so two badges stay on one line (the 8bd fix's first shots: beside Sell and Close they stacked one under the
+    // other, and in landscape the taller head pushed a stat under the price bar)
+    if (fk || p) head.classList.add('picks');
     head.append(nm, sellHead, x); card.append(head);
     const stats = el('div', 'explain'), ex = explainTower(town, t), whyBox = [], statRow = {};
     // Damage, Shots and Range can be tapped: what makes the number shows under the list
@@ -560,7 +558,7 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     };
     // a Jammer's pulse stopped it (Radium Springs part 2b): first, with the seconds until it fires again
     if (jamLeft(t) > 0) line('Jammed', jamWords(jamLeft(t)));
-    line('Damage', fmtDmg(st.dmg) + ' a hit' + (st.poison || st.rot ? ' + ' + fmtDmg(st.poison || st.rot) + ' poison a second' : ''), 'dmg'); // in words like Shots (review of 2026.11.23-9: "105/s poison" beside "1.4 a second")
+    line('Damage', fmtDmg(ex.dmg.value) + ' a hit' + (st.poison || st.rot ? ' + ' + fmtDmg(st.poison || st.rot) + ' poison a second' : ''), 'dmg'); // in words like Shots (review of 2026.11.23-9: "105/s poison" beside "1.4 a second")
     if (st.rot) line('Poison lasts', 'Until the raider falls');
     // poison eats armor (M6a): from its level, and before it what the level brings
     if (st.eat) line('Poisoned raiders', eatWords(st.eat));
@@ -573,10 +571,11 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     if (st.arcs) line('Each spark hits', 'Up to ' + (st.arcs + 1) + ' raiders');
     if (st.bare) line('Armor', 'Does not stop it');
     // the Tesla Coil's fork: Sky Hunter's airships first and harder, Ground Strike's road harder and no airships
-    if (st.air) line('Hits airships', st.sky ? st.sky + ' times as hard' : 'Yes');
+    // each hit as a number: Sky Hunter's airship hit on its own row, Ground Strike's twice-as-hard hit in Damage (clarity
+    // fix 8be item 3: "Damage 4.34K a hit" beside "3 times as hard" did not say which hit was which)
+    if (st.air) line('Hits airships', st.sky ? fmtDmg(st.dmg * st.sky) + ' damage' : 'Yes'); // not "13K a hit" under Hits (fresh-eyes read of the 8be build)
     else if (d.air) line('Hits airships', 'No');
     if (st.sky) line('Aims at', 'Airships first');
-    if (st.ground) line('Raiders on the road', st.ground === 2 ? 'Twice as hard' : st.ground + ' times as hard');
     if (st.sharp) line('Aims at', 'The toughest raider');
     if (st.boss > 1) { const b = bossWords('{boss}'); line('Against ' + b, st.boss === 2 ? 'Twice the damage' : st.boss + ' times the damage'); }
     line('Shots', shotsWord(st.rate), 'rate'); line('Range', reachWord(st.range, st.minRange), 'range');
@@ -607,7 +606,9 @@ export function mountPlay(root, game, viewApi, shell = {}) {
       // one name for both picks (review of 2026.11.23-9: "Pick an upgrade" against "Pick a path")
       pt.append(el('b', null, 'Pick an upgrade'), el('small', null, 'Can\'t be undone'));
       const pc = costRow(c, true); // one price above two Choose buttons (review of 2026.11.19-13), on its own row under Pick a path with no label (review of 2026.11.20-13: "Either path 9.99M / 2.31K coins" read as a cut-off label, and Bricks wrapped)
-      const pw = el('div', 'pathcost'); pw.append(el('small', null, PICK_PRICE), pc); // says both paths cost the same (review of 2026.11.20-14), now that the price comes first
+      // one price under Pick an upgrade, with no label: "Either one costs" (8u) and "Price for either" (8be item 4) were
+      // each read as interface prose, so by the twice-flagged rule the label went; one price over two Choose buttons says it
+      const pw = el('div', 'pathcost'); pw.append(pc);
       ph.append(pt, pw); bar.append(ph);
       for (const [key, P] of Object.entries(choices)) {
         const opt = el('div', 'option'), txt = el('div'); txt.append(el('b', null, P.name), el('span', null, bossWords(P.about)));
@@ -633,7 +634,9 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     // on a choice card the note sits under the price, beside the two gray Choose buttons it explains, not at the card's
     // foot under the stats (review of 2026.11.24-2: the Choose buttons looked gray with no reason in view)
     const lines = path ? el('div', 'pathnotes') : card;
-    if (path) bar.querySelector('.pathhead').after(lines);
+    // under both sides, so a Choose row never ends at a phone card's foot under its shade while a note sits above it
+    // (clarity fix 8bb2 item 2: Shockwave's row cut at the foot); still in view of the gray buttons it explains
+    if (path) bar.append(lines);
     // the first sentence (how long) and the rest (which building to upgrade) apart: a short landscape screen shows only
     // the first, so the note stays whole over the pinned price (2026.11.21-10)
     if (sh.length) for (const s of sh) { const p = el('p', soon(s) ? 'uses soon' : 'warn short'), k = s.indexOf('. ') + 1; if (k > 0) p.append(s.slice(0, k), el('span', 'more', s.slice(k))); else p.textContent = s; lines.append(p); }

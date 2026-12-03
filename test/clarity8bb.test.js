@@ -8,16 +8,15 @@ import { EXPLAINERS } from '../src/data/explainers.js';
 import { FORKS } from '../src/data/towers.js';
 import { TOWERS } from '../src/data/towers.js';
 
-test('every fork tip card opens "Its next upgrade is" with both sides named', () => {
+test('every fork tip card says what to tap and names both sides, nothing more (clarity fix 8be item 4)', () => {
   const kinds = Object.keys(FORKS);
   assert.ok(kinds.length >= 5);
   for (const k of kinds) {
     const e = EXPLAINERS.find(x => x.covers.includes(k === 'still' ? 'fork' : 'fork:' + k));
     assert.ok(e, 'a tip card for the ' + k + ' fork');
     const [a, b] = Object.values(FORKS[k]).map(P => P.name);
-    assert.ok(e.text.startsWith('Its next upgrade is ' + a + ' or ' + b + '. '), e.text);
-    assert.doesNotMatch(e.text, /choice of two/);
-    assert.ok(e.text.endsWith(' to pick.') && TOWERS[k].name.endsWith(e.text.slice(e.text.lastIndexOf('Tap the ') + 8, -9)), e.text);
+    const m = /^Tap the (.+) to pick (.+) or (.+)[.]$/.exec(e.text);
+    assert.ok(m && TOWERS[k].name.endsWith(m[1]) && m[2] === a && m[3] === b, e.text);
   }
 });
 

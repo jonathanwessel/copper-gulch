@@ -9,7 +9,7 @@
    'reach' (Short, Medium, Long). */
 import { BUILDINGS, MILESTONES } from '../data/buildings.js';
 import { GOODS } from '../data/goods.js';
-import { FORKS, TOWERS, PATHS, PER_LEVEL } from '../data/towers.js';
+import { FORKS, TOWERS, PATHS, PER_LEVEL, GROUND } from '../data/towers.js';
 import { FOES } from '../data/foes.js';
 import { TOWNS } from '../data/towns/index.js';
 import { milestonesAt, output, uses, isGrid, gridOf, buildingsOf } from './economy.js';
@@ -99,13 +99,18 @@ export function explainTower(town, t) {
     if (k && forkMul !== 1) rows.push({ label: k.name, mul: forkMul });
     // the old-waves bonus names the wave it lasts to (review of 2026.11.19-10: "Until you beat your best wave" was unclear)
     // clarity fix 8ae: the row folds behind a tap that opens one short line of what it does (words)
-    rows.push(...modRows(town.mods, stat).map(r => (r.label === OLD_LABEL ? { ...r, label: oldWavesLabel(town), old: true, words: oldWavesLine(town) } : r)));
+    // the old-waves row goes last, so its amount is the whole 3 times: among the mods it read "+114" over rows that
+    // added to 102 and a Total of 216 (clarity fix 8ax item 3); the product is the same in any order
+    const mods = modRows(town.mods, stat).map(r => (r.label === OLD_LABEL ? { ...r, label: oldWavesLabel(town), old: true, words: oldWavesLine(town) } : r));
+    rows.push(...mods.filter(r => !r.old), ...mods.filter(r => r.old));
     return done(unit, rows);
   };
   // the first row is the tower when new (review of 2026.11.23-7: "Base damage" was a word a new player had not learned)
   const NEW = 'New ' + d.name;
   const out = {
-    dmg: part('towerDmg', d.dmg, (d.grow || PER_LEVEL.dmg) ** (L - 1), p && p.dmg, 'dmg', NEW, (k && k.dmg) || 1),
+    // Ground Strike hits every raider it can reach GROUND.dmg times as hard, so its card's Damage is that hit, with the
+    // fork's own row in the breakdown (clarity fix 8be item 3: "4.34K a hit" beside "twice as hard" named no hit it made)
+    dmg: part('towerDmg', d.dmg, (d.grow || PER_LEVEL.dmg) ** (L - 1), p && p.dmg, 'dmg', NEW, ((k && k.dmg) || 1) * (k && k.ground ? GROUND.dmg : 1)),
     rate: part('towerRate', d.rate, PER_LEVEL.rate ** (L - 1), p && p.rate, 'shots', NEW, (k && k.rate) || 1),
     range: part('towerRange', d.range, (d.range + PER_LEVEL.range * (L - 1)) / d.range, p && p.range, 'reach', NEW, (k && k.range) || 1),
   };
@@ -113,7 +118,7 @@ export function explainTower(town, t) {
   // the blast opens like Damage, Shots and Range (review of 2026.11.20-1: Blast had no ">")
   if (d.splash) out.splash = part('blast', d.splash, 1, p && p.splash, 'blast', NEW, (k && k.splash) || 1);
   const st = towerStats(town, t); // the same numbers the battle uses
-  out.dmg.value = st.dmg; out.rate.value = st.rate; out.range.value = st.range;
+  out.dmg.value = st.dmg * (st.ground || 1); out.rate.value = st.rate; out.range.value = st.range;
   // Slow Rot: its poison is a share of its damage a second (src/core/defense.js, towerStats)
   if (st.rot) { out.poison = done('dmg', [{ label: 'Damage a second', base: st.dmg * st.rate }, { label: k.name, mul: k.rot }]); out.poison.value = st.rot; }
   else if (out.poison) out.poison.value = st.poison;

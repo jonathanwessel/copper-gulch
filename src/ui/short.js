@@ -1,0 +1,53 @@
+/* What a tower buy is short of, in one line under its price (the tower and pad cards). Pure: no DOM.
+   One line for the whole buy, never one a good: the card's foot trims lines to fit, so with a line a good each screen
+   size named a different good, and "Enough aluminum in about 3 minutes" read as ready while rubber was short too
+   (clarity fix 8be item 2). The red have / need in the price row above names every good that is short.
+   The line, by what holds the buy back most:
+     a good nothing brings to this town: build its maker ("Build a Smelter to make copper.");
+     a good with no end in sight: what brings more (upgrade the maker here, or the maker in the town it comes from:
+       the Mesa's copper comes from Copper Gulch, and "Build a Smelter" named a building it cannot have, clarity fix 8bd
+       item 4);
+     else how long until every short good is in, and which maker to upgrade to make it sooner. */
+import { BUILDINGS, aName } from '../data/buildings.js';
+import { GOODS } from '../data/goods.js';
+import { TOWNS } from '../data/towns/index.js';
+import { shortfall } from '../core/defense.js';
+
+/* "40 seconds", "3 minutes": not 84 seconds (fresh-eyes read of 2026.11.24-11). */
+export const timeWords = s => { const n = s < 60 ? Math.max(1, Math.round(s)) : Math.round(s / 60); return n + (s < 60 ? ' second' : ' minute') + (n === 1 ? '' : 's'); };
+const lower = g => GOODS[g].name.toLowerCase();
+const list = a => (a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0]);
+/* The building that makes a good in the town that makes it. */
+const makerIn = (townId, g) => Object.keys(BUILDINGS).find(id => BUILDINGS[id].makes === g && BUILDINGS[id].town === townId) || null;
+
+/* A wait under this many seconds gets no line: the have / need count above it rises as you watch (clarity fix 8x). */
+export const SOON = 20;
+
+export function shortLines(game, town, cost) {
+  const all = shortfall(town, cost);
+  if (!all.length) return [];
+  const imports = (town.def && town.def.imports) || [];
+  const from = s => !(s.maker && town.level(s.maker)) && imports.includes(s.good) ? GOODS[s.good].town : null;
+  // 1. a good nothing brings here
+  for (const s of all) {
+    if (from(s)) continue;
+    const b = s.maker && BUILDINGS[s.maker];
+    if (!b || !town.level(s.maker)) return ['Build ' + (b ? aName(b.name) : 'more') + ' to make ' + lower(s.good) + '.'];
+  }
+  // 2. a good with no end in sight: what brings more
+  for (const s of all) {
+    const src = from(s);
+    if (src) {
+      const T = TOWNS[src], name = (T && (T.short || T.name)) || src, other = game && game.towns && game.towns[src], m = makerIn(src, s.good), mb = m && BUILDINGS[m];
+      const fix = !mb ? '' : other && !other.level(m) ? ' Build ' + aName(mb.name) + ' there to send some.' : ' Upgrade the ' + mb.name + ' there to send more.';
+      return [GOODS[s.good].name + ' comes from ' + name + '.' + fix];
+    }
+    if (s.seconds === null) return ['Upgrade the ' + BUILDINGS[s.maker].name + ' to make more ' + lower(s.good) + '.'];
+  }
+  // 3. every short good is on its way: how long until the last is in
+  const slow = all.filter(s => s.seconds >= SOON);
+  if (!slow.length) return [];
+  const last = slow.reduce((a, s) => (s.seconds > a.seconds ? s : a));
+  // a status, not a narrator (clarity fix 8a)
+  return ['Enough ' + list(slow.map(s => lower(s.good))) + ' in about ' + timeWords(last.seconds) + '. Upgrade the ' + BUILDINGS[last.maker].name + ' to make ' + lower(last.good) + ' faster.'];
+}

@@ -3,6 +3,16 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.03-4',
+    lines: [
+      'A tower card now shows every upgrade the tower picked, side by side under its level, such as Siege Mortar and Shockwave.',
+      'When an upgrade is short of goods, one line under its price says what to do. If another town sends that good, it names that town.',
+      'A Ground Strike Tesla Coil shows its real hit under Damage, and a Sky Hunter shows its damage to airships as a number.',
+      'In a damage list, Hits 3 times harder is now the last row, so the numbers add up.',
+      'A Jammer card now says how often it jams towers.',
+    ],
+  },
+  {
     v: '2026.12.03-3',
     lines: [
       'On the map, the town labels now find the same spots every time you look at the same map.',

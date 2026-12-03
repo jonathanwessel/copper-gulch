@@ -437,15 +437,16 @@ async function run() {
         const c2 = document.querySelector('#card'), r2 = c2 && c2.getBoundingClientRect(), hidden = [...document.querySelectorAll('#card .option .btn')].filter(b => { const r = b.getBoundingClientRect(); return r.bottom > r2.bottom + 1 || r.top < r2.top - 1 || r.bottom > innerHeight; }).length;
         // each side's name on one line, clear of its Choose button (clarity fix 8b: "Rocket / Battery" wrapped in landscape)
         const wraps = [...document.querySelectorAll('#card .option')].filter(o => { const b = o.querySelector('b'), go = o.querySelector('.btn'), rg = document.createRange(); rg.selectNodeContents(b); const lines = new Set([...rg.getClientRects()].filter(r => r.width > 0).map(r => Math.round(r.top))).size, br = rg.getBoundingClientRect(), gr = go.getBoundingClientRect(); return lines > 1 || br.right > o.getBoundingClientRect().right - 2 || (br.right > gr.left && br.bottom > gr.top && br.top < gr.bottom); }).map(o => o.querySelector('b').textContent);
-        // short of every good: each short good has its own line under the price, in view beside the gray Choose
-        // buttons, and the buttons stay in view too (review of 2026.11.24-2: gray buttons with no reason in view)
+        // short of every good: one line for the buy under the Choose buttons, in view, and the buttons stay in view too
+        // (review of 2026.11.24-2: gray buttons with no reason in view; one line, not one a good, since clarity fix 8be item 2:
+        // the red have in the price names each good)
         const D = await import(new URL('src/core/defense.js', location.href).href), needs = Object.keys(D.towerCost(t, kind, 19).goods).filter(g => D.towerCost(t, kind, 19).goods[g] > 0);
         for (const g of Object.keys(t.goods)) t.goods[g] = 0;
         CG.play.close(); t.towers = t.towers.filter(x => x.spot !== 2).concat([{ spot: 2, kind, level: 19, path: 'a', fork: null, cd: 0, spent: 0, pulses: 0 }]); CG.play.openSpot(2); await settle();
         const c3 = document.querySelector('#card'), r3 = c3.getBoundingClientRect(), inView = el => { const r = el.getBoundingClientRect(); return r.height > 0 && r.top >= r3.top - 1 && r.bottom <= Math.min(r3.bottom, innerHeight) + 1; };
         // a kind with no goods price in this town (the Tesla Coil here in the Gulch, 2026.12.03-2) has no good to be short of,
         // so this step has nothing to judge and the coins keep its buttons on
-        const notes = [...c3.querySelectorAll('.pathnotes > p')].filter(inView).length, gray = [...c3.querySelectorAll('.option .btn')], shortOk = !needs.length || (notes >= needs.length && gray.every(b => b.disabled && inView(b)));
+        const notes = [...c3.querySelectorAll('.pathnotes > p')].filter(inView).length, gray = [...c3.querySelectorAll('.option .btn')], shortOk = !needs.length || (notes === 1 && gray.every(b => b.disabled && inView(b)));
         CG.play.close(); t.towers = JSON.parse(keep); const was = JSON.parse(goods); for (const g of Object.keys(t.goods)) t.goods[g] = was[g] || 0; t.coins = coins; CG.town.pause('smoke', false);
         return { opts, took, name, hidden, wraps, notes, needs: needs.length, shortOk };
       }, kind);
@@ -2313,7 +2314,7 @@ async function run() {
         if (r.first !== r.row) bad.push(name + ': the Jammed row is not the card\'s first ' + JSON.stringify(r.first));
         if (r.after) bad.push(name + ': the Jammed row stayed after the jam ended');
       }
-      if (!r.card || !r.card.open || r.card.name !== 'Jammer' || !r.card.fx.includes('Jams towers for 3 sec')) bad.push(name + ': a tap on the Jammer did not open its card with its effect ' + JSON.stringify(r.card));
+      if (!r.card || !r.card.open || r.card.name !== 'Jammer' || !r.card.fx.includes('Jams towers for 3 sec, every 6 sec')) bad.push(name + ': a tap on the Jammer did not open its card with its effect ' + JSON.stringify(r.card));
       if (errs.length) bad.push(name + ': ' + errs[0]);
       await page.close();
     }

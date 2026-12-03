@@ -226,41 +226,43 @@ export const EXPLAINERS = [
     when: h => h.towerAtLevel(4) !== null, at: h => ({ tower: h.towerAtLevel(4) }),
   },
   {
-    // every fork's card opens with the same words, naming both sides (clarity fix 8bb: "is a choice of two" read as a
-    // manual in the Mortar's)
+    // every fork's card in the same words, naming both sides and what to tap, never what each does: the pick card says
+    // that (clarity fix 8bb: "is a choice of two" read as a manual; 8be item 4: "Its next upgrade is" and each side's
+    // line said the pick card's lines again). The title names the upgrade, not the tower's level: "Mortar at level 20"
+    // over a Level 19 card read as the game being wrong (fresh-eyes read of the 8be build)
     id: 'fork', now: true, covers: ['fork'],
-    title: 'Still at level 20',
-    text: 'Its next upgrade is Slow Rot or Last Call. Slow Rot poisons raiders until they fall. Last Call hits raiders low on health much harder. Tap the Still to pick.',
+    title: 'Still level 20 upgrade',
+    text: 'Tap the Still to pick Slow Rot or Last Call.',
     when: h => h.forkReady !== null, at: h => ({ tower: h.forkReady }),
   },
   {
     id: 'fork-cannon', now: true, covers: ['fork:cannon'],
-    title: 'Cannon at level 20',
-    text: 'Its next upgrade is Rocket Battery or Big Shell. Rocket Battery fires 4 rockets at once and reaches far. Big Shell fires one huge shot. Tap the Cannon to pick.',
+    title: 'Cannon level 20 upgrade',
+    text: 'Tap the Cannon to pick Rocket Battery or Big Shell.',
     when: h => h.forkCannon != null, at: h => ({ tower: h.forkCannon }),
   },
   {
     id: 'fork-crossbow', now: true, covers: ['fork:crossbow'],
-    title: 'Crossbow at level 20',
-    text: 'Its next upgrade is Piercing Bolts or Sharpshooter. Piercing Bolts pass through up to 3 raiders, one behind another. Sharpshooter aims at the toughest raider and hits much harder. Tap the Crossbow to pick.',
+    title: 'Crossbow level 20 upgrade',
+    text: 'Tap the Crossbow to pick Piercing Bolts or Sharpshooter.',
     when: h => h.forkCrossbow != null, at: h => ({ tower: h.forkCrossbow }),
   },
   {
     id: 'fork-frost', now: true, covers: ['fork:frost'],
-    title: 'Frost Lens at level 20',
-    text: 'Its next upgrade is Blizzard or Cold Snap. Blizzard reaches much farther. Cold Snap slows raiders much more. Tap the Frost Lens to pick.',
+    title: 'Frost Lens level 20 upgrade',
+    text: 'Tap the Frost Lens to pick Blizzard or Cold Snap.',
     when: h => h.forkFrost != null, at: h => ({ tower: h.forkFrost }),
   },
   {
     id: 'fork-mortar', now: true, covers: ['fork:mortar'],
-    title: 'Mortar at level 20',
-    text: 'Its next upgrade is Barrage or Shockwave. Barrage fires 3 shells in a row. Shockwave throws raiders back. Tap the Mortar to pick.',
+    title: 'Mortar level 20 upgrade',
+    text: 'Tap the Mortar to pick Barrage or Shockwave.',
     when: h => h.forkMortar != null, at: h => ({ tower: h.forkMortar }),
   },
   {
     id: 'fork-tesla', now: true, covers: ['fork:tesla'],
-    title: 'Tesla Coil at level 20',
-    text: 'Its next upgrade is Sky Hunter or Ground Strike. Sky Hunter aims at airships first and hits them 3 times as hard. Ground Strike hits raiders twice as hard, but cannot hit airships. Tap the Tesla Coil to pick.',
+    title: 'Tesla Coil level 20 upgrade',
+    text: 'Tap the Tesla Coil to pick Sky Hunter or Ground Strike.',
     when: h => h.forkTesla != null, at: h => ({ tower: h.forkTesla }),
   },
   {
@@ -558,7 +560,8 @@ export const EXPLAINERS = [
   {
     // the Jammer (Radium Springs part 2b, the static field): the first time one is out of the fissure
     id: 'jammer', town: 'radium', now: true, covers: ['jam'],
-    title: 'Jammers',
+    // the card's name, one name for one thing (clarity fix 8bd item 6: the tip said Jammers and the card Jammer)
+    title: 'Jammer',
     // one word for one thing: the tower card says Jammed and the Jammer's card Jams towers (fresh-eyes read of part 2b:
     // "stops", "spark" and "Jammed" read as three things, and "Towers farther away are not hit" said it twice)
     // what it does, not a story (clarity fix 8aw: "A Jammer is coming down the road" read as a narrator)

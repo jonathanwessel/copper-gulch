@@ -25,7 +25,8 @@ const secWords = s => Math.max(1, Math.ceil(s - 1e-9)) + ' sec';
 export const jamWords = s => 'Fires again in ' + secWords(s);
 /* The Jammer's row on its own card says once how long a tower stays jammed (clarity fix 8aw: only its tip said 3
    seconds). */
-export const JAM_ROW = EFFECT_WORDS.jam + ' for ' + secWords(JAM.seconds);
+/* And how often it sends a pulse (clarity fix 8bd item 6: "Jams towers for 3 sec" did not say how often). */
+export const JAM_ROW = EFFECT_WORDS.jam + ' for ' + secWords(JAM.seconds) + ', every ' + secWords(JAM.every);
 const coins = n => { const r = Math.max(1, Math.round(n)); return 'Worth ' + fmt(r) + (r === 1 ? ' coin.' : ' coins.'); };
 
 /* What the card shows for one raider (pure, for the tests and the words check). store: what raiders ride for in this

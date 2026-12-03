@@ -236,10 +236,9 @@ test('the Mesa strip asks for Tesla Coils before the airships', async () => {
   for (const w of Object.values(TESLA_WORDS)) assert.deepEqual(textIssues(w), []);
 });
 
-test('one label over the price of both upgrade choices', async () => {
-  const { PICK_PRICE } = await import('../src/ui/format.js');
-  assert.equal(PICK_PRICE, 'Price for either');
-  assert.deepEqual(textIssues(PICK_PRICE), []);
+test('the one price of both upgrade choices has no label (clarity fix 8be item 4)', async () => {
+  const F = await import('../src/ui/format.js');
+  assert.equal(F.PICK_PRICE, undefined);
 });
 
 test('the steps to a Capital building a town needs are short', async () => {
