@@ -8,7 +8,9 @@
 // (tools/balance.js), and prints one line each hour of play: the purse, what every town earned in the last minute, the
 // Mesa's best wave, the University's upgrades, the deeds held, what the Mesa's charter would pay and how many new things
 // came that hour (a building, a research level, a goal, an upgrade), then the last new things and when they came.
-// It also gates the Tesla Coil's level-20 fork in the Mesa (FORK_SEEDS, 2026.12.03-4).
+// It also gates the Tesla Coil's level-20 fork in the Mesa (FORK_SEEDS, 2026.12.03-4), and the shares (Market depth part
+// 3c1): each seed prints the shares the player parked its Radium save in, and fails shares that carry over SHARE_MOST of
+// the empire's coins (tools/shares.js). --noshares plays without the Stock Exchange, as before part 3c1.
 // node tools/radium-road.js --seed N [--block] [--hours H] [--coins C] [--wave W] [--save M]: one seed. --block never
 // founds Radium Springs, to see when the Mesa era runs out of new things; --coins and --wave try another founding rule in
 // this process only, --save the minutes of income the save waits for.
@@ -17,6 +19,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { capitalPick, toRadium, RADIUM_PLAY, RADIUM_AT, SB_MAX } from './balance.js';
+import { SHARE_MOST } from './shares.js';
 import { loadGame } from '../src/core/setup.js';
 import { decode } from '../src/core/save.js';
 import { TOWNS } from '../src/data/towns/index.js';
@@ -83,6 +86,14 @@ if (arg('seed') == null) {
     if (!flew) misses.push(`seed ${seed}: no airships flew over Radium Springs in waves up to ${AIR_TO}`);
     else if (r.air.got / flew >= AIR_MOST) misses.push(`seed ${seed}: ${r.air.got} of ${flew} airships of Radium's waves up to ${AIR_TO} got through (want under ${AIR_MOST * 100}%)`);
     else if (r.air.got / flew >= AIR_MOST * .8) close.push(`seed ${seed}: ${r.air.got} of ${flew} Radium airships through`);
+    // the shares (Market depth part 3c1): a share is the best buy while the player saves for Radium Springs, and the
+    // shares never carry more than SHARE_MOST of the empire's coins
+    if (r.shares) {
+      const x = r.shares;
+      console.log(`     shares: ${x.buys} bought while saving (${Object.entries(x.towns).map(([id, n]) => id + ' ' + n).join(', ') || 'none'}), most parked ${k(x.park)}, trades net ${k(x.net)}, added ${k(x.added)}, ${(x.part * 100).toFixed(1)}% of the empire's coins`);
+      if (x.part > SHARE_MOST) misses.push(`seed ${seed}: the shares carried ${(x.part * 100).toFixed(1)}% of the empire's coins (want at most ${SHARE_MOST * 100}%)`);
+      else if (x.part > SHARE_MOST * .8) close.push(`seed ${seed}: the shares carried ${(x.part * 100).toFixed(1)}% of the empire's coins`);
+    }
     // the Jammers (part 2b) are seen working: from wave 12 they ride, and their pulses stop some towers in the hour
     if (r.jam) console.log(`     Jammers: ${r.jam.got} of ${r.jam.fell + r.jam.got} through, ${r.jam.pulses} pulses stopped ${r.jam.towers} towers`);
     if (!r.jam || !(r.jam.towers > 0)) misses.push(`seed ${seed}: no Jammer stopped a tower in Radium's hour`);
@@ -166,6 +177,8 @@ if (arg('seed') == null) {
   const hours = +arg('hours', 0), block = process.argv.includes('--block');
   toRadium(SEED, g, STRATEGY, out, now, {
     block, playMinutes: +arg('play', RADIUM_PLAY),
+    // --noshares: the player never founds the Stock Exchange or buys a share (the A/B of part 3c1)
+    shares: !process.argv.includes('--noshares'),
     // --trace: what the strip shows in Radium Springs each minute, for the bot (held off) and for a player (held on)
     trace: process.argv.includes('--trace') ? (g2, t, r) => { const a = goalNow(g2, false), b = goalNow(g2, true), gb = goalBuilding(g2, t); console.log(`  radium ${Math.round((t.t - g2.towns.radium.t + t.t) / 60)}: coins ${k(t.coins)}, a minute ${k(r.all || 0)}, bot strip ${a ? a.text : '-'} | player strip ${b ? b.text : '-'} | goal building ${gb ? gb.town.id + ' ' + gb.id : '-'}, wave ${t.wave}${t.waves.hold ? ' held' : ''}`); } : null, maxMinutes: hours ? now() / 60 + hours * 60 : undefined, saveMinutes: arg('save') == null ? undefined : +arg('save'),
     log: ([h, purse, all, best, uni, deeds, pays, fresh]) => console.log(`  ${h} h: purse ${k(purse)}, ${k(all)} a minute, Mesa best wave ${best}, University ${uni}, deeds ${deeds}, the Mesa's charter pays ${pays}, ${fresh} new`),
@@ -187,5 +200,6 @@ if (arg('seed') == null) {
   }
   if (out.gc) console.log(`  Glowrock won in ${out.gc.won == null ? 'never' : (out.gc.won / 60).toFixed(1) + ' min'}, breaches ${out.gc.breaches.join(',') || 'none'}, towers ${g.towns.glowrock.towers.map(t => t.kind[0] + t.level).join(' ')}`);
   console.log(fork ? `  the Tesla Coil's fork judged at ${(fork.at / 3600).toFixed(2)} h, Mesa wave ${fork.wave}: ${Object.entries(fork.won).map(([k, n]) => FORKS.tesla[k].name + ' ' + n).join(', ')}` : `  no Mesa Tesla Coil reached ${FORK_LEVEL - 1} before the end`);
-  console.log('result ' + JSON.stringify({ seed: SEED, fork, gc: out.gc ? out.gc.won : null, mesa: mesaAt, found, held: out.rHeld || 0, price: out.rPriceMin ?? null, w10: out.radium ? out.radium.w10 : null, air, jam, early: out.radium ? out.radium.breaches.filter(w => w <= 3) : [], log: out.rLog, lastNew, goals, firsts }));
+    if (out.shareSum) { const x = out.shareSum; console.log(`  shares: Stock Exchange ${x.founded == null ? 'never founded' : 'founded at ' + (x.founded / 3600).toFixed(2) + ' h'}, ${x.buys} bought (${Object.entries(x.towns).map(([id, n]) => id + ' ' + n).join(', ') || 'none'}) from ${x.first == null ? '-' : (x.first / 3600).toFixed(2) + ' h'}, sold at ${x.sold == null ? '-' : (x.sold / 3600).toFixed(2) + ' h'}, most parked ${k(x.park)}, trades net ${k(x.net)}, the shares added ${k(x.added)} to income, ${(x.part * 100).toFixed(1)}% of the empire's ${k(x.earned)}`); }
+  console.log('result ' + JSON.stringify({ seed: SEED, fork, shares: out.shareSum || null, gc: out.gc ? out.gc.won : null, mesa: mesaAt, found, held: out.rHeld || 0, price: out.rPriceMin ?? null, w10: out.radium ? out.radium.w10 : null, air, jam, early: out.radium ? out.radium.breaches.filter(w => w <= 3) : [], log: out.rLog, lastNew, goals, firsts }));
 }

@@ -1,0 +1,95 @@
+/* The bots play shares (PLAN.md M7, Market depth part 3c1). Pure helpers over the core, no screen.
+   The Stock Exchange opens with Thunder Mesa (src/core/stocks.js). The active player on the road to Radium Springs
+   (toRadium in tools/balance.js):
+   - founds the Stock Exchange once it is not saving and the price is no more than TREE_SAVE_MINUTES of what every town
+     earns, as it founds the other institutions (it is left out of TREE_ORDER, so mesa-road's Mesa hour, which the
+     Radium games start from, plays as before);
+   - buys the Stock Exchange's upgrades with Influence only once the University has the upgrades Radium Springs asks for
+     (those come first, since they gate the town);
+   - while it saves for Radium Springs, parks the coins it is saving in shares: once a minute it buys the share that
+     earns the most for its price (the share's coins a minute over its price, plus how fast the town's income grows), and
+     keeps PARK_KEEP minutes of the empire's income in the purse for the towers that still buy while it saves;
+   - sells every share once the purse and the shares together pay the price, so the save ends as it would have.
+   The run's record (out.shares) keeps each buy and sale, the trades' net, the coins the shares added to the towns'
+   income, and the empire's coins over the same stretch, which tools/radium-road.js reports and gates (SHARE_MOST). */
+import { stocksOpen, stocksSight, shareTowns, buyBlock, buyShare, sellShares, buyPrice, sharesWorth, shareBonus, held, sharesFactor } from '../src/core/stocks.js';
+import { foundBlock, foundInstitution, foundCost, nodeBlock, buyNode, founded } from '../src/core/tree.js';
+import { nodesHeld } from '../src/core/empire.js';
+
+export const PARK_KEEP = 3;
+/* The coins the shares add plus the trades' net stay under this share of the empire's coins over the run (the box's gate:
+   the shares never carry more than a fifth of the empire's coins). */
+export const SHARE_MOST = .2;
+/* The minutes back a town's growth is read over. */
+export const GROW_MINUTES = 10;
+
+/* A fresh record for one run. */
+export const shareRecord = () => ({ trades: [], spent: 0, back: 0, added: 0, earned: 0, own: {}, last: null, hist: [], park: 0, founded: null });
+
+/* What one share of a town earns a minute for each coin of its price now, plus its income's growth a minute. */
+export function shareScore(g, town, hist) {
+  const s = g.shared.stocks, rate = s.rate[town.id] || 0, p = buyPrice(g, town);
+  if (!(p > 0)) return 0;
+  const back = hist.length >= GROW_MINUTES ? hist[hist.length - GROW_MINUTES][town.id] || 0 : 0;
+  const grow = back > 0 ? Math.max(0, (rate - back) / back / GROW_MINUTES) : 0;
+  return shareBonus(g) * rate * 60 / p + grow;
+}
+
+/* The Stock Exchange is in sight, not founded, and its price is no more than treeMinutes of what every town earns: the
+   player saves for it (toRadium's save, r.saveFor 'stocks'), since the purse is spent as it comes in (PLAN.md rule 136). */
+export const stocksSave = (g, r, treeMinutes) => stocksSight(g) && !founded(g, 'stocks') && [null, 'coins'].includes(foundBlock(g, 'stocks')) && foundCost(g) <= treeMinutes * (r.all || 0);
+
+/* Once a minute on the road to Radium Springs. price: the coins the save is for; treeMinutes: TREE_SAVE_MINUTES;
+   uniNeed: the University upgrades Radium Springs asks for. */
+export function sharesTick(g, r, rec, { price, treeMinutes, uniNeed, at }) {
+  // the coins the shares added to each town's income since the last minute, and the empire's coins
+  for (const t of shareTowns(g)) {
+    const own = t.ownEarned || 0, last = rec.own[t.id];
+    rec.own[t.id] = own;
+    if (last !== undefined && own > last) rec.added += (own - last) * (1 - 1 / sharesFactor(g, t.id));
+  }
+  if (rec.last !== null && g.earned > rec.last) rec.earned += g.earned - rec.last;
+  rec.last = g.earned;
+  const s = g.shared.stocks;
+  if (s) { rec.hist.push(Object.assign({}, s.rate)); if (rec.hist.length > GROW_MINUTES + 1) rec.hist.shift(); }
+  if (!stocksSight(g)) return;
+  const all = r.all || 0;
+  if (!founded(g, 'stocks')) {
+    if ((!r.savingNow || r.saveFor === 'stocks') && !foundBlock(g, 'stocks') && foundCost(g) <= treeMinutes * all && foundInstitution(g, 'stocks')) rec.founded = at();
+    return;
+  }
+  if (nodesHeld(g, 'university') >= uniNeed) while (!nodeBlock(g, 'stocks') && buyNode(g, 'stocks')) (rec.nodes ||= []).push(at());
+  if (!stocksOpen(g)) return;
+  const purse = g.shared.purse;
+  if (!r.savingNow || r.saveFor === 'stocks') return;
+  // the save is in reach: sell every share
+  if (purse.coins + sharesWorth(g) >= price) {
+    for (const t of shareTowns(g)) {
+      const n = held(g, t.id);
+      if (!n) continue;
+      const c = sellShares(g, t);
+      rec.back += c;
+      rec.trades.push([at(), 'sell', t.id, n, Math.round(c)]);
+    }
+    return;
+  }
+  // park what the save holds over PARK_KEEP minutes of income, a share at a time, in the share that earns the most
+  for (let i = 0; i < 40; i++) {
+    const best = shareTowns(g).filter(t => !buyBlock(g, t)).sort((a, b) => shareScore(g, b, rec.hist) - shareScore(g, a, rec.hist))[0];
+    if (!best || purse.coins - buyPrice(g, best) < PARK_KEEP * all) break;
+    const c = buyPrice(g, best);
+    if (!buyShare(g, best)) break;
+    rec.spent += c;
+    rec.trades.push([at(), 'buy', best.id, 1, Math.round(c)]);
+  }
+  rec.park = Math.max(rec.park, sharesWorth(g));
+}
+
+/* The run's share summary: the trades' net (what the sales paid less what the buys cost, with shares still held at
+   their sale price), the coins the shares added, and their part of the empire's coins. */
+export function shareSummary(g, rec) {
+  const worth = stocksOpen(g) ? sharesWorth(g) : 0, net = rec.back + worth - rec.spent;
+  const buys = rec.trades.filter(x => x[1] === 'buy'), towns = {};
+  for (const x of buys) towns[x[2]] = (towns[x[2]] || 0) + 1;
+  return { founded: rec.founded, buys: buys.length, towns, spent: Math.round(rec.spent), back: Math.round(rec.back), held: Math.round(worth), net: Math.round(net), added: Math.round(rec.added), earned: Math.round(rec.earned), park: Math.round(rec.park), part: rec.earned > 0 ? (Math.max(0, net) + rec.added) / rec.earned : 0, first: buys.length ? buys[0][0] : null, sold: (rec.trades.find(x => x[1] === 'sell') || [null])[0] };
+}
