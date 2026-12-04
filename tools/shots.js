@@ -522,6 +522,10 @@ const MESA = [
   // Tar Seep, the Mesa's outpost (part 3): its card on the map, the flight there with its welcome card, the camp, and its
   // gully under the leaning derrick with the dust before a wave
   ['tarseep-map', () => { CG.mapui.openSite('tarseep'); }],
+  // the cards behind a label's red dot and red heart number, each with its line checked (theme 3a: the fresh eyes saw the
+  // dot on a fighting Gulch and Silver Falls' red 10 with no word, since no shot opened those cards)
+  ['mesa-raided', async () => { CG.mapui.openSite('gulch'); await new Promise(r => setTimeout(r, 200)); const c = document.getElementById('mapCard'); if (!c || c.hidden || !c.textContent.includes('while you were away')) window.__tipMiss = 'raiders got through (the Gulch)'; }],
+  ['mesa-low', async () => { CG.mapui.openSite('falls'); await new Promise(r => setTimeout(r, 200)); const c = document.getElementById('mapCard'); if (!c || c.hidden || !c.textContent.includes('under half strength')) window.__tipMiss = 'vault under half (Silver Falls)'; }],
   ['tarseep-intro', async () => {
     const wait = ms => new Promise(r => setTimeout(r, ms));
     CG.flyTo('tarseep'); for (let i = 0; i < 80 && !(CG.town && CG.game.active === 'tarseep' && CG.town.frames > 5); i++) await wait(100);

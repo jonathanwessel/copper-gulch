@@ -26,7 +26,7 @@ test('8ab (4): every label rate is per second, and a share under the step has no
   const r = badgeRates(19.2, { falls: { income: 10.1 }, sandybend: { income: 9 }, gulch: { income: .18 } });
   assert.equal(r.words.gulch, '');
   for (const w of Object.values(r.words)) assert.ok(w === '' || w.endsWith('/s'), w);
-  assert.equal(coinsCard(r, 'gulch'), '11 a minute'); // the card, in words as cards say rates
+  assert.equal(coinsCard(r, 'gulch'), '+11/min'); // the card, in the label's form (theme 3a: one stat, one form)
   assert.equal(coinsCard(r, 'falls'), r.words.falls); // a label with a rate: the card says the same
 });
 

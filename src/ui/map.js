@@ -8,7 +8,7 @@ import { BUILDINGS, aName } from '../data/buildings.js';
 import { siteInfo, siteState, lockedRules, mapRoutes, makesOf, needsYou, outpostFeeds } from '../core/map.js';
 import { stateWord, stateMark, stateNeeds, stateBar, stateLines, markEl, setMark, planeMark, setPlanes, LOCKED_WORD } from './state.js';
 import { foundTown } from '../core/empire.js';
-import { fmt, fmtLive, splitLive, vaultCount, rateShort, rateWords, HITS_LEFT } from './format.js';
+import { fmt, fmtLive, splitLive, vaultCount, rateShort, HITS_LEFT } from './format.js';
 import { heart } from './heart.js';
 import { lostLine, lostToast, retryLine, retryStat } from './lost.js';
 import { capitalOpen, capitalOf, foundCapital } from '../core/capital.js';
@@ -48,8 +48,10 @@ export function badgeRates(total, infos) {
 }
 /* A town card's Coins row: the words its label shows (clarity fix 8f, one number one way). */
 export const coinsStat = (rates, id) => rateShort(rates.nums[id] || '0');
-/* The card's Coins: as its label, or in words when the label has none ("11 a minute", clarity fix 8ab). */
-export const coinsCard = (rates, id) => (rates.words[id] === '' ? rateWords(rates.nums[id]) : coinsStat(rates, id));
+/* The card's Coins: as its label writes it, in the label's form when the label has none too ("+11/min"). Theme 3a
+   (2026-12-03): the words form of clarity fix 8ab put "49 a minute" on an outpost's card beside "+350/s" on every
+   other card, one stat in two forms. */
+export const coinsCard = (rates, id) => coinsStat(rates, id);
 /* A town's vault on its map card: Full, or the hits left as its Vault sheet counts them (review of 2026.11.20-3:
    "20 / 20 hits" read as a score). */
 /* The vault's or stockpile's stat on a map card and in its sheet: one name for one stat (clarity fix 8d: "Stockpile can
@@ -742,6 +744,8 @@ export function mountMap(root, game, view, shell) {
       // raiders that got through while away lead the card too, under the waves' line: the label's red dot says only that
       // something is wrong (clarity fix 8ab: the dot beside "Wave in 0:20" with its cause at the card's foot)
       else if (info.alert === 'raided') kids.push(el('p', 'warn state', 'Raiders got through to the ' + store.toLowerCase() + ' here while you were away.'));
+      // a low vault leads it too, as the red heart number above says (theme 3a: at the card's foot it sat far from the red 10)
+      else if (info.alert === 'vault') kids.push(el('p', 'warn state', 'The ' + store.toLowerCase() + ' is under half strength.'));
       const vs = stat(HITS_LEFT, vaultHits(t), info.alert === 'vault' ? 'low' : ''); vs.querySelector('b').prepend(heart(), ' '); // the wave bar's heart (review of 2026.11.20-15)
       grid.append(vs, sendsOnly(info) ? stat('Goods', 'Sent to ' + shortOf(game.active)) : stat('Coins', coinsCard(rates, id)));
       // a town playing back up to try a lost wave again: the wave and when, as a third box (retryStat, clarity fix 8av)
@@ -761,7 +765,7 @@ export function mountMap(root, game, view, shell) {
       { const n = patrolHere(game, id); if (n) kids.push(el('p', 'uses airline', patrolLine(n))); }
       if (info.alert === 'lost' || info.alert === 'retry' || info.alert === 'retrying') { /* its line leads the card */ }
       else if (info.alert === 'raided') { /* its line leads the card */ }
-      else if (info.alert === 'vault') kids.push(el('p', 'warn', 'The ' + store.toLowerCase() + ' is under half strength.'));
+      else if (info.alert === 'vault') { /* its line leads the card */ }
       else if (info.alert === 'short') {
         // a good shipped in from another town: say which building there to build or upgrade
         const g = info.needs, home = g && GOODS[g].town !== id && game.towns[GOODS[g].town], mk = home && home.def.buildings.find(b => BUILDINGS[b].makes === g);

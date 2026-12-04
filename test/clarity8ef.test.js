@@ -66,8 +66,8 @@ test('8f (5): a town card says its coins the way its map label does', () => {
   const infos = { gulch: { income: 14 }, ridge: { income: 2.5 }, drycreek: { income: .02 } };
   const r = badgeRates(16.52, infos);
   for (const id of ['gulch', 'ridge']) assert.equal(coinsCard(r, id), r.words[id], id);
-  // a share under the last step has no rate on its label, and its card says it in words (clarity fix 8ab)
-  assert.equal(r.words.drycreek, ''); assert.equal(coinsCard(r, 'drycreek'), '1 a minute');
+  // a share under the last step has no rate on its label, and its card says it in the label's form (theme 3a)
+  assert.equal(r.words.drycreek, ''); assert.equal(coinsCard(r, 'drycreek'), '+1/min');
 });
 
 test('8e (3): a full vault with bonuses says Full under Can take, so the number is said once', () => {

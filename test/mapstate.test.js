@@ -68,7 +68,7 @@ test('a town away with no tower waits for the player, in red', () => {
   const g = newGame('ms3'); winOutpost(g, g.town);
   const s = siteState(g, 'gulch');
   assert.equal(s.state, 'wait'); assert.equal(stateWord(s), 'Waiting'); assert.equal(stateNeeds(s), true);
-  assert.equal(stateLines(s)[0], 'Wave 1 waits until you go there.');
+  assert.equal(stateLines(s)[0], 'Tap Play to start wave 1.');
   assert.equal(siteState(g, 'ridge'), null, 'a place not open has no state');
 });
 

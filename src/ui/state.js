@@ -64,7 +64,8 @@ export function stateLines(s, { lost = false } = {}) {
   else if (s.state === 'raids') out.push('Next raid in ' + clock(s.timer) + '.');
   // a town away with no tower: its clock waits until the player goes there, then counts down as in play (waitsAway;
   // clarity fix 8z: "until you build a tower" was untrue, since the clock runs once the town is in play)
-  else if (s.state === 'wait') out.push('Wave ' + s.wave + ' waits until you go there.');
+  // (theme 3a: "Wave 1 waits until you go there." read as a narrator; it names the card's button, as the hold line does)
+  else if (s.state === 'wait') out.push('Tap Play to start wave ' + s.wave + '.');
   else if (s.state === 'hold' && !lost) out.push((s.won ? 'Raids are' : 'Wave ' + s.wave + ' is') + ' on hold. Tap Play, then tap ' + holdWords(s.won).resume + '.'); // the card has Play, the town has Resume waves (clarity fix 8a)
   return out;
 }

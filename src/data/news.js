@@ -3,6 +3,14 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.03-6',
+    lines: [
+      'On the map, a town card now says first why its label has a red dot or a red heart number, right under its waves.',
+      'An outpost card shows its coins the same way as every other card, such as +49/min.',
+      'A place that waits for you now says Tap Play to start wave 1.',
+    ],
+  },
+  {
     v: '2026.12.03-5',
     lines: [
       'Level-20 Mortars and Tesla Coils now look different from far away. A Barrage has three red-rimmed barrels, and a Shockwave has dark rings on the ground round its pit.',
