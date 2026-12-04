@@ -79,6 +79,9 @@ async function startGame() {
     // a screen point for a 3D target (a plot, a stone pad, a tower or the vault), for the spotlights
     const locate = tg => !CG.town ? null : tg.plot ? CG.town.project(tg.plot) : tg.spot !== undefined ? CG.town.projectSpot(tg.spot)
       : tg.tower !== undefined ? CG.town.projectSpot(tg.tower) : tg.foe !== undefined ? CG.town.projectFoe(tg.foe) : tg.worker !== undefined ? CG.town.projectWorker(tg.worker) : tg.vault ? CG.town.projectPoint(b.vault[0], .6, b.vault[1]) : tg.air ? CG.town.projectAir() : null;
+    // a tip card's raider selected on the board while the card is open ({ foe }), or null to clear it when no card of
+    // the play screen holds the selection (src/ui/coach.js, clarity fix 8bd item 3)
+    locate.show = tg => { if (!CG.town) return; if (tg) CG.town.select(tg); else if (!(CG.play && CG.play.current())) CG.town.select(null); };
     // slide the map so a tip card's target lands on a screen point (src/ui/coach.js, clarity fix 10)
     locate.bring = (tg, x, y) => !!CG.town && CG.town.bring(tg, x, y);
     // the Airfield's box on screen ({ x, y, w, h } round its corners), so its spotlight lies on the whole strip

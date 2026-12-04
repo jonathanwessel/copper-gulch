@@ -131,7 +131,7 @@ test('the Jammer has its explainer, spotlit on the Jammer itself, in plain words
   const e = EXPLAINERS.find(x => x.covers.includes('jam'));
   assert.ok(e && e.town === 'radium');
   assert.ok(e.when({ jamOut: 4 }) && !e.when({ jamOut: null }));
-  assert.deepEqual(e.at({ jamOut: 4 }), { foe: 4 });
+  assert.deepEqual(e.at({ jamOut: 4 }), { foe: 4, reach: true });
   assert.deepEqual(textIssues(e.text), []);
   assert.ok(e.text.includes(JAM.seconds + ' seconds'));
   assert.doesNotMatch(e.text, /is coming/, 'what it does, not a story (clarity fix 8aw)');

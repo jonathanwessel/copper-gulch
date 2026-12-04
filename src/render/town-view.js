@@ -59,8 +59,10 @@ export function startTownView(canvas, game, { onTap = () => {}, onFrame = () => 
       rig.setView(top, cover, low, beside);
       const tg = selection.target, B = town.def.board;
       if (!tg) return;
-      // a raider: the map slides only when it walks under the card, so its ring stays in sight (it never chases it)
-      if (tg.foe !== undefined) { const u = battle.foes.get(tg.foe); if (u) rig.keep({ x: u.obj.position.x, y: u.obj.position.y + .4, z: u.obj.position.z }, 'f' + tg.foe, 0); return; }
+      // a raider: the map slides only when it walks under the card, so its ring stays in sight (it never chases it); a
+      // Jammer's reach circle stays in view too, as a tower's does (clarity fix 8bd item 2, decided in the open: the circle
+      // is what its card is about, which towers it can jam, and it ran under the card and the goods strip)
+      if (tg.foe !== undefined) { const u = battle.foes.get(tg.foe); if (u) rig.keep({ x: u.obj.position.x, y: u.obj.position.y + .4, z: u.obj.position.z }, 'f' + tg.foe, selection.jamReach || 0); return; }
       // a building's workers by the road: kept clear of the card like a raider (smoke, 2026.11.22-11: a worker target
       // fell through to the pads and threw every frame)
       if (tg.worker !== undefined) { const p = board.militia.points().find(q => q.id === tg.worker); if (p) rig.keep({ x: p.x, y: .3, z: p.z }, 'w' + tg.worker, 0); return; }

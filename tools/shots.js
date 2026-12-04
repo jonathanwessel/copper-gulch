@@ -598,6 +598,9 @@ const RADIUM = [
     await new Promise(r => setTimeout(r, 400));
     const cc = document.querySelector('.coachcard'), gl = document.getElementById('goal');
     if (cc && gl && !gl.hidden && cc.offsetParent !== null) { const a = cc.getBoundingClientRect(), b = gl.getBoundingClientRect(); if (a.left < b.right && b.left < a.right && a.top < b.bottom - 1 && b.top < a.bottom) { const m = 'the Jammer tip card covers the Goal strip by ' + Math.round(b.bottom - a.top) + ' px'; setTimeout(() => { throw new Error(m); }); } }
+    // its reach circle shows round the spotlit Jammer while the tip is open (clarity fix 8bd item 3)
+    const tg = CG.coach.target(), sl = CG.town.selection;
+    if (CG.coach.current === 'jammer' && !(tg && sl.target && sl.target.foe === tg.foe && sl.range.visible && sl.jamReach > 0)) setTimeout(() => { throw new Error('the Jammer tip shows no reach circle round its Jammer'); });
   }],
   ['radium-jam-card', async () => {
     CG.coach.dismiss(); CG.coach.wake(false); const f = CG.game.town.waves.foes.find(x => x.kind === 'jammer' && x.hp > 0); if (f) CG.play.openFoe(f.id);
@@ -605,6 +608,13 @@ const RADIUM = [
     await new Promise(r => setTimeout(r, 300));
     const sel = CG.town.selection, { JAM } = await import(new URL('src/data/foes.js', location.href).href);
     if (f && !(sel && sel.range.visible && Math.abs(sel.range.scale.x - JAM.reach) < 1e-6 && sel.jamReach === JAM.reach)) setTimeout(() => { throw new Error('a selected Jammer shows no reach circle'); });
+    // and the map keeps that circle in view, clear of the card and the goods strip, as a tower's (clarity fix 8bd item 2:
+    // it ran under both). Read after the map has had time to slide
+    await new Promise(r => setTimeout(r, 1500));
+    const card = document.getElementById('card').getBoundingClientRect(), gs = document.getElementById('goodsStrip'), gr = gs && !gs.hidden ? gs.getBoundingClientRect() : null, g = sel.group.position;
+    const under = [];
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, p = CG.town.projectPoint(g.x + Math.cos(a) * JAM.reach, .05, g.z + Math.sin(a) * JAM.reach); if (!p) continue; const inR = r => r && p.x > r.left + 2 && p.x < r.right - 2 && p.y > r.top + 2 && p.y < r.bottom - 2; if (inR(card) || inR(gr)) under.push(i); }
+    if (f && under.length) { const m = 'the circle of the selected Jammer runs under its card or the goods strip at ' + under.length + ' of 8 points'; setTimeout(() => { throw new Error(m); }); }
   }],
   ['radium-jam', async () => {
     const t = CG.game.town, j = t.waves.foes.find(x => x.kind === 'jammer' && x.hp > 0);
@@ -752,6 +762,20 @@ async function shotNow(pg, f, size) {
     return under ? id + ' under ' + (under.id || under.className) : '';
   });
   if (hid) errs.push(size + ': ' + path.basename(f) + ' the goal names ' + hid);
+  // a building's pill never lies on the selected tower, its pad's rim up to its top (clarity fix 8be item 1: a "10" on
+  // the selected Tesla Coil's foot, inside its ring, read as the coil's level in fork-tesla, fork-sky and fork-ground)
+  const onSel = await pg.evaluate(() => {
+    // the box measured here, from the view alone (not the game's own selBox), so a build without the rule reads red
+    const id = CG.play && CG.play.current(); if (!id || !id.startsWith('spot:') || !CG.town) return '';
+    const i = +id.slice(5), sp = CG.game.town.def.board.spots[i], top = CG.town.projectSpot(i); if (!sp || !top) return '';
+    const b = { l: top.x, r: top.x, t: top.y, b: top.y };
+    // grown by 10 px after: a pill touching the tower reads as its level too (fresh-eyes read of 2026.12.03-5)
+    for (let k = 0; k < 8; k++) { const q = CG.town.projectPoint(sp[0] + Math.cos(k * Math.PI / 4) * .72, .1, sp[1] + Math.sin(k * Math.PI / 4) * .72); if (q) { b.l = Math.min(b.l, q.x); b.r = Math.max(b.r, q.x); b.t = Math.min(b.t, q.y); b.b = Math.max(b.b, q.y); } }
+    b.l -= 10; b.r += 10; b.t -= 10; b.b += 10;
+    const on = [...document.querySelectorAll('.tags .tag:not([hidden]):not(.goaltag)')].find(n => { const r = n.getBoundingClientRect(); return r.width > 0 && r.left < b.r && r.right > b.l && r.top < b.b && r.bottom > b.t; });
+    return on ? (on.dataset.plot || '?') + ' "' + on.textContent.trim() + '"' : '';
+  });
+  if (onSel) errs.push(size + ': ' + path.basename(f) + ' a pill on the selected tower: ' + onSel);
   // on the map, a label that is fighting or needs you never shows its name alone or hides (where its place is on screen
   // and clear of the card) while a quiet outpost's label shows in full (clarity fix 8ad: Iron Ridge's "Fighting" alone
   // beside Dry Creek's full label between raids; seen red on the build before the fix in map-states, map-raids and map-capital)

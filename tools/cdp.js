@@ -119,8 +119,9 @@ async function launch(opts = {}) {
         $$eval(sel, fn) { return page.evaluate(`(${fn})([...document.querySelectorAll(${JSON.stringify(sel)})])`); },
         click(sel) { return page.evaluate(`document.querySelector(${JSON.stringify(sel)}).click()`); },
         keyboard: { async press(key) { for (const type of ['keyDown', 'keyUp']) await s.send('Input.dispatchKeyEvent', { type, key, code: key.length === 1 ? 'Key' + key.toUpperCase() : key, text: type === 'keyDown' && key.length === 1 ? key : undefined }); } },
-        async screenshot({ path: file, fullPage } = {}) {
-          const r = await s.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: !!fullPage });
+        // clip: { x, y, width, height, scale } in CSS pixels, a part of the page enlarged (tools/fork-look.js)
+        async screenshot({ path: file, fullPage, clip } = {}) {
+          const r = await s.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: !!fullPage, ...(clip ? { clip: { scale: 1, ...clip } } : {}) });
           const buf = Buffer.from(r.data, 'base64'); if (file) fs.writeFileSync(file, buf); return buf;
         },
         on(ev, cb) {

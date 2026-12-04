@@ -566,7 +566,8 @@ export const EXPLAINERS = [
     // "stops", "spark" and "Jammed" read as three things, and "Towers farther away are not hit" said it twice)
     // what it does, not a story (clarity fix 8aw: "A Jammer is coming down the road" read as a narrator)
     text: 'Each Jammer sends out a green pulse every ' + JAM.every + ' seconds. Towers close to it are jammed and stop firing for ' + JAM.seconds + ' seconds.',
-    when: h => h.jamOut != null, at: h => (h.jamOut != null ? { foe: h.jamOut } : null),
+    // reach: its reach circle shows round it while the card is open (clarity fix 8bd item 3)
+    when: h => h.jamOut != null, at: h => (h.jamOut != null ? { foe: h.jamOut, reach: true } : null),
   },
   {
     id: 'sb-welcome', town: 'sandybend', now: 1, covers: ['welcome:sandybend'],

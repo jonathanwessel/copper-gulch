@@ -3,6 +3,16 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.03-5',
+    lines: [
+      'Level-20 Mortars and Tesla Coils now look different from far away. A Barrage has three red-rimmed barrels, and a Shockwave has dark rings on the ground round its pit.',
+      'A Sky Hunter Tesla Coil has a wide gold ring, and a Ground Strike has glowing cracks in the sand round it.',
+      'A jammed tower wears a green bubble on its head until it fires again.',
+      'Tap a Jammer, or read its tip, and the map keeps its green circle in view, so you see which towers it can reach.',
+      'A level number no longer sits on the tower you tapped. A Shockwave shell throws out a darker ring of dust.',
+    ],
+  },
+  {
     v: '2026.12.03-4',
     lines: [
       'A tower card now shows every upgrade the tower picked, side by side under its level, such as Siege Mortar and Shockwave.',

@@ -277,7 +277,10 @@ export function makeTower(type, br, lvl, fk = null) {
   const base = part(k => {
     if (type === 'crossbow') { for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.box(sx * .26, 0, sz * .26, .07, .5, .07, 'wood', { rz: -sx * .06, rx: sz * .06 }); k.box(0, .2, 0, .58, .04, .04, 'woodD', { rz: .4 }); k.box(0, .5, 0, .66, .07, .66, 'woodL'); for (let i = 0; i < 6; i++) k.box(-.28 + i * .112, .57, .3, .05, .12, .05, 'woodD'); }
     else if (type === 'mortar') { k.cyl(0, 0, 0, .36, .08, 'woodD', { seg: 10 }); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; k.ball(Math.cos(a) * .36, .1, Math.sin(a) * .36, .1, 'sand', { sy: .55, ry: -a }); }
-      k.box(-.06, .08, 0, .22, .12, .3, 'woodD'); if (br === 'b') k.box(.18, .08, .18, .1, .1, .1, 'paintR'); }
+      k.box(-.06, .08, 0, .22, .12, .3, 'woodD'); if (br === 'b') k.box(.18, .08, .18, .1, .1, .1, 'paintR');
+      // Shockwave: two dark rings on the ground round the sandbags, like the ring its shells throw out (clarity fix 8bb2
+      // item 1: from the home view its bell read as a hole, the same as a Mortar with no fork)
+      if (fk === 'b') for (const rr of [.6, .74]) k.torus(0, .01, 0, rr, .028, 'ink', { rx: Math.PI / 2, ts: 28 }); }
     else if (type === 'cannon') { k.cyl(0, 0, 0, .36, .3, 'stone', { r2: .32, seg: 10, jit: .1 }); for (let i = 0; i < 8; i++) k.box(Math.cos(i * .785) * .3, .3, Math.sin(i * .785) * .3, .12, .1, .12, 'stoneL', { ry: -i * .785 }); }
     else if (type === 'frost') { k.cyl(0, 0, 0, .3, .12, 'stoneL', { seg: 6 }); k.cyl(0, .12, 0, .14, .42, 'stone', { r2: .1, seg: 6 }); k.cyl(0, .54, 0, .2, .05, 'glowI', { seg: 6, mat: 'glow' });
       // the level-20 fork: Blizzard three tall white shards leaning out round the pillar under a wide pale ring; Cold Snap
@@ -302,7 +305,14 @@ export function makeTower(type, br, lvl, fk = null) {
       // the level-20 fork (2026.12.03): Ground Strike three thick copper rods leaning out from the mast into the ground,
       // each ending in a glowing pool on the sand (read from above as a three-legged star round the foot); Sky Hunter's
       // ring is on the head
-      if (fk === 'b') for (let i = 0; i < 3; i++) { const a = i * 2.094 + 1.2, c = Math.cos(a), sn = Math.sin(a); k.cyl(c * .5, 0, sn * .5, .045, .67, 'copper', { seg: 8, mat: 'metal', rz: c * .73, rx: -sn * .73 }); k.cyl(c * .5, 0, sn * .5, .1, .03, 'glowI', { seg: 10, mat: 'glow' }); } }
+      // (clarity fix 8be item 6: the glowing pools at the rods' feet read as the Storm Coil's balls from the home view, so
+      // each rod ends in a glowing crack bent like a bolt across the sand, a three-armed star that only this side has)
+      if (fk === 'b') for (let i = 0; i < 3; i++) {
+        const a = i * 2.094 + 1.2, c = Math.cos(a), sn = Math.sin(a), b2 = a + .35;
+        k.cyl(c * .5, 0, sn * .5, .045, .67, 'copper', { seg: 8, mat: 'metal', rz: c * .73, rx: -sn * .73 });
+        k.box(c * .44, .005, sn * .44, .34, .02, .075, 'glowI', { ry: -a, mat: 'glow' });
+        k.box(c * .6 + Math.cos(b2) * .13, .005, sn * .6 + Math.sin(b2) * .13, .28, .02, .06, 'glowI', { ry: -b2, mat: 'glow' });
+      } }
     else { for (let i = 0; i < 10; i++) { const a = i / 10 * 6.28; k.ball(Math.cos(a) * .3, .07 + (i % 2) * .02, Math.sin(a) * .3, .1, 'sand', { sy: .6, ry: a }); } k.cyl(0, 0, 0, .06, .4, 'iron', { seg: 6 }); for (const a of [0, 2.1, 4.2]) k.box(Math.cos(a) * .12, 0, Math.sin(a) * .12, .03, .3, .03, 'iron', { rz: Math.cos(a) * .4, rx: -Math.sin(a) * .4 }); }
     if (gold) k.cyl(0, .02, 0, type === 'crossbow' ? .4 : .38, .04, 'gold', { seg: 10, mat: 'metal' });
     if (lvl >= 6) for (let i = 0; i < 3; i++) k.box(-.2 + i * .2, 0, .42, .06, .06, .06, 'gold', { mat: 'metal' });
@@ -334,8 +344,10 @@ export function makeTower(type, br, lvl, fk = null) {
     const r = br === 'a' ? .17 : .14;
     // the level-20 fork (2026.12.02-7): Barrage three thin barrels side by side on one iron bed; Shockwave one fat barrel
     // flared at the mouth like a bell, with two iron bands
-    if (fk === 'a') { k.box(-.02, -.06, 0, .3, .06, .44, 'iron', { mat: 'metal' }); for (const z of [-.14, 0, .14]) { k.cyl(0, 0, z, .085, .4, 'black', { r2: .095, rz: -.5, seg: 10, mat: 'metal' }); k.cyl(.17, .3, z, .1, .04, 'iron', { rz: -.5, seg: 10, mat: 'metal' }); } }
-    else if (fk === 'b') { k.cyl(0, 0, 0, .2, .44, 'black', { r2: .29, rz: -.5, seg: 14, mat: 'metal' }); for (const u of [.08, .22]) k.cyl(u * .48, u * .88, 0, .235 + u * .2, .045, 'iron', { rz: -.5, seg: 14, mat: 'metal' }); }
+    // (clarity fix 8bb2 item 1: from the home view the three barrels read as one black block, so they stand apart and each
+    // mouth has a red rim, three red dots in a row; Shockwave's bell has a copper rim, a bright ring where a hole read)
+    if (fk === 'a') { k.box(-.02, -.06, 0, .3, .06, .68, 'iron', { mat: 'metal' }); for (const z of [-.25, 0, .25]) { k.cyl(0, 0, z, .085, .4, 'black', { r2: .095, rz: -.5, seg: 10, mat: 'metal' }); k.cyl(.17, .3, z, .115, .05, 'paintR', { rz: -.5, seg: 10 }); } }
+    else if (fk === 'b') { k.cyl(0, 0, 0, .2, .44, 'black', { r2: .29, rz: -.5, seg: 14, mat: 'metal' }); for (const u of [.08, .22]) k.cyl(u * .48, u * .88, 0, .235 + u * .2, .045, 'iron', { rz: -.5, seg: 14, mat: 'metal' }); k.cyl(.205, .375, 0, .3, .05, 'copper', { rz: -.5, seg: 14, mat: 'metal' }); }
     else { k.cyl(0, 0, 0, r, .42, 'black', { r2: r * 1.1, rz: -.5, seg: 12, mat: 'metal' }); k.cyl(0, 0, 0, r * 1.25, .06, 'iron', { rz: -.5, seg: 12, mat: 'metal' }); }
     for (const sz of [-1, 1]) k.cyl(-.04, -.02, sz * .15, .05, .03, 'iron', { rx: Math.PI / 2, seg: 8 });
     if (gold && !fk) k.cyl(.17, .3, 0, r * 1.18, .04, 'gold', { rz: -.5, seg: 12, mat: 'metal' });
@@ -350,7 +362,8 @@ export function makeTower(type, br, lvl, fk = null) {
     if (br === 'b') k.cone(0, .12, 0, .035, .42, 'iron', { seg: 6, mat: 'metal' });
     // Sky Hunter: a wide gold ring on four spokes round the ball and three spikes leaning out at the sky (from above a
     // wheel round the light)
-    if (fk === 'a') { k.torus(0, .0, 0, .34, .03, 'gold', { rx: Math.PI / 2, mat: 'metal', ts: 18 }); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + .4; k.box(Math.cos(a) * .25, 0, Math.sin(a) * .25, .2, .02, .02, 'gold', { ry: -a, mat: 'metal' }); } for (let i = 0; i < 3; i++) { const a = i * 2.094 + .2; k.cone(Math.cos(a) * .3, .02, Math.sin(a) * .3, .03, .3, 'iron', { seg: 5, mat: 'metal', rz: -Math.cos(a) * .5, rx: Math.sin(a) * .5 }); } }
+    // (clarity fix 8be item 6: wider and thicker, so the gold wheel reads from the home view)
+    if (fk === 'a') { k.torus(0, .0, 0, .46, .05, 'gold', { rx: Math.PI / 2, mat: 'metal', ts: 24 }); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + .4; k.box(Math.cos(a) * .3, 0, Math.sin(a) * .3, .3, .03, .03, 'gold', { ry: -a, mat: 'metal' }); } for (let i = 0; i < 3; i++) { const a = i * 2.094 + .2; k.cone(Math.cos(a) * .42, .02, Math.sin(a) * .42, .035, .34, 'iron', { seg: 5, mat: 'metal', rz: -Math.cos(a) * .5, rx: Math.sin(a) * .5 }); } }
     if (lvl >= 6) for (let i = 0; i < 5; i++) { const a = i * 1.2566; k.cone(Math.cos(a) * .15, .0, Math.sin(a) * .15, .025, .1, 'copper', { seg: 4, mat: 'metal' }); }
   }, { cast: false }));
   else {

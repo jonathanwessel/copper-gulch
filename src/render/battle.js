@@ -42,7 +42,12 @@ const FX = {
   jamspark: new THREE.MeshBasicMaterial({ color: '#b8ffc4', transparent: true, depthWrite: false }),
   mark: new THREE.MeshBasicMaterial({ color: '#2a1408', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, fog: false }),
   // a Shockwave shell's ring of dust thrown out along the ground (the Mortar's fork, 2026.12.02-7)
-  dust: new THREE.MeshBasicMaterial({ color: '#e9d3a8', transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+  // dark, with a pale ring just inside it, so it reads on the Gulch's pale sand and the Mesa's red ground alike (clarity fix
+  // 8bb2 item 3: the pale ring alone barely showed on the Gulch's ground)
+  dust: new THREE.MeshBasicMaterial({ color: '#5a3a20', transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+  dustpale: new THREE.MeshBasicMaterial({ color: '#f4e6c6', transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+  // a jammed tower's static: a green bubble round its head, pulsing, for as long as it is jammed (clarity fix 8bd item 1)
+  jambubble: new THREE.MeshBasicMaterial({ color: '#7dff9a', transparent: true, opacity: .34, depthWrite: false }),
   fire: new THREE.MeshBasicMaterial({ color: '#ff8a2a', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, fog: false }),
 };
 // which geometry and material each kind of effect uses; fading kinds get their own material per pooled mesh
@@ -51,13 +56,15 @@ const KINDS = {
   ring: ['ring', 'frost', true], boom: ['boom', 'boom', true], cloud: ['cloud', 'cloud', true],
   shell: ['shell', 'ball', false], mark: ['mark', 'mark', true], rocket: ['rocket', 'rocket', false], trail: ['cloud', 'trail', true],
   spark: ['spark', 'spark', true], jamring: ['ring', 'jam', true], jamspark: ['spark', 'jamspark', true],
-  dustring: ['ring', 'dust', true],
+  dustring: ['ring', 'dust', true], dustpale: ['ring', 'dustpale', true],
+  // never taken from the pool (each tower has its own, this.bubbles): here so the warm-up builds its shader
+  jambubble: ['bubble', 'jambubble', false],
 };
 const GEO = {
   bolt: new THREE.BoxGeometry(.32, .03, .03), ball: new THREE.IcosahedronGeometry(.08, 1), boom: new THREE.IcosahedronGeometry(1, 1),
   ring: new THREE.RingGeometry(.9, 1, 32).rotateX(-Math.PI / 2), flask: new THREE.IcosahedronGeometry(.07, 0), cloud: new THREE.IcosahedronGeometry(1, 1),
   shell: new THREE.IcosahedronGeometry(.19, 1), mark: new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2), // a dark spot that grows as the shell falls, like its shadow (review of 2026.11.20-15: a red ring had no explainer and cut the Mortar's ring)
-  fire: new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2),
+  fire: new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), bubble: new THREE.IcosahedronGeometry(1, 2),
   spark: new THREE.BoxGeometry(.045, .045, 1), // a unit length along z, stretched and pointed down each leg of a spark
   rocket: new THREE.ConeGeometry(.06, .3, 6).rotateX(Math.PI / 2), // nose along +z, so lookAt points it where it flies
 };
@@ -116,6 +123,9 @@ export class Battle {
     });
     this.group.add(mergeStatic(pads, { cast: false })); pads.forEach(disposeTree);
     this.fires = []; // pooled discs for burning ground
+    // a jammed tower's bubble, one per tower spot, made the first time it is jammed (clarity fix 8bd item 1: its ring and
+    // crackle in the Jammer's own green read as the Jammer's, and the ring seemed to sit off the tower)
+    this.bubbles = new Map();
     this.staged = []; // bosses that reached a stage since the last frame
     this.off = [
       game.bus.on('shot', e => { if (e.town === this.town.id) this.shot(e); }),
@@ -381,6 +391,17 @@ export class Battle {
     if (bk !== this.baseKey) { this.baseKey = bk; this.mergeBases(loose); }
     // a jammed tower crackles green over its head until it fires again (part 2b): a short spark now and then
     const jammed = new Set(this.town.towers.filter(x => jamLeft(x) > 0).map(x => x.spot));
+    FX.jambubble.opacity = .3 + .1 * Math.sin(t * 9); // the tower shows through it (fresh-eyes read of 2026.12.03-5: at .46 it hid the tower)
+    for (const [spot, m] of this.bubbles) if (m.visible && !(jammed.has(spot) && this.towers.has(spot))) m.visible = false;
+    for (const spot of jammed) {
+      const tw = this.towers.get(spot); if (!tw) continue;
+      let m = this.bubbles.get(spot);
+      if (!m) { m = new THREE.Mesh(GEO.bubble, FX.jambubble); m.renderOrder = 2; m.visible = false; this.group.add(m); this.bubbles.set(spot, m); }
+      if (!m.visible) { m.visible = true; this.drawn.jambubble = (this.drawn.jambubble || 0) + 1; }
+      // round the tower's head: a third of a pad wide, a little higher than the head's middle
+      const o = tw.obj, hy = o.position.y + o.userData.head.position.y * o.scale.y;
+      m.position.set(o.position.x, hy + .12, o.position.z); m.scale.setScalar(.42 + .03 * Math.sin(t * 9));
+    }
     for (const [spot, tw] of this.towers) {
       // and a green ring throbs on the ground round its base (fresh-eyes read of part 2b: nothing on the map showed it)
       if (jammed.has(spot) && (tw.throb = (tw.throb || 0) + dt) > .45 && this.fx.length < 110) { tw.throb = 0; const r = this.add('jamring', { life: .45, ring: .55 }); r.mesh.position.set(tw.obj.position.x, .1, tw.obj.position.z); }
@@ -418,7 +439,7 @@ export class Battle {
       if (f.then === 'boom') this.add('boom', { life: .3, grow: .55, op: .85 }, after).mesh.position.copy(f.to);
       if (f.then === 'bigboom' || f.then === 'shock') this.add('boom', { life: .4, grow: (f.splash || 1.3) * .75, op: .9 }, after).mesh.position.copy(f.to);
       // Shockwave: a ring of dust runs out over the blast, the raiders in it thrown back
-      if (f.then === 'shock') { const r = this.add('dustring', { life: .55, ring: (f.splash || 1.3) * 1.1 }, after); r.mesh.position.set(f.to.x, .1, f.to.z); }
+      if (f.then === 'shock') for (const [k2, m] of [['dustring', 1.1], ['dustpale', .92]]) { const r = this.add(k2, { life: .6, ring: (f.splash || 1.3) * m }, after); r.mesh.position.set(f.to.x, .1, f.to.z); }
       if (f.then === 'cloud') this.add('cloud', { life: 1.4, grow: .7, op: .45, flat: true }, after).mesh.position.copy(f.to);
       return false;
     });

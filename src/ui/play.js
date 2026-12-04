@@ -937,6 +937,18 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     for (const e of es) if (e.target === strip) { const sh = strip.hidden ? 0 : Math.round(e.target.getBoundingClientRect().height + 4); if (sh !== stripH) { stripH = sh; ui.style.setProperty('--striph', sh + 'px'); } }
   }) : null;
   if (ro) { ro.observe(document.documentElement); ro.observe(card); ro.observe(strip); const sh = ui.querySelector('#sheet'); if (sh) ro.observe(sh); }
+  /* The open tower's box on screen: its pad's rim (locate.foot) grown up to the tower's top (locate), with a small margin.
+     Null when no tower card is open or there is no 3D view. */
+  function selectedTowerBox() {
+    if (!openId || !openId.startsWith('spot:') || !shell.locate || !shell.locate.foot) return null;
+    const i = +openId.slice(5), f = shell.locate.foot(i); if (!f) return null;
+    // m: a pill touching the tower reads as its level too (fresh-eyes read of 2026.12.03-5), so it keeps a clear gap
+    const top = shell.locate({ spot: i }), m = 14;
+    const l = Math.min(f.x, top ? top.x : f.x), r = Math.max(f.x + f.w, top ? top.x : 0), t = Math.min(f.y, top ? top.y : f.y);
+    return { l: l - m, r: r + m, t: t - m, b: f.y + f.h + m };
+  }
+  // a tag drawn at (px, py), its foot there and its body above, overlaps the box
+  const tagOn = (t, px, py, b) => { const [tw, th] = tagSize.get(t) || [32, 26]; return px - tw / 2 < b.r && px + tw / 2 > b.l && py - th < b.b && py > b.t; };
   let foeAcc = 0, bossAcc = 0;
   let airLit = false; // the Airfield's highlight is on (its sheet is open)
   function frame(dt) {
@@ -955,6 +967,9 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     // in a fight a quiet level pill steps aside while a raider is under it, and stays solid otherwise (review of
     // 2026.11.20-5: pills faded to half all through a wave read as a glitch)
     const foes = ui.classList.contains('fighting') && viewApi.foePoints ? viewApi.foePoints() : null;
+    // the selected tower's place on screen, its pad's rim up to its top: no building's pill lies on it (clarity fix 8be
+    // item 1: a "10" on the selected Tesla Coil's foot, inside its ring, read as the coil's level)
+    const selBox = selectedTowerBox();
     // every write below is made only when the value changes: setting hidden to true on a hidden tag still counts as a
     // change to the page, and two tags did it every frame (Room on the Silver Falls script gate, 2026.11.21-4)
     for (const [id, t] of Object.entries(tag)) {
@@ -987,6 +1002,7 @@ export function mountPlay(root, game, viewApi, shell = {}) {
       // in landscape the Sawmill's lifted tag went under the goal strip, and the goal named a tag no one could see)
       if (p && marked) { const [tw, th] = tagSize.get(t) || [56, 26]; for (const c of coverBoxes) if (c.bar && px - tw / 2 < c.r && px + tw / 2 > c.l && py - th < c.b + 2) py = Math.max(py, c.b + 2 + th); markAt = { x: px, y: py }; }
       if (p) { const [tw, th] = tagSize.get(t) || [56, 26], l = px - tw / 2, r = px + tw / 2, tp = py - th; if (coverBoxes.some(c => !c.n.hidden && l < c.r && r > c.l && tp < c.b && py > c.t)) { if (!t.hidden) t.hidden = true; if (marked) markAt = null; continue; } }
+      if (p && selBox && !marked && tagOn(t, px, py, selBox)) { if (!t.hidden) t.hidden = true; continue; }
       if (t.hidden) t.hidden = false;
       if (p) { const tr = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px) translate(-50%, -100%)`; if (tagTr.get(t) !== tr) { tagTr.set(t, tr); t.style.transform = tr; } }
       // a goal tag kept on screen points its stem at its building, or an arrow its way when the building is off screen
@@ -1068,7 +1084,7 @@ export function mountPlay(root, game, viewApi, shell = {}) {
   // a toast about this town's own things goes with it, so it never shows in the next place (review of 2026.11.23-6: Iron
   // Ridge's "New research" toast in Pine Hollow, over its Research sheet)
   const destroy = () => { dropToasts('here'); if (ro) ro.disconnect(); for (const off of offs) off(); ui.remove(); const lc = document.getElementById('lostCard'); if (lc) lc.remove(); };
-  return { frame, open, openSpot, openFoe, openWorker, close, current: () => openId, el: ui, sheets, openGoods, strip, openMenu, openResearch, openPerks, openAuto, openArms, openIncome, openVault, openWave, openPlaces, openCapital, openAirfield, destroy };
+  return { frame, open, openSpot, openFoe, openWorker, close, current: () => openId, selBox: selectedTowerBox, el: ui, sheets, openGoods, strip, openMenu, openResearch, openPerks, openAuto, openArms, openIncome, openVault, openWave, openPlaces, openCapital, openAirfield, destroy };
 }
 
 /* Toasts wait their turn: one at a time, at most three waiting (the oldest goes), and a line already showing or

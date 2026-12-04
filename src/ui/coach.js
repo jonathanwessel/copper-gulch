@@ -123,6 +123,10 @@ const SPEAKER = '<svg viewBox="0 0 16 16" width="22" height="22" aria-hidden="tr
 export function startCoach({ game, town, root, locate = () => null, pause = () => {}, onSeen = () => {}, onGo = () => {}, off = false, speech = null, readAuto = () => false, spaced = true }) {
   const seen = game.shared.seen || (game.shared.seen = {});
   let cur = null, wait = 1.2, acc = 0;
+  // a spotlit raider whose tip is about its reach (the Jammer) is selected on the board while its card is open, so its
+  // reach circle shows round it (clarity fix 8bd item 3: the tip said "close to it" and nothing showed how close)
+  let ringed = null;
+  const ring = tg => { const k = tg && tg.reach && tg.foe != null ? tg.foe : null; if (k === ringed) return; ringed = k; if (locate.show) locate.show(k != null ? { foe: k } : null); };
   const layer = el('div', 'coach'); layer.hidden = true; layer.id = 'coach';
   const hole = el('div', 'hole'), card = el('div', 'coachcard'), title = el('b'), text = el('p'), ok = el('button', 'btn primary', 'Got it');
   const go = el('button', 'btn primary', ''), btns = el('div', 'coachbtns'), head = el('div', 'coachhead'), speak = el('button', 'btn speak');
@@ -171,6 +175,7 @@ export function startCoach({ game, town, root, locate = () => null, pause = () =
   }
   function place() {
     const h = helper(town, game), target = cur.e.at ? cur.e.at(h) : null;
+    ring(target);
     let r = null;
     if (target && target.el) { const n = document.querySelector(target.el); if (n && n.offsetParent !== null) { const b = n.getBoundingClientRect(); r = { x: b.left - 6, y: b.top - 6, w: b.width + 12, h: b.height + 12 }; } }
     else if (target) {
@@ -249,12 +254,12 @@ export function startCoach({ game, town, root, locate = () => null, pause = () =
     },
     dismiss() {
       if (!cur) return;
-      hush(); seen[cur.e.id] = true; cur = null; layer.hidden = true; pause(false); wait = 1.2; onSeen();
+      hush(); seen[cur.e.id] = true; cur = null; layer.hidden = true; pause(false); wait = 1.2; ring(null); onSeen();
     },
     /* Mark every card seen (for players who know the game, and for tools). */
     skipAll() { for (const e of EXPLAINERS) seen[e.id] = true; api.dismiss(); },
     /* Take the cards down without marking the open one seen (switching towns); it shows again later. */
-    destroy() { off = true; hush(); offSpeech(); if (cur) { cur = null; pause(false); } layer.remove(); },
+    destroy() { off = true; hush(); offSpeech(); if (cur) { cur = null; pause(false); } ring(null); layer.remove(); },
     /* What the open card spotlights ({ plot }, { spot }, { el }...), or null (for the tools). */
     target: () => (cur && cur.e.at ? cur.e.at(helper(town, game)) : null),
     /* Turn the cards on or off for a run started with ?coach=off (for the tools: the Ridge shots open one card). */

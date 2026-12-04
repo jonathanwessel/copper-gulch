@@ -2278,11 +2278,13 @@ async function run() {
         Object.assign(t.waves, { phase: 'wave', timer: 999, queue: [] });
         const foe = (id, kind, s, more = {}) => ({ id, kind, lane: 0, hp, max: hp, s, slow: 0, slowT: 0, frozenT: 0, poison: 0, poisonT: 0, rot: 0, eat: 0, brittle: 0, ...more });
         t.waves.foes.push(foe(9501, 'raider', 44), foe(9502, 'jammer', 45, { jamCd: .3 }), foe(9503, 'jammer', 30, { jamCd: 99, frozenT: 1e9 }));
-        const rings = v.fxDrawn('jamring'), sparks = v.fxDrawn('jamspark');
+        const rings = v.fxDrawn('jamring'), sparks = v.fxDrawn('jamspark'), bubbles = v.fxDrawn('jambubble');
         const jams = []; const off = CG.game.bus.on('jam', e => { if (e.foe === 9502) jams.push(e.spots); });
         for (let i = 0; i < 30 && !jams.length; i++) await wait(100);
         off(); out.spots = jams[0] || []; await wait(500);
-        out.ring = v.fxDrawn('jamring') - rings; out.crackle = v.fxDrawn('jamspark') - sparks;
+        out.ring = v.fxDrawn('jamring') - rings; out.crackle = v.fxDrawn('jamspark') - sparks; out.bubble = v.fxDrawn('jambubble') - bubbles;
+        // each jammed tower wears its bubble, round its own head (clarity fix 8bd item 1): the farthest bubble from its tower
+        out.bubbleOff = Math.max(0, ...out.spots.map(s => { const m = v.battle.bubbles.get(s), o = v.battle.towers.get(s); return m && m.visible && o ? Math.hypot(m.position.x - o.obj.position.x, m.position.z - o.obj.position.z) : 99; }));
         out.jammed = t.towers.filter(x => D.jamLeft(x) > 0).map(x => x.spot);
         if (out.spots.length) {
           CG.play.openSpot(out.spots[0]); await wait(400);
@@ -2310,6 +2312,7 @@ async function run() {
       else {
         if (!(r.ring >= 1)) bad.push(name + ': no green ring drawn for the pulse');
         if (!(r.crackle >= 2)) bad.push(name + ': no crackle on the jammed towers (' + r.crackle + ' sparks)');
+        if (!(r.bubble >= 1) || !(r.bubbleOff < .05)) bad.push(name + ': a jammed tower wears no bubble round its head (' + r.bubble + ' drawn, ' + r.bubbleOff + ' off its tower)');
         if (!r.row || !/^Jammed Fires again in [1-3] sec$/.test(r.row)) bad.push(name + ': the jammed tower\'s card has no Jammed row ' + JSON.stringify(r.row));
         if (r.first !== r.row) bad.push(name + ': the Jammed row is not the card\'s first ' + JSON.stringify(r.first));
         if (r.after) bad.push(name + ': the Jammed row stayed after the jam ended');
