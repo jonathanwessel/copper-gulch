@@ -139,11 +139,11 @@ test('the save keeps the shares, and an older save gets an empty Stock Exchange'
   assert.equal(held(h, 'ridge'), 2);
   assert.equal(h.towns.ridge.mods.factor('income'), f);
   assert.equal(sharePrice(h, h.towns.ridge), sharePrice(g, g.towns.ridge));
-  assert.equal(SAVE_VERSION, 35);
+  assert.ok(SAVE_VERSION >= 35);
   const old = JSON.parse(encode(g, 1)); old.v = 34; delete old.game.shared.stocks;
   const m = migrate(old);
-  assert.equal(m.v, 35);
-  assert.deepEqual(m.game.shared.stocks, { held: {}, rate: {}, best: {}, seen: {} });
+  assert.equal(m.v, SAVE_VERSION);
+  assert.deepEqual(m.game.shared.stocks, { held: {}, rate: {}, best: {}, seen: {}, news: null });
   const k = loadGame(m.game);
   assert.equal(held(k, 'ridge'), 0);
 });

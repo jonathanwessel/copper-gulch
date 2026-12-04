@@ -2564,6 +2564,22 @@ async function run() {
           await page.evaluate(() => document.querySelector('#mapCard [data-share-sell="gulch"]').click()); await sleep(500);
           const s1 = await page.evaluate(() => ({ held: CG.game.shared.stocks.held.gulch || 0, f: CG.game.towns.gulch.mods.factor('income'), coins: CG.game.shared.purse.coins }));
           if (s1.held !== 0 || s1.f !== f0.f || !(s1.coins < f0.coins && s1.coins > b1.coins)) bad.push('Sell did not work ' + JSON.stringify(s1));
+          // news on the Gulch (part 3b): its row says so in one line inside the row, and the price moved by the news
+          const nw = await page.evaluate(async () => {
+            const g = CG.game, S = g.shared.stocks, St = await import(new URL('src/core/stocks.js', location.href).href);
+            S.rate.gulch = Math.max(S.rate.gulch || 0, 2000); S.best.gulch = S.rate.gulch * 300; S.wait = 900;
+            const base = St.basePrice(g, g.towns.gulch);
+            S.news = { town: 'gulch', kind: 'down', what: 2, f: .88, left: 170 };
+            await new Promise(r => setTimeout(r, 700));
+            const l = document.querySelector('#mapCard [data-share-news="gulch"]'), row = l && l.closest('.option'), o = document.querySelector('#mapCard [data-share-news="ridge"]');
+            const lr = l && l.getBoundingClientRect(), rr = row && row.getBoundingClientRect(), range = document.createRange(); if (l) range.selectNodeContents(l);
+            const tr = l && range.getBoundingClientRect();
+            const out = { text: l ? l.textContent : null, shown: !!l && !l.hidden && l.offsetHeight > 0, inRow: !!lr && !!rr && tr.left >= rr.left - .5 && tr.right <= rr.right + .5, lines: lr ? Math.round(lr.height / parseFloat(getComputedStyle(l).lineHeight || 16)) : 0, other: !!o && o.hidden, ratio: St.sharePrice(g, g.towns.gulch) / St.basePrice(g, g.towns.gulch), before: base, color: l ? getComputedStyle(l).color : '' };
+            S.news = null; await new Promise(r => setTimeout(r, 500));
+            out.gone = !!l && l.hidden;
+            return out;
+          });
+          if (!nw.shown || !nw.text || !nw.text.startsWith('A mine flood. Price down 12%. 2:') || !nw.inRow || !nw.other || Math.abs(nw.ratio - .88) > 1e-6 || !nw.gone) bad.push('the news line is wrong ' + JSON.stringify(nw));
           // the town's charter says what it does to the shares
           await page.evaluate(() => document.querySelector('#mapCard [data-share-buy="gulch"]').click()); await sleep(300);
         }

@@ -24,7 +24,7 @@ import { tabs, dots } from '../core/reveal.js';
 import { nextTowns } from '../core/empire.js';
 import { capitalNext, capitalOpen } from '../core/capital.js';
 import { foundCost, founded } from '../core/tree.js';
-import { stocksSight, stocksOpen } from '../core/stocks.js';
+import { stocksSight, stocksOpen, newsNow } from '../core/stocks.js';
 import { NODE_COST } from '../data/institutions.js';
 import { ordersOf } from '../core/orders.js';
 import { cardDue, playTime } from '../core/cards.js';
@@ -91,6 +91,7 @@ export function helper(town, game = null) {
     treeReady: !!game && capitalOpen(game) && !!game.shared.tree && (game.shared.purse.coins >= foundCost(game) || (game.shared.capital.influence >= NODE_COST[0] && game.shared.tree.founded.length > 0)),
     // the Stock Exchange can be built, and once it stands (Market depth part 3a, src/core/stocks.js)
     stocksSight: !!game && !!game.shared.tree && stocksSight(game) && !founded(game, 'stocks'), stocksOpen: !!game && !!game.shared.stocks && !!game.shared.tree && stocksOpen(game),
+    shareNews: !!game && !!newsNow(game), // news on a town's shares now (part 3b)
     starved: Object.keys(town.starved || {}).find(id => town.level(id) > 0 && town.starved[id] === true) || null,
     // the first empty pad that is not a mortar pit, null when every one holds a tower
     freePad: (() => { const B = town.def && town.def.board, used = new Set((town.towers || []).map(x => x.spot)), i = B ? B.spots.findIndex((_, k) => !used.has(k) && !isPitSpot(B, k)) : -1; return i >= 0 ? i : null; })(),

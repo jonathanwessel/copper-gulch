@@ -10,8 +10,8 @@ import { INSTITUTIONS, boughtText, outpostWords } from '../data/institutions.js'
 import { isOutpost } from '../core/economy.js';
 import { capitalCalls } from '../core/map.js';
 import { treeOf, founded, nodesOf, nextNode, nodeCost, foundCost, foundBlock, nodeBlock, foundInstitution, buyNode, influenceFor, instShown } from '../core/tree.js';
-import { stocksOpen, shareTowns, held, shareBonus, buyPrice, sellPrice, buyBlock, buyShare, sellShares } from '../core/stocks.js';
-import { STOCKS } from '../data/stocks.js';
+import { stocksOpen, shareTowns, held, shareBonus, buyPrice, sellPrice, buyBlock, buyShare, sellShares, newsNow } from '../core/stocks.js';
+import { STOCKS, NEWS } from '../data/stocks.js';
 import { fmt, haveWords, priceOver } from './format.js';
 import { span, clock } from './sheets.js';
 
@@ -190,6 +190,17 @@ export const shareLine = game => 'Each share makes its town earn ' + sharePct(ga
 export const countWords = (game, id) => held(game, id) + ' of ' + STOCKS.shares + ' shares';
 export const heldWords = (game, id) => { const n = held(game, id); return n ? townName(id) + ' earns ' + +(n * shareBonus(game) * 100).toFixed(1) + '% more coins' : ''; };
 
+/* News on a town's shares (Market depth part 3b): how much it moves the price, in percent. */
+const newsPct = f => Math.round(Math.abs(f - 1) * 100);
+/* A town's row while news is on there: "Gold strike. Price up 12%. 2:40 left" (empty with no news there). */
+export function newsWords(game, id) {
+  const n = newsNow(game);
+  if (!n || n.town !== id) return '';
+  return NEWS.lines[n.kind][n.what] + '. Price ' + (n.kind === 'up' ? 'up ' : 'down ') + newsPct(n.f) + '%. ' + clock(n.left) + ' left';
+}
+/* The toast when news comes (the 'shares:news' event): "Gold strike in Iron Ridge. Its share price is up 12% for 3 minutes." */
+export const newsToast = e => NEWS.lines[e.kind][e.what] + ' in ' + townName(e.town) + '. Its share price is ' + (e.kind === 'up' ? 'up ' : 'down ') + newsPct(e.f) + '% for ' + Math.round(e.left / 60) + ' minutes.';
+
 /* The Shares tab (Market depth part 3a): one row per town, its shares held, what they add, the price of one with
    have / need coins (red when short), what one sells for, and Buy and Sell. */
 function sharesList(game, live, changed) {
@@ -198,8 +209,10 @@ function sharesList(game, live, changed) {
   live.push(() => setText(top, shareLine(game)));
   const list = el('div', 'goods research');
   for (const t of shareTowns(game)) {
-    const n = held(game, t.id), row = el('div', 'option'), txt = el('div'), price = el('small'), sells = el('small', 'sells');
-    txt.append(el('b', '', townName(t.id)), el('span', '', countWords(game, t.id)));
+    const n = held(game, t.id), row = el('div', 'option'), txt = el('div'), price = el('small'), sells = el('small', 'sells'), news = el('small', 'news');
+    news.dataset.shareNews = t.id;
+    // the news on this town now, right under its count so it reads as the whole row's, hidden while there is none (part 3b)
+    txt.append(el('b', '', townName(t.id)), el('span', '', countWords(game, t.id)), news);
     if (n) txt.append(el('span', '', heldWords(game, t.id)));
     if (n < STOCKS.shares) txt.append(price);
     if (n) txt.append(sells);
@@ -213,6 +226,9 @@ function sharesList(game, live, changed) {
       if (n < STOCKS.shares) cost(price, game.shared.purse.coins, buyPrice(game, t), 'coins each');
       if (n) setText(sells, 'Sells for ' + fmt(sellPrice(game, t)) + ' coins each');
       buy.disabled = buyBlock(game, t) !== null;
+      const w = newsWords(game, t.id), nw = newsNow(game);
+      setText(news, w); news.hidden = !w;
+      news.classList.toggle('up', !!w && nw.kind === 'up'); news.classList.toggle('down', !!w && nw.kind === 'down');
     });
   }
   box.append(list);

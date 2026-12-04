@@ -12,11 +12,17 @@
      the explain view lists it), times the Stock Exchange's upgrades (the empire stat 'share').
    - A town's charter sells its shares first, at the price before the charter (src/core/charter.js).
    - Nothing but the player buys or sells: Auto and the goal strip never do (players stay in control).
+   - News (part 3b): once the Stock Exchange stands, one piece of news at a time (a gold strike, a fire) moves one town's
+     price by NEWS.up or NEWS.down for NEWS.last seconds, from its own random stream (s.rng). It never takes the price
+     under the floor and never counts toward the best price. It never moves a town's income.
    Empire-wide state: game.shared.stocks = { held: { town: n }, rate: { town: base coins a second }, best: { town:
-   highest price }, seen: { town: own coins earned at the last step } }. Coins paid for shares leave the purse and
+   highest price }, seen: { town: own coins earned at the last step }, news: the news on now or null, rng, wait: seconds
+   to the next news, lastNews: the town the last news fell on }. Coins paid for shares leave the purse and
    come back when sold; they are never a town's earnings (deeds count only what a town earned).
-   Events: 'shares:buy' { town, n, coins }, 'shares:sell' { town, n, coins, charter }. */
-import { STOCKS } from '../data/stocks.js';
+   Events: 'shares:buy' { town, n, coins }, 'shares:sell' { town, n, coins, charter }, 'shares:news' { town, kind, what,
+   f, left }, 'shares:newsend' { town, kind }. */
+import { STOCKS, NEWS } from '../data/stocks.js';
+import { Rng } from './rng.js';
 import { isOutpost } from './economy.js';
 import { capitalOpen } from './capital.js';
 import { founded } from './tree.js';
@@ -35,10 +41,22 @@ export const shareBonus = game => STOCKS.bonus * (game.mods ? game.mods.factor('
 /* The factor the shares put on a town's income. */
 export const sharesFactor = (game, id) => 1 + held(game, id) * shareBonus(game);
 
-/* The price of one share now (no spread). */
+/* The least a town's share can cost: STOCKS.keep of its best, and never under STOCKS.floor. */
+export const shareFloor = (game, town) => Math.max(STOCKS.floor, (S(game).best[town.id] || 0) * STOCKS.keep);
+/* The price of one share without news: its town's income, never under the floor. */
+export function basePrice(game, town) {
+  const now = (S(game).rate[town.id] || 0) * 60 * STOCKS.minutes;
+  return Math.max(shareFloor(game, town), now);
+}
+/* The news on now: { town, kind ('up' or 'down'), what (an index into NEWS.lines[kind]), f, left (seconds) }, or null. */
+export const newsNow = game => (game.shared.stocks && game.shared.stocks.news) || null;
+/* What the news on now does to a town's price (1: no news there). */
+export const newsFactor = (game, id) => { const n = newsNow(game); return n && n.town === id ? n.f : 1; };
+/* The price of one share now (no spread): the base price times the news, never under the floor. News never counts
+   toward the best price, so it never lifts the floor. */
 export function sharePrice(game, town) {
-  const s = S(game), now = (s.rate[town.id] || 0) * 60 * STOCKS.minutes;
-  return Math.max(STOCKS.floor, now, (s.best[town.id] || 0) * STOCKS.keep);
+  const b = basePrice(game, town), f = newsFactor(game, town.id);
+  return f === 1 ? b : Math.max(shareFloor(game, town), b * f);
 }
 export const buyPrice = (game, town) => sharePrice(game, town) * (1 + STOCKS.spread / 2);
 export const sellPrice = (game, town) => sharePrice(game, town) * (1 - STOCKS.spread / 2);
@@ -96,9 +114,41 @@ function follow(game, town, dt) {
   if (p > (s.best[town.id] || 0)) s.best[town.id] = p;
 }
 
+/* Bad news can fall on a town only while its price would stay over the floor. */
+export const canFall = (game, town) => basePrice(game, town) * NEWS.down >= shareFloor(game, town);
+
+/* Start the next piece of news, from the news's own random stream (s.rng, so the market's booms and every town's luck
+   stay as they were). */
+function startNews(game) {
+  const s = S(game), r = Rng.from(s.rng), all = shareTowns(game), other = all.filter(t => t.id !== s.lastNews), list = other.length ? other : all;
+  s.wait = r.range(NEWS.gap[0], NEWS.gap[1]);
+  if (!list.length) { s.rng = r.state; return; }
+  const town = r.pick(list), bad = r.chance(NEWS.bad) && canFall(game, town), kind = bad ? 'down' : 'up';
+  const what = r.int(NEWS.lines[kind].length);
+  s.rng = r.state;
+  s.news = { town: town.id, kind, what, f: bad ? NEWS.down : NEWS.up, left: NEWS.last };
+  s.lastNews = town.id;
+  game.bus.emit('shares:news', { town: town.id, kind, what, f: s.news.f, left: NEWS.last });
+}
+/* Move the news clock on by dt seconds (any size: catch-up chunks are a minute). It runs only once the Stock Exchange
+   stands. */
+export function newsTick(game, dt) {
+  if (!stocksOpen(game)) return;
+  const s = S(game);
+  if (!s.rng) s.rng = new Rng(game.seed + ':news').state;
+  if (!(s.wait >= 0)) s.wait = NEWS.first;
+  while (dt > 1e-9) {
+    const end = s.news ? s.news.left : Infinity, step = Math.min(dt, end, Math.max(0, s.wait));
+    dt -= step; s.wait -= step;
+    if (s.news) { s.news.left -= step; if (s.news.left <= 1e-9) { const n = s.news; s.news = null; game.bus.emit('shares:newsend', { town: n.town, kind: n.kind }); } }
+    if (s.wait <= 1e-9) startNews(game);
+  }
+}
+
 export const stocks = {
   id: 'stocks',
-  setup(game) { if (!game.shared.stocks) game.shared.stocks = { held: {}, rate: {}, best: {}, seen: {} }; },
+  setup(game) { if (!game.shared.stocks) game.shared.stocks = { held: {}, rate: {}, best: {}, seen: {}, news: null }; },
+  tick(dt, game) { newsTick(game, dt); },
   init(town, game) { applyShares(game, town); },
   load(town, game) {
     const s = S(game);

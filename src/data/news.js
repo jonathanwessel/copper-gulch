@@ -3,6 +3,13 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.04-5',
+    lines: [
+      'Once the Stock Exchange stands, news comes now and then. A gold strike or a fire moves one town\'s share price up or down 12% for 3 minutes.',
+      'The news shows on that town\'s row under Shares, with the time it has left.',
+    ],
+  },
+  {
     v: '2026.12.04-4',
     lines: [
       'When you cannot afford a tower upgrade yet, its button says what you need, such as Need copper ore.',

@@ -403,6 +403,13 @@ export const EXPLAINERS = [
     text: 'Tap Map, then Capital, then Shares. Each share you buy makes its town earn more coins. Its price rises as the town grows. You can sell it any time.',
     when: h => h.stocksOpen && h.t > 3, at: () => ({ el: '#mapBtn' }),
   },
+  // news on a town's shares (Market depth part 3b): the first time a piece of news is on
+  {
+    id: 'share-news', covers: ['shares:news'],
+    title: 'News',
+    text: 'News moves the share price of one town for a few minutes. Good news makes it go up. Bad news makes it go down. Tap Map, then Capital, then Shares to see the prices.',
+    when: h => h.shareNews && h.t > 3, at: () => ({ el: '#mapBtn' }),
+  },
   {
     id: 'automation', covers: ['system:automation'],
     title: 'Automation',

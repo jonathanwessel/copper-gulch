@@ -5,7 +5,7 @@
 
 import { GOALS } from '../data/goals.js';
 
-export const SAVE_VERSION = 35;
+export const SAVE_VERSION = 36;
 
 /* MIGRATIONS[n] turns a version-n save into version n+1. Version 0 is the bare game object with no wrapper. */
 export const MIGRATIONS = {
@@ -271,6 +271,16 @@ export const MIGRATIONS = {
     const k = g.shared.stocks = g.shared.stocks || {};
     for (const f of ['held', 'rate', 'best', 'seen']) k[f] = k[f] || {};
     return { ...s, v: 35, game: g };
+  },
+  // v36: news on the shares (Market depth part 3b). An older save has no news on; its news clock and random stream
+  // start the first step the Stock Exchange stands (newsTick in src/core/stocks.js).
+  35: s => {
+    const g = s.game || {};
+    g.shared = g.shared || {};
+    const k = g.shared.stocks = g.shared.stocks || {};
+    for (const f of ['held', 'rate', 'best', 'seen']) k[f] = k[f] || {};
+    k.news = k.news || null;
+    return { ...s, v: 36, game: g };
   },
 };
 

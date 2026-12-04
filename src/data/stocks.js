@@ -11,3 +11,19 @@
             always lose coins (the M6a target, test/boom.test.js and test/stocks.test.js).
    opens:   the town whose founding opens the Stock Exchange at the Capital (GDD.md: after Thunder Mesa). */
 export const STOCKS = { shares: 10, bonus: 0.02, minutes: 5, avg: 600, keep: 0.5, floor: 1000, spread: 0.01, opens: 'mesa' };
+
+/* News on a town's shares (GDD.md, The Stock Exchange, News; PLAN.md Market depth part 3b). Once the Stock Exchange
+   stands, one piece of news at a time falls on a town with shares (never an outpost), never the same town twice in a row
+   while there is another.
+   first:  seconds after the Stock Exchange stands before the first news.
+   gap:    seconds from the start of one news to the next, at random in this range.
+   last:   seconds a piece of news lasts.
+   up:     good news multiplies the town's share price by this while it lasts.
+   down:   bad news multiplies it by this. Bad news only falls on a town whose price would stay over its keep floor
+           (STOCKS.keep of its best, STOCKS.floor), so the price never goes under the floor and the row's words stay true.
+   bad:    the odds a piece of news is bad, when bad news can fall there.
+   lines:  what the news is, read as "<line> in <town>". */
+export const NEWS = {
+  first: 120, gap: [300, 480], last: 180, up: 1.12, down: 0.88, bad: 0.5,
+  lines: { up: ['Gold strike', 'New settlers', 'A rail deal'], down: ['A fire', 'A bank scare', 'A mine flood'] },
+};

@@ -13,7 +13,7 @@ import { heart } from './heart.js';
 import { lostLine, lostToast, retryLine, retryStat } from './lost.js';
 import { capitalOpen, capitalOf, foundCapital } from '../core/capital.js';
 import { CAPITAL_DEF, CAPITAL_ABOUT } from '../data/capital.js';
-import { capitalPanel, contractDone, contractMissed, influenceWords } from './capital.js';
+import { capitalPanel, contractDone, contractMissed, influenceWords, newsToast } from './capital.js';
 import { treeCalls, influence, nodeCost, founded as instFounded } from '../core/tree.js';
 import { charterAsk } from '../core/goals.js';
 import { retryState } from '../core/automation.js';
@@ -658,6 +658,8 @@ export function mountMap(root, game, view, shell) {
   const offLost = game.bus.on('breach', e => { if (e.held && !game.catching && game.towns[e.town] && shell.toast) shell.toast(lostToast(game.towns[e.town], false, game, true), 6000); });
   const offDone = game.bus.on('contract:done', e => { if (!game.catching && shell.toast) shell.toast(contractDone(e), 5000); });
   const offMiss = game.bus.on('contract:miss', e => { if (!game.catching && shell.toast) shell.toast(contractMissed(e), 5000); });
+  // news on a town's shares (Market depth part 3b)
+  const offNews = game.bus.on('shares:news', e => { if (!game.catching && shell.toast) shell.toast(newsToast(e), 4000); });
   const ui = el('section', 'play mapui'); ui.id = 'map-ui';
   const hud = el('header', 'hud');
   const title = el('div', 'townname', 'Map');
@@ -987,7 +989,11 @@ export function mountMap(root, game, view, shell) {
       // a town left of a side card keeps its label left of the card, never pushed under it (review of 2026.11.20-4: the
       // open card's own town lost its label in landscape)
       const R = cardBox && cardBox.l > W * .35 && p.x < cardBox.l ? cardBox.l - 4 : W;
-      shown.push({ B, id: s.id, w, h: heights[s.id] || 40, x: Math.max(w / 2 + 4, Math.min(p.x, R - w / 2 - 4)), y: p.y, px: p.x, R });
+      // and a town right of a side card keeps its label right of it (Market depth part 3b: the Capital's Shares card grew a
+      // news line at a desktop, and Thunder Mesa's label, centered on its point just right of the card, lay on the card's
+      // top and hid, with room to its right; a desktop card sits in the middle, its right edge past 65% of the screen)
+      const L = cardBox && cardBox.r < W * .7 && p.x > cardBox.r ? cardBox.r + 4 : 0;
+      shown.push({ B, id: s.id, w, h: heights[s.id] || 40, x: Math.max(L + w / 2 + 4, Math.min(p.x, R - w / 2 - 4)), y: p.y, px: p.x, R, L });
     }
     // crowded labels show only their name, judged at full size so a label does not flip between the two
     let crowd = crowdedBadges(shown.map(r => ({ x: r.x, y: r.y, w: fullOf(r)[0], h: fullOf(r)[1], keep: r.B === badge[openId] || r.B.b.classList.contains('dot') })));
@@ -1013,7 +1019,7 @@ export function mountMap(root, game, view, shell) {
       const half = v => Math.round(v * 2) / 2, halfBox = q => q && Object.fromEntries(Object.entries(q).map(([k, v]) => [k, typeof v === 'number' ? half(v) : v]));
       // kept inside the screen by the label's full width, not the width it shows now: a label the search made small came
       // back wider, moved its point by the screen's edge, and made a new input that searched again from the start
-      const rs = shown.map(r => { const f = fullOf(r); return { id: r.id, x: half(Math.max(f[0] / 2 + 4, Math.min(r.px, r.R - f[0] / 2 - 4))), y: half(r.y), full: f, small: smallOf(r), rank: r.B.rank || 0 }; });
+      const rs = shown.map(r => { const f = fullOf(r); return { id: r.id, x: half(Math.max(r.L + f[0] / 2 + 4, Math.min(r.px, r.R - f[0] / 2 - 4))), y: half(r.y), full: f, small: smallOf(r), rank: r.B.rank || 0 }; });
       // which labels give way is worked out when the input changes, then again from its own result each frame until that
       // result repeats (trialStep), and not again until the input changes; each frame between places the labels at those
       // sizes from the search's own sides, so the frames between never change what the next search starts from
@@ -1126,6 +1132,6 @@ export function mountMap(root, game, view, shell) {
       }
       if (openId && acc === 0) { paintCard(); foot.tick(openId); } // with the badges, so a card and its label read the same rate (review of 2026.11.19-5: 2.5 beside +1.9/s)
     },
-    destroy() { offLost(); offDone(); offMiss(); ui.remove(); },
+    destroy() { offLost(); offDone(); offMiss(); offNews(); ui.remove(); },
   };
 }
