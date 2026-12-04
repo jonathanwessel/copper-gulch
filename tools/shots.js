@@ -174,7 +174,7 @@ const SCREENS = [
   ['why-vault', () => { CG.play.sheets.close(); const t = CG.game.town; t.vault.hp = Math.max(1, Math.round(t.vault.max * .8)); CG.play.openVault(); }], // the same hits at every size (clarity fix 8h)
   ['why-tower', async () => { CG.play.sheets.close(); const D = await import(new URL('src/core/defense.js', location.href).href), t = CG.game.town, tw = t.towers.find(x => x.spot === 3); if (tw) { let spent = 0; for (let L = 0; L < 6; L++) spent += D.towerCost(t, tw.kind, L).coins; Object.assign(tw, { level: 6, path: 'a', fork: null, spent }); } const R = await import(new URL('src/core/research.js', location.href).href); t.research.gunsmith = 2; R.applyResearch(t); CG.play.openSpot(3); const b = document.querySelector('#card [data-why="dmg"]'); if (b) b.click(); }], // spent counts every level, so its sell price is real
   // a signed town back on old ground: the tower's damage breakdown shows the Old ground factor, Call now is lit
-  ['why-old', () => { CG.play.close(); const t = CG.game.town; t.record = Math.max(t.record || 0, t.wave + 20); Object.assign(t.waves, { phase: 'break', timer: 50, hold: true }); setTimeout(() => { CG.play.openSpot(3); const b = document.querySelector('#card [data-why="dmg"]'); if (b) b.click(); requestAnimationFrame(() => { const o = document.querySelector('#card .oldrow'); if (o) o.click(); }); /* opened at once, so the view has the shot's usual time to keep the tower above the taller card */ }, 400); }],
+  ['why-old', () => { CG.play.close(); const t = CG.game.town; t.record = Math.max(t.record || 0, t.wave + 20); Object.assign(t.waves, { phase: 'break', timer: 50, hold: true }); setTimeout(() => { CG.play.openSpot(3); const b = document.querySelector('#card [data-why="dmg"]'); if (b) b.click(); }, 400); }],
   // Powder Kegs, the research that opens at wave 26
   ['kegs', () => { CG.play.close(); const t = CG.game.town; t.record = 0; t.bestWave = Math.max(t.bestWave, 26); t.flags['open:research'] = true; t.coins = Math.max(t.coins, 9000); t.lab = null; setTimeout(() => { CG.play.openResearch(); setTimeout(() => { const b = document.querySelector('[data-research="kegs"]'); if (b) b.scrollIntoView({ block: 'center' }); }, 200); }, 400); }],
   ['why-output', () => { CG.play.close(); CG.play.open('camp'); document.querySelector('#card .stat').click(); }],
@@ -768,6 +768,15 @@ async function shotNow(pg, f, size) {
     return out.length ? '"' + out[0] + '" half under its ' + (pin ? 'price bar' : 'foot') + ' or its shade' : '';
   });
   if (cardCut) errs.push(size + ': ' + path.basename(f) + ' the card foot: ' + cardCut);
+  // a breakdown's row is never left half under the card's title (Words theme 2 part 1b, 8bg item 1: "216 a hit" sliced in
+  // why-old-land, which the foot check above skips since the card is scrolled)
+  const headCut = await pg.evaluate(() => {
+    const c = document.querySelector('#card:not([hidden])'), h = c && c.querySelector(':scope > .cardhead'), r = c && c.querySelector('[data-why][aria-expanded="true"]');
+    if (!h || !r) return '';
+    const roof = h.getBoundingClientRect().bottom, q = r.getBoundingClientRect();
+    return q.top < roof - 1 && q.bottom > roof + 1 ? '"' + r.textContent.trim().slice(0, 30) + '" half under the card title' : '';
+  });
+  if (headCut) errs.push(size + ': ' + path.basename(f) + ' the card head: ' + headCut);
   // no good's row stops half under the Goods sheet's pinned Stock for towers box (clarity fix 8ak: ridge-stall's top row
   // had its name under the box and its Sell spare cut)
   const sheetCut = await pg.evaluate(() => {

@@ -447,10 +447,13 @@ async function run() {
         // a kind with no goods price in this town (the Tesla Coil here in the Gulch, 2026.12.03-2) has no good to be short of,
         // so this step has nothing to judge and the coins keep its buttons on
         const notes = [...c3.querySelectorAll('.pathnotes > p')].filter(inView).length, gray = [...c3.querySelectorAll('.option .btn')], shortOk = !needs.length || (notes === 1 && gray.every(b => b.disabled && inView(b)));
+        // the short line sits under the price, above both sides, at every size (Words theme 2 part 1b, 8bi item 4: on a phone
+        // it was the card's last line, half under its scroll edge)
+        const pn = c3.querySelector('.pathnotes > p'), op = c3.querySelector('.pathbar > .option'), noteFirst = !pn || !op || pn.getBoundingClientRect().bottom <= op.getBoundingClientRect().top + 1;
         CG.play.close(); t.towers = JSON.parse(keep); const was = JSON.parse(goods); for (const g of Object.keys(t.goods)) t.goods[g] = was[g] || 0; t.coins = coins; CG.town.pause('smoke', false);
-        return { opts, took, name, hidden, wraps, notes, needs: needs.length, shortOk };
+        return { opts, took, name, hidden, wraps, notes, needs: needs.length, shortOk, noteFirst };
       }, kind);
-      if (fork.opts.join() !== want || fork.took !== 'a' || !String(fork.name).endsWith(' ' + took) || fork.hidden || fork.wraps.length || !fork.shortOk) bad.push('the level-20 fork card (' + kind + '): ' + JSON.stringify(fork));
+      if (fork.opts.join() !== want || fork.took !== 'a' || !String(fork.name).endsWith(' ' + took) || fork.hidden || fork.wraps.length || !fork.shortOk || !fork.noteFirst) bad.push('the level-20 fork card (' + kind + '): ' + JSON.stringify(fork));
       }
       // nothing half under a tower card's price bar (reviews of 2026.11.21-7 to -9): Sell is in the head and whole, and
       // every stat row sits above the pinned bar, on level-20 cards short of goods (the tallest) and a plain one
@@ -895,6 +898,9 @@ async function run() {
         const b = document.querySelector('#sheet .option button[data-good="timber"]'), pick = document.querySelector('#sheet .sellpick[data-good="timber"]');
         if (!b || !pick || document.getElementById('sheet').hidden) return { found: false };
         const was = t.sell.timber;
+        // its price rows open first, as when a good is opened from the strip: the modes are picked with its price in view
+        // (Words theme 2 part 1b, 8ax item 2: the price was only in the open rows, which a landscape picker hides)
+        { const tw = document.querySelector('#sheet [data-why="timber"]'); if (tw) { tw.click(); await wait(150); } }
         for (const [mode, want] of [['skip', 'skip'], ['boom', 'boom'], ['off', false], ['always', undefined]]) {
           b.click(); await wait(80);
           const btns = [...pick.querySelectorAll('[data-mode]')], sheet = document.getElementById('sheet').getBoundingClientRect();
@@ -902,7 +908,7 @@ async function run() {
           // the picker ends above the sheet's 30 px foot fade wherever the sheet has room for it (clarity fix 8aa: Off sat
           // under the fade with the list snapped back to its good's row)
           // (the fade shows only while more lies below: a picker at the list's end needs only to sit inside the sheet)
-          if (mode === 'skip') { await wait(200); const sbe = document.querySelector('#sheet .sheetbody'), body = sbe.getBoundingClientRect(), pr = pick.getBoundingClientRect(); out.pickWhole = pr.height + 40 > body.height || pr.bottom <= body.bottom - (sbe.classList.contains('more') ? 28 : 0); if (!out.pickWhole) { delete out.pickWhole; out['pickWhole (picker ' + Math.round(pr.top) + '-' + Math.round(pr.bottom) + ', sheet ' + Math.round(body.top) + '-' + Math.round(body.bottom) + ', scroll ' + Math.round(document.querySelector('#sheet .sheetbody').scrollTop) + ')'] = false; } }
+          if (mode === 'skip') { await wait(200); { const dr = document.querySelector('#sheet .good.picked .depthrow'); const gw = document.querySelector('#sheet .good.picked .gwhy'); out.priceInPicker = !!dr && dr.getClientRects().length > 0 && dr.getBoundingClientRect().height > 0 && /[a-z0-9]/i.test(dr.textContent); out.priceOnce = !!gw && gw.children.length === 0; } const sbe = document.querySelector('#sheet .sheetbody'), body = sbe.getBoundingClientRect(), pr = pick.getBoundingClientRect(); out.pickWhole = pr.height + 40 > body.height || pr.bottom <= body.bottom - (sbe.classList.contains('more') ? 28 : 0); if (!out.pickWhole) { delete out.pickWhole; out['pickWhole (picker ' + Math.round(pr.top) + '-' + Math.round(pr.bottom) + ', sheet ' + Math.round(body.top) + '-' + Math.round(body.bottom) + ', scroll ' + Math.round(document.querySelector('#sheet .sheetbody').scrollTop) + ')'] = false; } }
           out.fits = (out.fits ?? true) && btns.every(x => { const r = x.getBoundingClientRect(); return r.height >= 30 && r.left >= sheet.left - 1 && r.right <= sheet.right + 1 && x.scrollWidth <= x.clientWidth + 1; });
           btns.find(x => x.dataset.mode === mode).click(); await wait(80);
           // every mode by its picture, and every row of the picker is one line beside its picture (clarity fix 8h: Always
@@ -2324,6 +2330,8 @@ async function run() {
           await wait(400);
           const card = document.getElementById('card');
           out.card = { open: !card.hidden && card.classList.contains('foecard'), name: (card.querySelector('h2') || {}).textContent, fx: [...card.querySelectorAll('.fx .fxword')].map(n => n.textContent) };
+          // the Jammer's row is one line across the card (Words theme 2 part 1b, 8bg item 6: three lines in half the card)
+          { const w = card.querySelector('.fx[data-fx="jam"] .fxword'), rg = document.createRange(); if (w) { rg.selectNodeContents(w); out.card.jamLines = new Set([...rg.getClientRects()].map(q => Math.round(q.top))).size; } }
         }
         CG.play.close();
         return out;
@@ -2337,7 +2345,7 @@ async function run() {
         if (r.first !== r.row) bad.push(name + ': the Jammed row is not the card\'s first ' + JSON.stringify(r.first));
         if (r.after) bad.push(name + ': the Jammed row stayed after the jam ended');
       }
-      if (!r.card || !r.card.open || r.card.name !== 'Jammer' || !r.card.fx.includes('Jams towers for 3 sec, every 6 sec')) bad.push(name + ': a tap on the Jammer did not open its card with its effect ' + JSON.stringify(r.card));
+      if (!r.card || !r.card.open || r.card.name !== 'Jammer' || !r.card.fx.includes('Jams towers for 3 sec, every 6 sec') || r.card.jamLines !== 1) bad.push(name + ': a tap on the Jammer did not open its card with its effect ' + JSON.stringify(r.card));
       if (errs.length) bad.push(name + ': ' + errs[0]);
       await page.close();
     }

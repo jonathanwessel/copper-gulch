@@ -127,17 +127,6 @@ export function addsShown(ex) {
 /* A rate in a card reads in words, rows and total alike (clarity fix 8m: "+78/s" rows over "40 timber a second" on one
    card); the top bar keeps "/s". */
 export const cardRate = s => s.replace(/[/]s$/, ' a second');
-/* Clarity fix 8ae: the old-waves row keeps the wave bar's gold number and its amount, and folds its meaning behind a
-   tap, like a price's causes (8x): one tap opens one short line under it (r.words, from oldWavesWords in
-   src/core/explain.js). It stays open while the card repaints, until it is tapped again. */
-let oldOpen = false;
-function oldRow(box, r, shown) {
-  const b = el('button', 'oldrow'), line = el('p', 'oldline', r.words);
-  b.type = 'button'; b.setAttribute('aria-expanded', String(oldOpen)); line.hidden = !oldOpen;
-  b.append(el('span', 'oldwave', r.label), el('b', null, shown));
-  b.addEventListener('click', e => { e.stopPropagation(); oldOpen = !oldOpen; b.setAttribute('aria-expanded', String(oldOpen)); line.hidden = !oldOpen; });
-  box.append(b, line);
-}
 export function explainBox(ex, { extra = {}, total = 'Total', pct = false } = {}) {
   const box = el('div', 'explain why');
   if (ex.unit === 'rate') return rateBox(box, ex, total);
@@ -146,7 +135,7 @@ export function explainBox(ex, { extra = {}, total = 'Total', pct = false } = {}
   const adds = pct ? null : addsShown(ex);
   for (const [i, r] of ex.rows.entries()) {
     const shown = r.base !== undefined ? unitText(ex.unit, r.base, extra) : pct ? pctWord(r.mul) : adds[i];
-    if (r.old && r.words) oldRow(box, r, shown); else row(r.label, shown, null, r.old);
+    row(r.label, shown, null, r.old);
   }
   if (total && (ex.rows.length > 1 || ex.unit === 'reach')) row(total, unitText(ex.unit, ex.value, extra), 'total'); // total null: the price bar above says it
   return box;

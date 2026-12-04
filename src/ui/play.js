@@ -307,7 +307,14 @@ export function mountPlay(root, game, viewApi, shell = {}) {
       // taller than the room even so: its Total sits on the pinned bar and the first rows go under the title, since the
       // Total is the answer (clarity fix 8m: on a phone the Total sat half under the pinned cost)
       if (last !== first && end - top > bottom - roof - 4) { card.scrollTop += end - bottom; return; }
-      const down = Math.min(end - bottom, top - roof - 4);
+      let down = Math.min(end - bottom, top - roof - 4);
+      // the breakdown whole with the row it opened from cut in half under the title: that row goes under the title whole,
+      // since the breakdown and its Total say its number (Words theme 2 part 1b, 8bg item 1: "216 a hit" sliced in
+      // why-old-land, over a breakdown that fit its room)
+      if (last !== first && down > 0) {
+        const f = first.getBoundingClientRect();
+        if (f.top - down < roof && f.bottom - down > roof + 1) down = Math.max(down, Math.min(f.bottom - roof, top - roof));
+      }
       if (down < 0 && top < roof) { card.scrollTop += top - roof - 4; return; } // already scrolled past it: back up to it
       if (down > 0) card.scrollTop += down;
     });

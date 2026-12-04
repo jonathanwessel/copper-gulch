@@ -289,7 +289,10 @@ export function goodsSheet(game, town, focus = null) {
         // each mode with a picture of the price, lit where the mode sells (review of 2026.11.23-6)
         const picks = SELL_MODES.map(k => { const b = btn('', 'btn small'); b.replaceChildren(modePic(k), el('b', 'modeword', MODE_WORDS[k]), el('small', 'modeline', MODE_LINES[k])); /* every mode its picture, the switch's word and one line (clarity fix 8h; the word since 8o, so a row matches its switch) */ b.dataset.mode = k; b.addEventListener('click', () => { setSellMode(town, g, k); picking[g] = false; paint(); requestAnimationFrame(() => inView(row)); }); return b; });
         pick.append(...picks);
-        sw.addEventListener('click', () => { picking[g] = !picking[g]; paint(); requestAnimationFrame(() => (picking[g] ? (body.scrollTop = 0) : inView(row))); });
+        // opening the modes folds the good's price rows, so its own price row says the price beside its name (Words theme 2
+        // part 1b, 8ax item 2: opened from the strip, the price was only in the folded rows, which landscape hides while
+        // picking, and the modes were picked with no price in view)
+        sw.addEventListener('click', () => { picking[g] = !picking[g]; if (picking[g]) { open[g] = false; whySig[g] = null; } /* null, not '': '' is the folded rows' own mark, so they were never cleared and the price showed twice (fresh-eyes read of part 1b) */ paint(); requestAnimationFrame(() => (picking[g] ? (body.scrollTop = 0) : inView(row))); });
         row.append(txt, sw); list.append(row, pick);
         rows[g] = { row, line, line2, wait, sw, why, txt, level, plabel, pick, picks };
       }

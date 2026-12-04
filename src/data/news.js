@@ -3,6 +3,14 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.04-7',
+    lines: [
+      "After a charter, a tower's Damage list shows its bonus as one row, Charter boost.",
+      'When you cannot afford an upgrade, what to build shows right under its price.',
+      'When you pick how to sell a good, its price shows beside its name.',
+    ],
+  },
+  {
     v: '2026.12.04-6',
     lines: [
       'The map runs smoother on phones.',

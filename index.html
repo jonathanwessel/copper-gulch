@@ -125,12 +125,7 @@ html.no3d body { background: var(--bg); }
 .wave .vaultbtn { min-width: 32px; justify-content: center; }
 .wave .wavebtn b { text-align: right; } /* "Wave 4" or "Raid" right beside "in 0:49", after the heart (clarity fixes 8af and 8an) */
 .wavebtn { flex: none; min-height: 30px; padding: 0; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
-.explain.why .oldwave { flex: none; padding: 0 5px; line-height: 1.2; color: var(--gold); font-weight: bold; background: rgba(0, 0, 0, .35); border: 1px solid rgba(0, 0, 0, .5); } /* the wave bar's gold number, in the tower card's row (review of 2026.11.23-9) */
-.explain.why .oldrow { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 30px; padding: 0; font: inherit; color: inherit; text-align: left; background: none; border: 0; cursor: pointer; } /* clarity fix 8ae: the old-waves row opens on a tap */
-.explain.why .oldrow b { margin-left: auto; }
-.explain.why .oldrow::after { content: ""; flex: none; width: 6px; height: 6px; margin: 0 4px 0 2px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); }
-.explain.why .oldrow[aria-expanded="true"]::after { transform: translateY(-2px) rotate(45deg); }
-.explain.why .oldline { margin: 0 0 4px; padding-left: 14px; font-size: 13px; color: var(--muted); } /* indented under its row (clarity fix 8an) */
+.explain.why .oldwave { flex: none; color: var(--gold); font-weight: bold; } /* the wave bar's gold number, in the tower card's row (review of 2026.11.23-9) */
 .wave.old b { color: var(--gold); } /* towers hit harder on waves beaten before (the tower card's "Beaten waves" row) */
 .vault { width: 44px; height: 10px; background: var(--line); border: 1px solid #000; display: block; }
 .heart { display: inline-block; width: 14px; height: 12px; flex: none; color: #d8483a; } /* the vault's mark (src/ui/heart.js) */
@@ -269,6 +264,7 @@ html.no3d body { background: var(--bg); }
 .foefx .fx[data-fx="stage"] { grid-column: 1 / -1; } /* a boss's stage is a sentence across the card (clarity fix 8b) */
 .foefx .fx[data-fx="stage"] .fxword { white-space: normal; }
 .foefx .fx[data-fx="stage"] .fxleft { display: none; }
+.foefx .fx[data-fx="jam"] { grid-column: 1 / -1; } .foefx .fx[data-fx="jam"] .fxleft { display: none; } /* the Jammer's row is a sentence with no clock: across the card, not three lines in half of it (Words theme 2 part 1b, 8bg item 6) */
 .foefx .fxleft { flex: none; width: 6ch; text-align: right; color: var(--copper-hi); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .foefx .fxnone { grid-column: 1 / -1; align-self: center; color: var(--muted); font-size: .85rem; }
 .fxmark { flex: none; display: block; width: 14px; height: 14px; }
@@ -415,6 +411,7 @@ html.flat .tag { position: static; transform: none !important; }
 .card.morepin > .row:has(> #buy), .card.morepin > .buybar, #mapCard.morepin > .row:has(> #mapPlay, > #mapFound) { box-shadow: 0 -3px 0 rgba(22, 15, 11, .35), 0 -10px 8px -4px rgba(14, 9, 6, .8); } /* about 10 px of shade (SHADE in src/ui/cardfoot.js): a 24 px one dimmed the whole last line (clarity fix 8af) */
 .card > .buybar { display: grid; gap: 6px; }
 .card > .buybar.pathbar { position: static; margin: 0; padding: 0; border-top: 0; box-shadow: none; }
+.card > .pathbar > .pathhead { order: -2; } .card > .pathbar > .pathnotes { order: -1; } /* what a pick is short of sits under its price at every size, as sideways, not at the card's foot under the scroll edge (Words theme 2 part 1b, 8bi item 4) */
 .card > .buybar .costrow { margin-top: 0; }
 .card .buy { flex: 1; font-size: 1.05rem; text-wrap: balance; }
 /* the price stays on one line beside a small switch, which wraps its words instead (review of 2026.11.19-9: "Upgrade · 10.5K coins" broke in two in landscape) */
@@ -497,10 +494,6 @@ html.flat .tag { position: static; transform: none !important; }
   .card .explain.why { grid-template-columns: 1fr 1fr; column-gap: 16px; row-gap: 0; padding-block: 3px; }
   .card .explain.why > div { min-height: 0; line-height: 1.3; font-size: .86rem; }
   .card .explain.why > .total { grid-column: 1 / -1; }
-  .card .explain.why > .oldrow, .card .explain.why > .oldline { grid-column: 1 / -1; } /* the old-waves line right under its row, across the card (clarity fix 8ae) */
-  /* the pairs first, then the row across the card with its line, then the total: a row across the card between the
-     pairs read as out of order (clarity fix 8ar, why-old-land) */
-  .card .explain.why > .oldrow, .card .explain.why > .oldline { order: 1; } .card .explain.why > .total { order: 2; }
   /* a wider card for the path choice, the two paths side by side, so both show without scrolling (review of
      2026.11.20-3: Shrapnel was below the fold while most of the screen was map). Every other card keeps to 46%, so the
      map stays the bigger half (review of 2026.11.20-12: landscape cards covered the right half) */
@@ -669,7 +662,11 @@ html.flat .tag { position: static; transform: none !important; }
    its stock and price lines (the modes say the price way), so the good and its modes fit the sheet whole (clarity fix 8as: 223 px of modes in a 196 px sheet,
    Unless down, When up and Off below its edge) */
 @media (orientation: landscape) and (max-height: 500px) {
-  .sheetbody.picking .good .stockline, .sheetbody.picking .good .depthrow, .sheetbody.picking .good .gwhy { display: none; }
+  .sheetbody.picking .good .stockline, .sheetbody.picking .good .gwhy { display: none; }
+  /* its price stays, beside the name, so Unless down and When up are picked with the price in view (Words theme 2 part 1b, 8ax
+     item 2: the price row hid with the stock lines, and the name alone in its gold outline read as an empty text field) */
+  .sheetbody.picking .good .tapwhy { display: flex; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; }
+  .sheetbody.picking .good .depthrow { margin-top: 0; }
   .sheetbody.picking { padding-top: 6px; padding-bottom: 6px; }
   .sheetbody.picking .sellpick { grid-template-columns: 1fr 1fr; }
   .sheetbody.picking .sellpick > .btn { align-content: start; padding: 4px 6px; column-gap: 6px; }
@@ -715,6 +712,7 @@ html.flat .tag { position: static; transform: none !important; }
 .btn.switch .pip.pick { color: #1d120c; background: var(--copper-hi, #e0a060); }
 .goods { display: grid; gap: 6px; }
 .goods .focus { outline: 2px solid var(--gold); outline-offset: 2px; }
+.sheetbody.picking .goods .focus { outline: none; } /* the open modes under it mark the good (Words theme 2 part 1b, 8ax item 2) */
 .goods .waitline { display: block; font-size: .8rem; line-height: 1.25; } /* what a stalled workshop waits for (clarity fix 6) */
 /* the goods strip along the bottom: wraps onto a second line when there are many goods, so every good shows */
 .goodstrip {

@@ -101,7 +101,7 @@ export function explainTower(town, t) {
     // clarity fix 8ae: the row folds behind a tap that opens one short line of what it does (words)
     // the old-waves row goes last, so its amount is the whole 3 times: among the mods it read "+114" over rows that
     // added to 102 and a Total of 216 (clarity fix 8ax item 3); the product is the same in any order
-    const mods = modRows(town.mods, stat).map(r => (r.label === OLD_LABEL ? { ...r, label: oldWavesLabel(town), old: true, words: oldWavesLine(town) } : r));
+    const mods = modRows(town.mods, stat).map(r => (r.label === OLD_LABEL ? { ...r, label: oldWavesLabel(town), old: true } : r));
     rows.push(...mods.filter(r => !r.old), ...mods.filter(r => r.old));
     return done(unit, rows);
   };
@@ -137,12 +137,12 @@ export function explainTower(town, t) {
    which is gold while this bonus lasts. The row carries old: true so the box draws it as that badge.) */
 /* (clarity fix 8an: the gold "Wave 4" read as "wave 4 gives damage" beside its line, so the label names the bonus
    itself, and the line under it says only how long it lasts: one source, oldWavesUntil, for the line and the wave card.) */
-export const oldWavesLabel = () => 'Hits ' + OLD_GROUND.dmg + ' times harder';
+/* (Words theme 2 part 1b, 2026-12-04: "This wave is below your best" under it was read as a rule book, the fourth flag
+   after 8ae, 8an and 8ar, so by the twice-flagged rule the control changed: the row names its source as every row beside
+   it does (Level 6, Heavy Cannon, War Office), the charter the player signed, with its amount and no line to open. How
+   long it lasts is on the wave card, oldWavesWords.) */
+export const oldWavesLabel = () => 'Charter boost';
 export const oldWavesUntil = town => 'until you pass wave ' + ((town && town.record) || 0);
-/* The row's open line, under its label: why the towers hit harder, then how long (clarity fix 8ar: it said only when
-   the bonus ends). */
-// ("You reached this wave before." was read as vague and a narrator: which wave? The best is named by the line after it)
-export const oldWavesLine = town => 'This wave is below your best. Lasts ' + oldWavesUntil(town) + '.';
 /* Clarity fix 8ae: the gold number alone was still read as nothing a player knows, so the row opens on a tap to this
    line, and the wave card (the gold wave number's own card) says it too, from here. */
 export const oldWavesWords = town => 'Towers hit ' + OLD_GROUND.dmg + ' times harder ' + oldWavesUntil(town) + '.';

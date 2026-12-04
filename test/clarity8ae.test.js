@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame } from '../src/core/setup.js';
 import { signCharter } from '../src/core/charter.js';
-import { explainTower, oldWavesWords, oldWavesLine, oldWavesLabel, oldWavesUntil } from '../src/core/explain.js';
+import { explainTower, oldWavesWords, oldWavesLabel } from '../src/core/explain.js';
 import { OLD_GROUND } from '../src/core/defense.js';
 import { waveInfo } from '../src/ui/wave.js';
 
@@ -19,19 +19,15 @@ const oldTown = () => {
   return { g, t };
 };
 
-test('the old-waves row carries one short line of what it does', () => {
-  const { t } = oldTown(), row = explainTower(t, t.towers[0]).dmg.rows.find(r => r.old);
+// Words theme 2 part 1b (2026-12-04): the open line was read as a rule book a fourth time, so the row names its source as
+// its siblings do, with its amount and nothing to open. Seen red on the last release (the label and the line).
+test('the old-waves row names its source like the rows beside it, with no line to open', () => {
+  const { t } = oldTown(), rows = explainTower(t, t.towers[0]).dmg.rows, row = rows.find(r => r.old);
   assert.ok(row, 'the row is there');
-  // clarity fix 8an: the label names the bonus, and the open line says only how long it lasts, from the wave card's source
-  assert.equal(row.words, oldWavesLine(t));
   assert.equal(row.label, oldWavesLabel(t));
-  assert.match(row.label, new RegExp(OLD_GROUND.dmg + ' times harder'));
-  assert.ok(oldWavesWords(t).includes(oldWavesUntil(t)) && row.words.includes(oldWavesUntil(t)), 'one source for how long');
-  assert.doesNotMatch(row.words, /times harder/, 'the line never says the label again');
-  // clarity fix 8ar: it said only when the bonus ends, never why the towers hit harder
-  assert.match(row.words, /^This wave is below your best[.] /, 'says why');
-  assert.ok(row.words.split(' ').length <= 12, 'short');
-  assert.doesNotMatch(row.words, /[;:]/);
+  assert.equal(row.label, 'Charter boost');
+  assert.equal(row.words, undefined, 'no line under it');
+  assert.ok(rows.indexOf(row) === rows.length - 1, 'last, since it multiplies what is above it');
 });
 
 test('the wave card says the same line while the bonus lasts, and not after', () => {
