@@ -593,8 +593,9 @@ html.flat .tag { position: static; transform: none !important; }
 .mapbadge.small .mline, .mapbadge.small .minc, .mapbadge.small .sbar { display: none; } /* crowded: the name and the state's mark and word on one row (src/ui/map.js, crowdedBadges; review of 2026.11.20-18: a mark alone said nothing) */
 .mapbadge.small { min-width: 0; align-content: center; grid-auto-flow: column; gap: 5px; max-width: none; } /* its one row never wraps, so no cap: at 190 px "Copper Gulch, Wave in 0:05" ran past its padding under the red dot (clarity fix 8av item 2), and the placer measured a width the row did not keep */
 .mapbadge.on { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold), 2px 2px 0 rgba(22, 15, 11, .6); }
-.mapbadge.locked { background: #2e211a; border-style: dashed; color: var(--muted); }
-.mapbadge.locked b { color: var(--muted); }
+.mapbadge.locked { background: none; border-color: transparent; box-shadow: none; color: #d9c6ab; } /* a locked place is a quiet name in a small dim pill, not a box like the player's own places: boxed alike, the locked names round the Capital read as its parts and stacked like a menu (theme 3b: 8bc item 1, 8bf items 2 and 3). The box keeps its size, so the tap area and the placer's room stay */
+.mapbadge.locked b { color: #d9c6ab; font-size: .72rem; padding: 2px 6px; background: rgba(22, 15, 11, .62); }
+.mapbadge.locked.on { box-shadow: none; } .mapbadge.locked.on b { box-shadow: 0 0 0 2px var(--gold); }
 .mapbadge.locked b::before { content: ""; display: inline-block; width: 7px; height: 8px; margin-right: 5px; background: currentColor; clip-path: polygon(0 40%, 15% 40%, 15% 15%, 30% 0, 70% 0, 85% 15%, 85% 40%, 100% 40%, 100% 100%, 0 100%); vertical-align: -1px; }
 .mapbadge.dot.gold::after { background: var(--gold); animation: none; }
 .mapbadge.dot::after { content: ""; position: absolute; top: -6px; right: -6px; width: 10px; height: 10px; border-radius: 50%; background: #e8392c; border: 2px solid var(--line); animation: dotPulse 1.2s ease-in-out infinite; will-change: transform; } /* 2 px smaller than a button's: with its border it reaches 10 px in from the corner, which is where a label's text ends (8 px padding and 2 px border); at 12 px it lay on a timer's last digit and the Capital's name (clarity fix 8av item 2; 10 px padding hid two labels in Radium's landscape map) */

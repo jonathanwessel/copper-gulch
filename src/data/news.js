@@ -3,6 +3,14 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.04-3',
+    lines: [
+      'On the map, places you have not opened yet now show a small dim name with a lock, so your own towns stand out.',
+      'A town hidden under the buttons at the top of the map no longer puts its label on the next town.',
+      'The Capital card lost a long line about switching contracts. Switch still asks before you lose goods.',
+    ],
+  },
+  {
     v: '2026.12.04-2',
     lines: [
       'Thunder Mesa opens a new Capital building, the Stock Exchange. Build it on the Capital card under Buildings.',

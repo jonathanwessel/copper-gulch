@@ -74,6 +74,19 @@ test('a place mostly off the screen or under the card counts as out of view', as
   assert.equal(inView(box(100, 100, 200, 200), 400, 800, { l: 10, t: 480, r: 390, b: 800 }), 1);
 });
 
+// theme 3b (2026-12-04): Glowrock under the Map and back buttons with the Capital's card open (radium-capital-phone)
+// counted as in view, so its label was owed and pushed onto Radium Springs, where it hid. The top bar's boxes ({ l, r, b },
+// from the screen's top) cover a place as the card does. Seen red with the bar left out of the list.
+test('a place under the top bar counts as out of view, the card and the bar together', async () => {
+  const { inView } = await import('../src/ui/map.js');
+  const bar = [{ l: 10, r: 246, b: 83.5 }, { l: 254, r: 390, b: 89.5 }], card = { l: 10, t: 213, r: 390, b: 850 };
+  const glowrock = box(-12, 26, 64, 86);
+  assert.ok(inView(glowrock, 400, 860, card) >= .5, 'the card alone left it owed');
+  assert.ok(inView(glowrock, 400, 860, [...bar, card]) < .2);
+  // a place below the bar keeps all of it
+  assert.equal(inView(box(55, 111, 152, 185), 400, 860, [...bar, card]), 1);
+});
+
 // clarity fix 8c: in landscape Iron Ridge and Pine Hollow sat near each other on screen, so the point rule shrank both
 // to their names, though the placer had room for both at full size; a full-size trial now decides
 test('two near towns with room around them keep full labels, and with no room they clash', async () => {

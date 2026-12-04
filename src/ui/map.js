@@ -256,12 +256,17 @@ export function placeShare(label, q) {
    the trial and the real labels both judge by this one rule. */
 export const OPEN_EDGE = .04;
 export const onOpenEdge = (label, box) => coverShare(label, box) > OPEN_EDGE;
-/* The share (0-1) of a place's box on the screen and not under the open card (cover, or null). */
+/* The share (0-1) of a place's box on the screen and not under the open card or the top bar's boxes (cover: a box, a
+   list of boxes that do not overlap each other, or null; a top bar box with no top starts at the screen's top).
+   Theme 3b (2026-12-04): a place under the top bar's buttons counted as in view, so its label was owed and pushed below
+   the bar onto the next place, where it hid (Glowrock under the Map and back buttons with the Capital's card open,
+   radium-capital-phone, 16% of it in sight). */
 export function inView(box, W, H, cover = null) {
   const A = Math.max(0, box.r - box.l) * Math.max(0, box.b - box.t);
   if (!(A > 0)) return 0;
-  const on = clip(box, W, H);
-  return Math.max(0, area(box, { l: 0, t: 0, r: W, b: H }) - (cover ? area(on, cover) : 0)) / A;
+  const on = clip(box, W, H), covers = !cover ? [] : Array.isArray(cover) ? cover : [cover];
+  const under = covers.reduce((s, c) => s + area(on, { t: 0, ...c }), 0);
+  return Math.max(0, area(box, { l: 0, t: 0, r: W, b: H }) - under) / A;
 }
 /* A badge (x center, y bottom, w, h) as a box. */
 export const badgeBox = r => ({ l: r.x - r.w / 2, t: r.y - r.h, r: r.x + r.w / 2, b: r.y });
@@ -955,10 +960,10 @@ export function mountMap(root, game, view, shell) {
     boxes = {}; for (const s of view.sites) boxes[s.id] = view.siteBox ? view.siteBox(s.id) : null;
     for (const s of view.sites) {
       const B = badge[s.id], p = view.badgePoint(s.id), m = boxes[s.id];
-      // a place with less than half of it in view (off the screen or under the open card) has no label: pushed in from the
+      // a place with less than half of it in view (off the screen, under the open card or under the top bar) has no label: pushed in from the
       // edge or out from under the card, it sat on the next town and read as that town's name (the ring, part 1c: Pine
       // Hollow's label on Iron Ridge with the Ridge's card open, the Gulch's on the Capital with Pine Hollow's)
-      if (s.id !== openId && m && inView(m, W, H, cardBox) < .5) { B.b.hidden = true; continue; }
+      if (s.id !== openId && m && inView(m, W, H, [...bar, ...(cardBox ? [cardBox] : [])]) < .5) { B.b.hidden = true; continue; }
       // a close frame round the open place (a crowded map with a card open) is about the player's places: a locked place's
       // name steps aside there (clarity fix 8ah: the locked Thunder Mesa's name took the Capital's only spot in map-retry)
       if (view.focus && B.locked && s.id !== openId) { B.b.hidden = true; continue; }
@@ -1064,7 +1069,7 @@ export function mountMap(root, game, view, shell) {
       const W = innerWidth, H = innerHeight, out = {};
       for (const s of view.sites) {
         const B = badge[s.id], m = boxes[s.id], q = B.b.hidden ? null : B.b.getBoundingClientRect();
-        out[s.id] = { rank: B.rank || 0, hidden: !!B.b.hidden, small: B.b.classList.contains('small'), open: s.id === openId, owed: s.id !== openId && !!m && inView(m, W, H, cardBox) >= .5, town: !!game.towns[s.id], label: q && { l: q.left, t: q.top, r: q.right, b: q.bottom }, place: m && clip(m, W, H) };
+        out[s.id] = { rank: B.rank || 0, hidden: !!B.b.hidden, small: B.b.classList.contains('small'), open: s.id === openId, owed: s.id !== openId && !!m && inView(m, W, H, [...bar, ...(cardBox ? [cardBox] : [])]) >= .5, town: !!game.towns[s.id], label: q && { l: q.left, t: q.top, r: q.right, b: q.bottom }, place: m && clip(m, W, H) };
       }
       return out;
     },
