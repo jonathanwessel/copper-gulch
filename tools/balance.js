@@ -525,6 +525,71 @@ export function goalBuilding(game, town) {
 /* With goals on (the Ridge), a careful player builds what the goal strip asks for once it can pay, and saves for it
    while the vault holds when its price is within GOAL_SAVE_MINUTES of what the purse earned in the last minute. */
 export const GOAL_SAVE_MINUTES = 6;
+/* Goal saves (the goal saves box, 2026-12-03): from the first second the coins wait for the strip's building (r.goalSave)
+   until a level of it is bought ('built'), the strip no longer asks for it ('moved') or the run ends ('open'). Each closed
+   save goes to r.goalSaves as { town, id, price, from, held (seconds the strip asked for it), saving (seconds it waited), inc (the mean of what
+   every town earned a minute over the save), spent ({ what: coins }, filled by a probe through GOAL_OPEN), pieces, end }.
+   GOAL_OPEN maps a game to its open save, so a probe watching the purse can say what spent it meanwhile. */
+export const GOAL_OPEN = new WeakMap();
+// goalHooks.onOpen(game): called as a goal save opens (tools/goal-save-probe.js watches the purse from there)
+export const goalHooks = { onOpen: null };
+/* One save's pieces add up: a save the strip steps away from (a boss step) is kept under its building and level, and
+   goes on when the strip asks for it again, so `held` is every second the strip asked for it until it was built (or
+   'left' at the run's end, never built). Seen green on the bug the gate is for: with each piece judged alone, Radium's
+   helpers spending the Rocket Works' coins (the 2026-11-30 bug) split its save into pieces of 1-10 minutes, never
+   built and every piece within its line. A save is judged within one play() call. */
+const gsKey = (town, id, lv) => town + ':' + id + ':' + lv;
+function openGoalSave(g, r, town, id) {
+  const lv = town.level(id), key = gsKey(town.id, id, lv), kept = r.gsKeep && r.gsKeep[key];
+  if (kept) { delete r.gsKeep[key]; kept.pieces++; r.gs = kept; }
+  else r.gs = { town: town.id, id, lv, price: cost(town, id), from: g.stats.steps * .25, inc: 0, n: 0, saving: 0, spent: {}, pieces: 1 };
+  GOAL_OPEN.set(g, r.gs);
+  if (goalHooks.onOpen) goalHooks.onOpen(g);
+}
+function pushGoalSave(r, x, end) {
+  (r.goalSaves ||= []).push({ town: x.town, id: x.id, price: x.price, from: x.from, held: x.n, saving: x.saving, inc: x.n ? x.inc / x.n : 0, spent: x.spent, strip: x.strip, pieces: x.pieces, end });
+}
+function closeGoalSave(g, r, end) {
+  const x = r.gs;
+  r.gs = null; GOAL_OPEN.delete(g);
+  if (end === 'moved') (r.gsKeep ||= {})[gsKey(x.town, x.id, x.lv)] = x;
+  else pushGoalSave(r, x, end);
+}
+// the run's end: the open save, then every kept one (built meanwhile, or left)
+function endGoalSaves(g, r) {
+  if (r.gs) closeGoalSave(g, r, 'open');
+  for (const x of Object.values(r.gsKeep || {})) pushGoalSave(r, x, g.towns[x.town] && g.towns[x.town].level(x.id) > x.lv ? 'built' : 'left');
+  r.gsKeep = {};
+}
+function goalSaveStep(g, r) {
+  if (!r.gs && r.gsKeep && Object.keys(r.gsKeep).length) {
+    // the strip asks again for a save it stepped away from: it goes on
+    const gb = goalBuilding(g, g.town);
+    if (gb && r.gsKeep[gsKey(gb.town.id, gb.id, gb.town.level(gb.id))]) openGoalSave(g, r, gb.town, gb.id);
+  }
+  const x = r.gs;
+  if (!x) return;
+  x.inc += r.all || 0; x.n++;
+  // what the strip shows, once a minute (x.strip: { goal id: minutes })
+  if (x.n % 60 === 1) { const gl = goalNow(g, false), id = gl ? gl.id : '-'; (x.strip ||= {})[id] = (x.strip[id] || 0) + 1; }
+  const t = g.towns[x.town];
+  if (t && t.level(x.id) > x.lv) { closeGoalSave(g, r, 'built'); return; }
+  // the strip no longer asks for it: the save ends there (its first probe kept a Boiler Shop's save open 33 minutes
+  // after the strip moved on to tower steps, and read it as 39 minutes held)
+  const gb = goalBuilding(g, g.town);
+  if (!gb || gb.town.id !== x.town || gb.id !== x.id) closeGoalSave(g, r, 'moved');
+}
+/* A goal save is held too long when it takes over twice its price over the mean income plus 10 minutes (the box's gate,
+   as the Mesa and Radium saves' rule): returns the limit in seconds, or null with no income to judge by. */
+export const GOAL_HELD_PLUS = 600;
+/* GOAL_WAIT (on; env CG_GOAL_WAIT=0 or tools/goal-save-probe.js --nowait turns it off for an A/B, the goal saves box): in every era the
+   helpers that spend the purse (tending the other towns and their foremen, the imports, the institutions, the Airfield)
+   read a goal save as a save and wait, as Radium Springs' always do. goalWait(r) is the record they read. Off, the Ridge's
+   Locomotive Works (15K) waited 12.3 of its 13.7 minutes while the imports took 65K (seed 5), and the Mesa's foremen
+   spent 3.9M while its saves were asked for; on, the worst save was 44% of its line (2026-12-03). */
+export const GOAL_WAIT = process.env.CG_GOAL_WAIT !== '0';
+export const goalWait = r => GOAL_WAIT && r.goalSave ? Object.assign(Object.create(r), { savingNow: true, noInst: true }) : r;
+export function goalSaveLimit(x) { return x.inc > 0 ? 2 * x.price / x.inc * 60 + GOAL_HELD_PLUS : null; }
 export function play(seed, minutes = MINUTES, strategy = 'active', watch = null, { game = null, until = null, save = null, sign = true, signAt = SIGN_AT, tick = null, goals = false } = {}) {
   const S = STRATEGIES[strategy], g = game || newGame('balance-' + seed, 'gulch'), t = g.town, mine = e => e.town === t.id, offs = [];
   const on = (name, fn) => offs.push(g.bus.on(name, fn));
@@ -684,6 +749,7 @@ export function play(seed, minutes = MINUTES, strategy = 'active', watch = null,
     if (r.wallSave !== !!r.wallWas) { for (const id of Object.keys(t.foremen)) setForeman(t, id, !r.wallSave); r.wallWas = r.wallSave; }
     if (tick) tick(g, t, r);
     if (s % 240 === 0) { r.rate = Math.max(0, t.lifetime - (r.lastLife ?? t.lifetime)); r.lastLife = t.lifetime; r.all = Math.max(0, g.earned - (r.lastAll ?? g.earned)); r.lastAll = g.earned; } // coins earned in the last minute (this town, and every town into the purse)
+    goalSaveStep(g, r);
     // the first charter: signed once it pays SIGN_AT deeds; then pick the first side of each open perk pair
     if (sign && !r.signed && deedsFor(t) >= signAt) {
       r.signed = { at: t.t, wave: t.bestWave, coins: Math.round(t.lifetime), deeds: signCharter(g, t) };
@@ -714,7 +780,14 @@ export function play(seed, minutes = MINUTES, strategy = 'active', watch = null,
       const gb = goalBuilding(g, t), calm = t.towers.length > 0 && t.vault.hp >= .6 * t.vault.max && !bossWave(t, t.wave) && !(r.bossLost > 0);
       if (gb && calm) {
         if (t.coins >= cost(gb.town, gb.id)) { if (build(g, gb.town, gb.id)) continue; }
-        else if (cost(gb.town, gb.id) <= GOAL_SAVE_MINUTES * (r.all || 0)) { r.goalSave = true; continue; } // the vault holds: the towers wait
+        else if (cost(gb.town, gb.id) <= GOAL_SAVE_MINUTES * (r.all || 0)) {
+          r.goalSave = true;
+          // the vault holds: the towers wait (a goal save opens here, closed by goalSaveStep)
+          if (r.gs && (r.gs.town !== gb.town.id || r.gs.id !== gb.id)) closeGoalSave(g, r, 'moved');
+          if (!r.gs) openGoalSave(g, r, gb.town, gb.id);
+          r.gs.saving++;
+          continue;
+        }
       }
     }
     // a building that pays for itself within the strategy's payback time comes before the towers
@@ -728,6 +801,7 @@ export function play(seed, minutes = MINUTES, strategy = 'active', watch = null,
     grow();
   }
   for (const off of offs) off();
+  endGoalSaves(g, r);
   r.final = { wave: t.wave, best: t.bestWave, lifetime: Math.round(t.lifetime), towers: t.towers.map(x => x.kind + x.level + (x.path || '')), buildings: { ...t.buildings } };
   return r;
 }
@@ -798,8 +872,9 @@ export function playFalls(seed, g, strategy, minutes, out) {
   const offB = g.bus.on('build', e => { if (e.town === 'falls' && e.level === 1) imp.at[e.id] ??= ft.t - from; });
   const r = play(seed, minutes, strategy, null, { game: g, sign: false, goals: true, tick: (g2, t, r2) => {
     fallsTick(t, imp);
-    if (Math.round(t.t) % 60 === 0) tendImports(g2, t, imp);
-    if (out && out.pick) out.pick(g2, t, r2);
+    const w = goalWait(r2);
+    if (Math.round(t.t) % 60 === 0 && !w.savingNow) tendImports(g2, t, imp);
+    if (out && out.pick) out.pick(g2, t, w);
   } });
   offB();
   r.w10 = r.wave10 === null ? null : r.wave10 - from;
@@ -881,7 +956,10 @@ export function empire(seed, strategy = 'active', { ridgeMinutes = RIDGE_MINUTES
       if (!low || !(t.def.imports || []).includes(low)) imp.run[id] = (imp.run[id] || 0) + 1;
       if (low && !(t.def.imports || []).includes(low)) imp.short[id] = (imp.short[id] || 0) + 1;
     }
-    if (Math.round(t.t) % 60 === 0) tendImports(g2, t, imp);
+    // (GOAL_WAIT: the other towns' foremen and the imports wait while a goal saves, as the Capital's helpers do)
+    const w = goalWait(r);
+    if (GOAL_WAIT) for (const x of Object.values(g2.towns)) if (x !== t) for (const id of Object.keys(x.foremen || {})) setForeman(x, id, !w.savingNow);
+    if (Math.round(t.t) % 60 === 0 && !w.savingNow) tendImports(g2, t, imp);
   } });
   offB();
   out.ridge.w10 = out.ridge.wave10 === null ? null : out.ridge.wave10 - out.ridgeFrom;
@@ -890,7 +968,7 @@ export function empire(seed, strategy = 'active', { ridgeMinutes = RIDGE_MINUTES
     // with one purse, a foreman in any town spends the savings: while it saves, every town's foremen are switched off
     const others = Object.values(g.towns).filter(x => x !== rt);
     const hush = (g2, t, r) => { for (const x of others) for (const id of Object.keys(x.foremen || {})) setForeman(x, id, !r.savingNow); };
-    out.capSave = play(seed, CAP_MINUTES, strategy, null, { game: g, sign: false, goals: true, save: cs, tick: hush, until: () => canFoundCapital(g) });
+    out.capSave = play(seed, CAP_MINUTES, strategy, null, { game: g, sign: false, goals: true, save: cs, tick: (g2, t, r) => hush(g2, t, goalWait(r)), until: () => canFoundCapital(g) });
     if (foundCapital(g)) {
       out.capital = now(); out.capHeld = out.capSave.saving === undefined ? 0 : out.capSave.until - out.capSave.saving;
       setHold(g, rt, false); for (const x of Object.values(g.towns)) for (const id of Object.keys(x.foremen || {})) setForeman(x, id, true);
@@ -900,7 +978,7 @@ export function empire(seed, strategy = 'active', { ridgeMinutes = RIDGE_MINUTES
       const c = capitalOf(g), pick = out.pick = capitalPick(g, out, now, t => Object.values(g.towns).filter(x => x !== t)), tr = out.tree, at = () => now() - out.capital;
       const nextInst = () => TREE_ORDER.find(id => !founded(g, id));
       const ts = (t, r) => { const n = nextInst(); return !!n && foundBlock(g, n) === 'coins' && foundCost(g) <= TREE_SAVE_MINUTES * (r.all || 0); };
-      play(seed, CAP_PLAY, strategy, null, { game: g, sign: false, goals: true, save: ts, tick: pick });
+      play(seed, CAP_PLAY, strategy, null, { game: g, sign: false, goals: true, save: ts, tick: (g2, t, r) => pick(g2, t, goalWait(r)) });
       out.contracts = { filled: c.filled, influence: c.earned, took: out.took };
       tr.gap = tr.nodes.length ? at() / tr.nodes.length : null; // minutes of play per upgrade over the window, in seconds
       if (falls) toFalls(seed, g, strategy, out, now);
@@ -917,7 +995,7 @@ function toFalls(seed, g, strategy, out, now) {
   const fs = (t, r) => !!r.savingNow || (short() === 0 && t.bestWave >= F.wave && F.coins <= FALLS_SAVE_MINUTES * (r.all || 0));
   // the institutions wait from here: the purse is for the Falls (r.noInst)
   out.fLog = [];
-  const tick = (g2, t, r) => { r.noInst = true; out.pick(g2, t, r); if (Math.round(t.t) % 300 === 0) out.fLog.push([+(now() / 3600).toFixed(2), t.bestWave, Math.round((r.all || 0) / 1000)]); };
+  const tick = (g2, t, r) => { r.noInst = true; out.pick(g2, t, goalWait(r)); if (Math.round(t.t) % 300 === 0) out.fLog.push([+(now() / 3600).toFixed(2), t.bestWave, Math.round((r.all || 0) / 1000)]); };
   out.fSave = play(seed, FALLS_SAVE_MAX, strategy, null, { game: g, sign: short() > 0, signAt: Math.max(1, short()), goals: true, save: fs, tick, until: () => canFound(g, 'falls') });
   out.fSigned = out.fSave.signed ? { at: out.fSave.signed.at, deeds: out.fSave.signed.deeds, wave: out.fSave.signed.wave } : null;
   if (!canFound(g, 'falls')) { out.fallsFound = null; return; }
@@ -1015,14 +1093,14 @@ export function toMesa(seed, g, strategy, out, now, { log = null, saveMinutes = 
   out.mLog = [];
   let hour = Math.ceil(now() / 3600 + 1e-9);
   const tick = (g2, t, r) => {
-    r.noInst = !!r.savingNow; out.pick(g2, t, r); fallsTick(t, imp);
+    r.noInst = !!r.savingNow; const w = goalWait(r); out.pick(g2, t, w); fallsTick(t, imp);
     // what every town earns, read each minute of the save: the price over its median is the save's fair length, and a save
     // held over twice that is traced (the long Mesa saves box). Not the first reading: minmax seed 6 began its save on a
     // minute of 319K a minute, then earned a steady 120K, so a 25-minute save read as a 7-minute price.
     if (r.savingNow && Math.round(t.t) % 60 === 0 && r.all > 0) (out.mRates ||= []).push(r.all);
     // a player saving for the Mesa stops raising the makers in other towns (2026.11.26-6: on seed 3 they took 40M of a
     // 3M save over six hours)
-    if (!r.savingNow && !r.wallSave && Math.round(t.t) % 60 === 0) tendImports(g2, t, imp);
+    if (!w.savingNow && !r.wallSave && Math.round(t.t) % 60 === 0) tendImports(g2, t, imp);
     if (now() >= hour * 3600) {
       const row = [hour, Math.round(t.coins), Math.round(r.all || 0), t.bestWave, nodesHeld(g2, 'transport'), deedsHeld(g2), deedsFor(t)];
       out.mLog.push(row); if (log) log(row); hour++;
@@ -1047,7 +1125,7 @@ export function toMesa(seed, g, strategy, out, now, { log = null, saveMinutes = 
   g.go('mesa');
   out.mesaSnap = encode(g, 0);
   const m = g.towns.mesa, from = m.t;
-  out.mesa = play(seed, MESA_PLAY, strategy, null, { game: g, sign: false, goals: true, tick: (g2, t, r) => { out.pick(g2, t, r); airTick(g2, t, r, strategy, out, now); } });
+  out.mesa = play(seed, MESA_PLAY, strategy, null, { game: g, sign: false, goals: true, tick: (g2, t, r) => { const w = goalWait(r); out.pick(g2, t, w); airTick(g2, t, w, strategy, out, now); } });
   out.mesa.air = out.air || null; out.mesa.airDealt = (g.airDealt || {}).mesa || {};
   out.mesa.w10 = out.mesa.wave10 === null ? null : out.mesa.wave10 - from;
 }
@@ -1089,9 +1167,9 @@ export function toRadium(seed, g, strategy, out, now, { log = null, saveMinutes 
   ];
   let hour = Math.ceil(now() / 3600 + 1e-9), lastNew = 0;
   const tick = (g2, t, r) => {
-    r.noInst = !!r.savingNow; out.pick(g2, t, r); fallsTick(t, imp); airTick(g2, t, r, strategy, out, now);
+    r.noInst = !!r.savingNow; const w = goalWait(r); out.pick(g2, t, w); fallsTick(t, imp); airTick(g2, t, w, strategy, out, now);
     if (r.savingNow && Math.round(t.t) % 60 === 0 && r.all > 0) (out.rRates ||= []).push(r.all);
-    if (!r.savingNow && !r.wallSave && Math.round(t.t) % 60 === 0) tendImports(g2, t, imp);
+    if (!w.savingNow && !r.wallSave && Math.round(t.t) % 60 === 0) tendImports(g2, t, imp);
     if (now() >= hour * 3600) {
       const fresh = out.rNew.length - lastNew; lastNew = out.rNew.length;
       const row = [hour, Math.round(g2.town.coins), Math.round(r.all || 0), g2.towns.mesa.bestWave, nodesHeld(g2, 'university'), deedsHeld(g2), deedsFor(g2.towns.mesa), fresh];

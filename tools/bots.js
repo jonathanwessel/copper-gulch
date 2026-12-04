@@ -10,12 +10,13 @@ import { root } from './serve.js';
 const [dir, ...pick] = process.argv.slice(2);
 if (!dir) { console.error('usage: node tools/bots.js <dir> [balance firstplay idle]'); process.exit(2); }
 fs.mkdirSync(dir, { recursive: true });
-const names = pick.length ? pick : ['balance', 'firstplay', 'idle', 'climb-probe', 'strategy-empire', 'mesa-road', 'mesa-newcomer', 'radium-road', 'radium-newcomer', 'stall-probe'];
+const names = pick.length ? pick : ['balance', 'firstplay', 'idle', 'climb-probe', 'strategy-empire', 'mesa-road', 'mesa-newcomer', 'radium-road', 'radium-newcomer', 'stall-probe', 'goal-save-probe'];
 /* A bot that reads what another writes starts once that one ends (2026.11.27-9: mesa-newcomer reads the Falls-era
    games mesa-road keeps in .checks/mesa-snap-N.json, and started beside it, so it judged the last run's build). */
 // radium-road and radium-newcomer play on from the Mesa-hour games mesa-road keeps in .checks/radium-snap-N.json
 // (Radium Springs parts 1b and 2a2)
-const AFTER = { 'mesa-newcomer': 'mesa-road', 'radium-road': 'mesa-road', 'radium-newcomer': 'mesa-road' };
+// goal-save-probe plays its Mesa and Radium eras from both snaps (the goal saves box, 2026-12-03)
+const AFTER = { 'mesa-newcomer': 'mesa-road', 'radium-road': 'mesa-road', 'radium-newcomer': 'mesa-road', 'goal-save-probe': 'mesa-road' };
 const started = {};
 const run1 = name => new Promise(done => {
   const file = path.join(dir, name + '.txt'), out = fs.openSync(file, 'w'), t0 = Date.now();
