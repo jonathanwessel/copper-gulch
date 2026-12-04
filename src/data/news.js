@@ -3,6 +3,13 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.04-1',
+    lines: [
+      'A town that keeps losing now shows Upgrades 0/8 on its map label. It counts the tower upgrades its waves wait for.',
+      'The gold dot on the Capital now also sits on the tab that wants you, Contracts or Buildings.',
+    ],
+  },
+  {
     v: '2026.12.03-6',
     lines: [
       'On the map, a town card now says first why its label has a red dot or a red heart number, right under its waves.',

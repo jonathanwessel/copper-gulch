@@ -10,7 +10,9 @@ import { newGame } from '../src/core/setup.js';
 import { goalNow, RESUME_WALL, RESUME_LOST, WALL_WAIT, WALL_UPS, wallCost, meterWords } from '../src/core/goals.js';
 import { fall, atWall, setHold, buildTower, upgradeTower, fitsSpot } from '../src/core/defense.js';
 import { unlocked } from '../src/core/economy.js';
-import { needsYou } from '../src/core/map.js';
+import { needsYou, siteState, capitalCalls, capitalCall, mapCalls } from '../src/core/map.js';
+import { stateWord, stateNeeds } from '../src/ui/state.js';
+import { takeContract } from '../src/core/capital.js';
 import { migrate, SAVE_VERSION } from '../src/core/save.js';
 import { GOALS } from '../src/data/goals.js';
 import { TOWNS, TOWN_ORDER } from '../src/data/towns/index.js';
@@ -46,7 +48,8 @@ test('a town that loses twice with no new best wave between is at its wall, and 
   assert.equal(atWall(t), true);
   assert.equal(needsYou(g, 'gulch'), null, 'no red dot on the map');
   assert.notEqual(goalNow(g).id, 'resume-gulch', 'the strip no longer sends you there');
-  assert.match(lostLine(t), /Back to wave \d+\. Play it, make 8 tower upgrades, then tap Resume waves\.$/); // clarity fix 8f: no "again", and "Play it" points at its button
+  // theme 3a: no "Play it", which read as unclear twice (8f, then the read of 2026.12.03-6)
+  assert.match(lostLine(t), /Back to wave \d+\. Tap Play Copper Gulch, make 8 tower upgrades, then tap Resume waves\.$/);
   g.go('gulch');
   assert.equal(goalNow(g), RESUME_WALL, 'there it asks for upgrades');
 });
@@ -208,4 +211,43 @@ test('the trip is ready once the purse pays for the 5 cheapest upgrades, and the
   assert.notEqual(goalNow(g).id, 'wall:gulch');
   g.shared.purse.coins = five; g.go('gulch');
   assert.equal(meterWords(RESUME_WALL, g), '0 / ' + WALL_UPS + ' upgrades');
+});
+
+// theme 3a (8bc item 6): a town at its wall said On hold in gray, the word a loss says in red; its label now counts the
+// upgrades its waves wait for, from the strip's own count, and goes back to On hold once they are made
+test('a town at its wall counts its upgrades on its map label, as the strip does', () => {
+  const g = empire('w-word');
+  const t = lose(g, 31); setHold(g, t, false); lose(g, 31);
+  assert.equal(atWall(t), true);
+  for (const ups of [0, 3, WALL_UPS - 1]) {
+    t.lost.ups = ups;
+    const s = siteState(g, 'gulch'), w = stateWord(s);
+    assert.equal(w, 'Upgrades ' + ups + '/' + WALL_UPS);
+    assert.ok(w.length <= 12, 'fits the label word cell: ' + w);
+    assert.deepEqual(s.wall, RESUME_WALL.meter({ town: t }), 'one count with the strip');
+    assert.equal(stateNeeds(s), false, 'gray until it has waited (wallReady)');
+  }
+  t.lost.ups = WALL_UPS;
+  assert.equal(stateWord(siteState(g, 'gulch')), 'On hold', 'the upgrades made, it waits for Resume waves');
+  assert.match(lostLine(t), /Back to wave \d+\. Tap Play Copper Gulch, then Resume waves\.$/);
+  // a loss that is not a wall keeps a red On hold
+  const g2 = empire('w-word2'); lose(g2, 31);
+  assert.equal(stateWord(siteState(g2, 'gulch')), 'On hold');
+  assert.equal(stateNeeds(siteState(g2, 'gulch')), true, 'red after a loss');
+});
+
+// theme 3a: the Capital label's gold dot comes from capitalCalls, the same function that puts a dot on its card's tab
+test('the Capital calls on the tab that wants the player, and its label dot is any of them', () => {
+  const g = empire('w-cap');
+  g.shared.capital.open = false;
+  assert.deepEqual(capitalCalls(g), { contracts: false, buildings: false }, 'not built: no tab calls');
+  g.shared.capital.open = true;
+  const c = capitalCalls(g), cap = g.shared.capital;
+  assert.equal(capitalCall(g), c.contracts || c.buildings);
+  assert.equal(c.contracts, !cap.active, 'no contract running: Contracts calls');
+  if (!cap.active && cap.offers && cap.offers[0]) {
+    takeContract(g, cap.offers[0].id);
+    assert.equal(capitalCalls(g).contracts, false, 'a contract running: Contracts is quiet');
+  }
+  if (capitalCall(g)) assert.equal(mapCalls(g), true, 'the Map button follows the label');
 });

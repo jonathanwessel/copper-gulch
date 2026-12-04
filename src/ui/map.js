@@ -5,7 +5,7 @@ import { windowRates } from '../core/explain.js';
 import { TOWNS } from '../data/towns/index.js';
 import { GOODS } from '../data/goods.js';
 import { BUILDINGS, aName } from '../data/buildings.js';
-import { siteInfo, siteState, lockedRules, mapRoutes, makesOf, needsYou, outpostFeeds } from '../core/map.js';
+import { siteInfo, siteState, lockedRules, mapRoutes, makesOf, needsYou, outpostFeeds, capitalCall } from '../core/map.js';
 import { stateWord, stateMark, stateNeeds, stateBar, stateLines, markEl, setMark, planeMark, setPlanes, LOCKED_WORD } from './state.js';
 import { foundTown } from '../core/empire.js';
 import { fmt, fmtLive, splitLive, vaultCount, rateShort, HITS_LEFT } from './format.js';
@@ -745,7 +745,7 @@ export function mountMap(root, game, view, shell) {
       // something is wrong (clarity fix 8ab: the dot beside "Wave in 0:20" with its cause at the card's foot)
       else if (info.alert === 'raided') kids.push(el('p', 'warn state', 'Raiders got through to the ' + store.toLowerCase() + ' here while you were away.'));
       // a low vault leads it too, as the red heart number above says (theme 3a: at the card's foot it sat far from the red 10)
-      else if (info.alert === 'vault') kids.push(el('p', 'warn state', 'The ' + store.toLowerCase() + ' is under half strength.'));
+      else if (info.alert === 'vault') kids.push(el('p', 'warn state', 'The ' + store.toLowerCase() + ' has less than half its hits left.'));
       const vs = stat(HITS_LEFT, vaultHits(t), info.alert === 'vault' ? 'low' : ''); vs.querySelector('b').prepend(heart(), ' '); // the wave bar's heart (review of 2026.11.20-15)
       grid.append(vs, sendsOnly(info) ? stat('Goods', 'Sent to ' + shortOf(game.active)) : stat('Coins', coinsCard(rates, id)));
       // a town playing back up to try a lost wave again: the wave and when, as a third box (retryStat, clarity fix 8av)
@@ -893,14 +893,14 @@ export function mountMap(root, game, view, shell) {
         B.b.classList.toggle('dot', !!needsYou(game, s.id) && !stateNeeds(ss));
         B.b.classList.remove('gold');
       } else if (s.id === 'capital' && capitalOpen(game)) {
-        const c = capitalOf(game), a = c.active;
         // the Capital's label is its name alone, the same at every size, with a gold dot when a contract or the tree waits
         // for the player; what it asks for is on its card (clarity fix 8av2: after "Sent", "Contract", "Delivering" and a
         // good's picture with an arrow, read as a riddle, and "Capital" at a phone beside "Upgrade the University" elsewhere
         // at one moment, the twice-flagged rule dropped the line)
         setText(B.wave, ''); B.vault.hidden = true; B.st.hidden = true; B.bar.hidden = true; B.line.hidden = true; setText(B.extra, '');
-        B.b.classList.toggle('dot', !a || treeCalls(game)); B.b.classList.add('gold'); // gold: something ready to take, not a problem
-        B.rank = labelRank({ ready: !a || treeCalls(game) }); B.locked = false;
+        const call = capitalCall(game); // one source with the card's tab dots (capitalCalls, theme 3a)
+        B.b.classList.toggle('dot', call); B.b.classList.add('gold'); // gold: something ready to take, not a problem
+        B.rank = labelRank({ ready: call }); B.locked = false;
       } else {
         const lr = lockedRules(game, s.id);
         setText(B.wave, lr.ready ? (s.id === 'capital' ? 'Ready to build' : 'Ready to start') : '');

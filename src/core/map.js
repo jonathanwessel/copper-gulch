@@ -18,7 +18,7 @@ import { CAPITAL_DEF } from '../data/capital.js';
 import { treeCalls } from './tree.js';
 import { retryState } from './automation.js';
 import { waitsAway, atWall } from './defense.js';
-import { savingFor, wallReady } from './goals.js';
+import { savingFor, wallReady, wallUpsDone, WALL_UPS } from './goals.js';
 
 /* Why a place wants the player now, or null. One source for the Map button's dot, the back button's dot, the map
    label's red word or dot and the goal strip's step to go there (clarity fix 5, one state one source):
@@ -48,7 +48,12 @@ export const mapDot = (game, here) => Object.keys(game.towns).some(id => id !== 
 export const mapOpen = game => Object.keys(game.towns).length > 1 || nextTowns(game).length > 0;
 /* Something on the map wants the player: a town ready to start, the Capital ready to build, or the Capital open with no
    contract running. */
-export const mapCalls = game => nextTowns(game).some(n => n.ready) || canFoundCapital(game) || (capitalOpen(game) && !game.shared.capital.active) || treeCalls(game);
+export const mapCalls = game => nextTowns(game).some(n => n.ready) || canFoundCapital(game) || capitalCall(game);
+/* What the built Capital waits on, by its card's tab: no contract running (Contracts) or a building or upgrade the
+   Influence can pay for (Buildings). One source for the label's gold dot and the tabs' dots (theme 3a: the gold dot on
+   the Capital's label was never explained, since its card opened on a running contract with nothing calling). */
+export const capitalCalls = game => { const open = capitalOpen(game); return { contracts: open && !game.shared.capital.active, buildings: open && treeCalls(game) }; };
+export const capitalCall = game => { const c = capitalCalls(game); return c.contracts || c.buildings; };
 
 /* [{ id, at: [x, z], open, outpost, capital }] in the order towns open, the Capital's site first. */
 export function mapSites(game) {
@@ -152,7 +157,9 @@ export function siteState(game, id) {
     const left = (ws.queue || []).length + (ws.foes || []).filter(f => f.hp > 0).length;
     return { ...base, state: 'fight', left, size: Math.max(left, ws.size || 0), timer: 0 };
   }
-  if (ws.hold) return { ...base, state: 'hold', needs: !!needsYou(game, id), retry: retryState(game, t) === 'again', timer: ws.timer, left: 0, size: 0 };
+  // a town at its wall counts the upgrades its waves wait for (theme 3a, 8bc item 6: On hold in gray there beside a red
+  // On hold after a loss, one word in two colors)
+  if (ws.hold) return { ...base, state: 'hold', needs: !!needsYou(game, id), retry: retryState(game, t) === 'again', wall: atWall(t) && wallUpsDone(t) < WALL_UPS ? [wallUpsDone(t), WALL_UPS] : null, timer: ws.timer, left: 0, size: 0 };
   if (waitsAway(game, t)) return { ...base, state: 'wait', needs: true, timer: ws.timer, left: 0, size: 0 };
   return { ...base, state: t.won ? 'raids' : 'next', timer: Math.max(0, ws.timer), left: 0, size: 0 };
 }

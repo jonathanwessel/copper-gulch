@@ -24,7 +24,8 @@ export function stateWord(s) {
   if (!s) return '';
   // a won outpost's raid is a raid, as "Raid in 1:56" is between them (clarity fix 8ab: "Won" beside "Fighting")
   if (s.state === 'fight') return s.won ? 'Raid now' : 'Fighting';
-  if (s.state === 'hold') return s.retry ? 'Retry soon' : 'On hold';
+  // a town at its wall says what its waves wait for, as the strip there counts it (theme 3a, 8bc item 6)
+  if (s.state === 'hold') return s.retry ? 'Retry soon' : s.wall ? 'Upgrades ' + s.wall[0] + '/' + s.wall[1] : 'On hold';
   if (s.state === 'wait') return 'Waiting'; // the card's "waits until you go there" in one word (fresh-eyes read of 2026.11.27-9: "No towers" beside it named another cause)
   return (s.state === 'raids' ? 'Raid in ' : 'Wave in ') + clock(s.timer); // a noun, like Raid in (clarity fix 8a: "Next in 0:43" named nothing)
 }

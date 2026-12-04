@@ -8,6 +8,7 @@ import { capitalOf, capitalOpen, canFoundCapital, foundCapital, takeContract, dr
 import { CAPITAL_DEF, CAPITAL_ABOUT } from '../data/capital.js';
 import { INSTITUTIONS, boughtText, outpostWords } from '../data/institutions.js';
 import { isOutpost } from '../core/economy.js';
+import { capitalCalls } from '../core/map.js';
 import { treeOf, founded, nodesOf, nextNode, nodeCost, foundCost, foundBlock, nodeBlock, foundInstitution, buyNode, influenceFor } from '../core/tree.js';
 import { fmt, haveWords, priceOver } from './format.js';
 import { span, clock } from './sheets.js';
@@ -71,15 +72,18 @@ export function capitalPanel(game, { changed = () => {}, toast = () => {}, influ
   const inf = el('div', 'stat static'), infN = el('b');
   inf.append(el('span', '', 'You have'), infN); // what it is (review of 2026.11.20-3: "Influence 0")
   if (influence) box.append(inf); // on the map it sits under the coins instead (review of 2026.11.20-10: said twice)
-  const tabs = el('div', 'captabs');
+  const tabs = el('div', 'captabs'), tabBtn = {};
   for (const [id, label] of [['contracts', 'Contracts'], ['institutions', 'Buildings']]) {
     const b = el('button', 'btn small', label); b.id = id === 'contracts' ? 'capTabContracts' : 'capTabInst';
     b.setAttribute('aria-pressed', String(tab === id));
     b.addEventListener('click', () => { if (tab !== id) { tab = id; changed(); } });
-    tabs.append(b);
+    tabs.append(b); tabBtn[id] = b;
   }
   box.append(tabs);
-  const live = [];
+  // the label's gold dot on the tab that wants the player, from the label's own source (theme 3a: the dot was never
+  // explained, since the card opened on a running contract while the Buildings tab had Influence to spend)
+  const dots = () => { const k = capitalCalls(game); for (const [id, on] of [['contracts', k.contracts], ['institutions', k.buildings]]) { const b = tabBtn[id]; if (b.classList.contains('dot') !== on) b.classList.toggle('dot', on); b.classList.add('gold'); } };
+  const live = [dots];
   const paint = () => { setText(infN, influenceWords(c.influence)); for (const f of live) f(); };
   const treeSig = () => treeOf(game).founded.join(',') + ':' + INSTITUTIONS.map(i => nodesOf(game, i.id)).join(',');
   if (tab === 'institutions') {

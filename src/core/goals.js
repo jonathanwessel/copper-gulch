@@ -82,7 +82,10 @@ export const RESUME_RAIDS = { ...RESUME, text: 'Tap Resume raids' };
    (PLAN.md M6a, "How long a town waits at its wall": with one upgrade asked, the newcomer's Gulch at waves 25-29 sat on
    towers at level 1 for five hours). */
 export const WALL_UPS = 8;
-export const RESUME_WALL = { ...RESUME, wall: true, text: 'Tap towers and upgrade them, then tap Resume waves', at: c => c.wallUps() < WALL_UPS && c.cheapUp() != null ? { tower: c.cheapUp() } : { el: '#holdWaves' }, meter: g2 => [Math.min(WALL_UPS, (g2.town && g2.town.lost && g2.town.lost.ups) || 0), WALL_UPS], post: ' upgrades' };
+/* The upgrades made at a town's wall so far, 0 to WALL_UPS: one count for the strip's meter, the map label's word and the
+   card's line (theme 3a: the label said On hold while the strip counted 0 / 8). */
+export const wallUpsDone = t => Math.min(WALL_UPS, (t && t.lost && t.lost.ups) || 0);
+export const RESUME_WALL = { ...RESUME, wall: true, text: 'Tap towers and upgrade them, then tap Resume waves', at: c => c.wallUps() < WALL_UPS && c.cheapUp() != null ? { tower: c.cheapUp() } : { el: '#holdWaves' }, meter: g2 => [wallUpsDone(g2.town), WALL_UPS], post: ' upgrades' };
 const goResume = id => {
   const name = (TOWNS[id] && TOWNS[id].name) || id;
   return { id: 'resume-' + id, away: true, text: 'Tap Map, ' + name + ', then tap Resume waves', at: c => ({ el: c.back === id ? '#backBtn' : '#mapBtn', go: id }), done: () => false };

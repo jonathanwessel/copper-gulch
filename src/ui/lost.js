@@ -5,13 +5,13 @@ import { FOES } from '../data/foes.js';
 import { fmt } from './format.js';
 import { willRetry, retryState, autoOf } from '../core/automation.js';
 import { bossWave, atWall, nextBoss } from '../core/defense.js';
-import { WALL_UPS } from '../core/goals.js';
+import { WALL_UPS, wallUpsDone } from '../core/goals.js';
 
 /* The upgrades a town at its wall still asks for, as the strip counts them (RESUME_WALL): "8 tower upgrades", "3 more
    tower upgrades" (clarity fix 8ai: "upgrade its towers 8 times" read as 8 upgrades or 8 each)
    (clarity fix 8g: the card said "Tap towers and upgrade them" while the strip right under it counted 0 / 8 upgrades). */
 export function wallUpsWords(town) {
-  const done = Math.min(WALL_UPS, (town.lost && town.lost.ups) || 0), n = WALL_UPS - done;
+  const done = wallUpsDone(town), n = WALL_UPS - done;
   return n <= 0 ? '' : n + (done ? ' more' : '') + (n === 1 ? ' tower upgrade' : ' tower upgrades');
 }
 
@@ -86,6 +86,11 @@ export function lostLine(town) {
   const l = town.lost || { why: 'vault' };
   // at its wall (lost twice with no new best wave between) it asks for upgrades first, as the strip there does
   // clarity fix 8f: "Back to wave 18 again" said back twice, and "Tap Play Copper Gulch" sat right above that button, so "Play it" points at it
-  if (atWall(town)) { const n = wallUpsWords(town); return whatHappened(town) + (l.back ? ' Back to wave ' + l.back + '.' : '') + (n ? ' Play it, make ' + n + ', then tap Resume waves.' : ' Play it and tap Resume waves.'); }
-  return whatHappened(town) + (l.back ? ' Back to wave ' + l.back + '.' : '') + ' Tap Play ' + (town.def.short || town.def.name) + ', then Resume waves.'; // the button under it names the town (review of 2026.11.20-15)
+  // theme 3a: "Play it, make 8 tower upgrades, then tap Resume waves" read as a manual and "Play it" as unclear, the
+  // second flag (8f, then the read of 2026.12.03-6); the label now counts the upgrades, and the line takes the plain
+  // loss line's form, which names the card's own button (the read of 2026.12.04-1: "then tap Resume waves" with no
+  // Resume button on the card, while the plain loss said Tap Play Copper Gulch)
+  const play = ' Tap Play ' + (town.def.short || town.def.name);
+  if (atWall(town)) { const n = wallUpsWords(town); return whatHappened(town) + (l.back ? ' Back to wave ' + l.back + '.' : '') + play + (n ? ', make ' + n + ', then tap Resume waves.' : ', then Resume waves.'); }
+  return whatHappened(town) + (l.back ? ' Back to wave ' + l.back + '.' : '') + play + ', then Resume waves.'; // the button under it names the town (review of 2026.11.20-15)
 }

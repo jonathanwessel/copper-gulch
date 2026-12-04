@@ -344,7 +344,8 @@ const RIDGE = [
   ['map-capital', () => { CG.mapui.openSite('capital'); }],
   ['map-lost', () => { CG.mapui.openSite('gulch'); }],
   // the same Gulch at its wall: it lost twice with no new best wave, so its card asks for upgrades and the label has no red
-  ['map-wall', () => { const G = CG.game.towns.gulch; G.lost = { ...(G.lost || { wave: 20, back: 18, coins: 900 }), why: 'vault', n: 2, best: G.bestWave || 0 }; Object.assign(G.waves, { hold: true, autoHold: true }); CG.mapui.openSite('gulch'); }],
+  // (theme 3a: its label counts the upgrades its waves wait for, as the strip there does; the shot fails without it)
+  ['map-wall', async () => { const G = CG.game.towns.gulch; G.lost = { ...(G.lost || { wave: 20, back: 18, coins: 900 }), why: 'vault', n: 2, best: G.bestWave || 0 }; Object.assign(G.waves, { hold: true, autoHold: true }); CG.mapui.openSite('gulch'); await new Promise(r => setTimeout(r, 400)); const w = document.querySelector('#mapBadges [data-site="gulch"] .sword'); if (!w || !/^Upgrades [0-9]+.[0-9]+$/.test(w.textContent)) window.__tipMiss = 'the wall label word (' + (w ? w.textContent : 'none') + ')'; }],
   // the Capital: ready to build, then its contracts with one running
   ['capital-ready', () => { const r = CG.game.towns.ridge; r.bestWave = 30; CG.game.town.coins = 4e5; CG.mapui.openSite('capital'); }],
   ['capital', async () => { document.getElementById('mapFound').click(); await new Promise(r => setTimeout(r, 300)); const c = CG.game.shared.capital; if (c.offers[0]) { document.querySelector('#mapCard [data-contract]').click(); const a = c.active; if (a) a.got = a.need * .4; } }],
@@ -525,7 +526,7 @@ const MESA = [
   // the cards behind a label's red dot and red heart number, each with its line checked (theme 3a: the fresh eyes saw the
   // dot on a fighting Gulch and Silver Falls' red 10 with no word, since no shot opened those cards)
   ['mesa-raided', async () => { CG.mapui.openSite('gulch'); await new Promise(r => setTimeout(r, 200)); const c = document.getElementById('mapCard'); if (!c || c.hidden || !c.textContent.includes('while you were away')) window.__tipMiss = 'raiders got through (the Gulch)'; }],
-  ['mesa-low', async () => { CG.mapui.openSite('falls'); await new Promise(r => setTimeout(r, 200)); const c = document.getElementById('mapCard'); if (!c || c.hidden || !c.textContent.includes('under half strength')) window.__tipMiss = 'vault under half (Silver Falls)'; }],
+  ['mesa-low', async () => { CG.mapui.openSite('falls'); await new Promise(r => setTimeout(r, 200)); const c = document.getElementById('mapCard'); if (!c || c.hidden || !c.textContent.includes('less than half its hits left')) window.__tipMiss = 'vault under half (Silver Falls)'; }],
   ['tarseep-intro', async () => {
     const wait = ms => new Promise(r => setTimeout(r, ms));
     CG.flyTo('tarseep'); for (let i = 0; i < 80 && !(CG.town && CG.game.active === 'tarseep' && CG.town.frames > 5); i++) await wait(100);
@@ -661,6 +662,16 @@ const RADIUM = [
   ['glowrock', () => { CG.coach.dismiss(); CG.coach.wake(false); CG.town.rig.reset(); }],
   // Radium's entry view (the camera at the mouth): Tar Seep's put the cracked face at the back under the top bar
   ['glowrock-entry', () => { const t = CG.game.town, r = CG.town.rig, B = t.def.board, v = { x: B.entrance.mouth[0], z: .2, yaw: 0, pitch: .5, dist: 10.5 }; Object.assign(r.t, v); Object.assign(r.c, v); Object.assign(t.waves, { phase: 'break', timer: 4.5, hold: false, queue: [], foes: [] }); }],
+  // the Capital's card opened while its label has the gold dot (theme 3a: the dot was never explained, glowrock-map): the
+  // tab that wants the player carries the same dot. Last, so the shots above are as before. Fails with no dot on the
+  // label (the scene's state) or none on a tab.
+  ['radium-capital', async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    CG.coach.dismiss(); CG.play.close(); CG.openMap(); for (let i = 0; i < 40 && !(CG.map && CG.map.frames > 5); i++) await wait(100); CG.mapui.openSite('capital'); await wait(400);
+    const lab = document.querySelector('#mapBadges [data-site="capital"]');
+    if (!lab || !lab.classList.contains('dot')) window.__tipMiss = 'no gold dot on the Capital label';
+    else if (!document.querySelector('#mapCard .captabs .btn.dot')) window.__tipMiss = 'no tab with a dot on the Capital card';
+  }],
 ];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const ONLY = process.argv[3]; // optional: only this run (gulch, outpost, ridge, falls, mesa or radium)
