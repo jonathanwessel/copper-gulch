@@ -105,8 +105,10 @@ export function explainTower(town, t) {
     rows.push(...mods.filter(r => !r.old), ...mods.filter(r => r.old));
     return done(unit, rows);
   };
-  // the first row is the tower when new (review of 2026.11.23-7: "Base damage" was a word a new player had not learned)
-  const NEW = 'New ' + d.name;
+  // the first row is the tower at level 1, named as the level row under it is, so the rows read as a ladder (review of
+  // 2026.11.23-7: "Base damage" was a word a new player had not learned; Words theme 2 part 1a: "New Cannon" read as a
+  // second cannon, the label's second flag, so the control changed to the card's own level form)
+  const NEW = 'Level 1';
   const out = {
     // Ground Strike hits every raider it can reach GROUND.dmg times as hard, so its card's Damage is that hit, with the
     // fork's own row in the breakdown (clarity fix 8be item 3: "4.34K a hit" beside "twice as hard" named no hit it made)

@@ -578,7 +578,9 @@ export const EXPLAINERS = [
     // one word for one thing: the tower card says Jammed and the Jammer's card Jams towers (fresh-eyes read of part 2b:
     // "stops", "spark" and "Jammed" read as three things, and "Towers farther away are not hit" said it twice)
     // what it does, not a story (clarity fix 8aw: "A Jammer is coming down the road" read as a narrator)
-    text: 'Each Jammer sends out a green pulse every ' + JAM.every + ' seconds. Towers close to it are jammed and stop firing for ' + JAM.seconds + ' seconds.',
+    // the Jammer's card writes "Jams towers for 3 sec, every 6 sec", so the tip says sec too, and the voice reads it as
+    // seconds (Words theme 2 part 1a: one unit for one number; src/audio/speech.js sayable)
+    text: 'Each Jammer sends out a green pulse every ' + JAM.every + ' sec. Towers close to it are jammed and stop firing for ' + JAM.seconds + ' sec.',
     // reach: its reach circle shows round it while the card is open (clarity fix 8bd item 3)
     when: h => h.jamOut != null, at: h => (h.jamOut != null ? { foe: h.jamOut, reach: true } : null),
   },

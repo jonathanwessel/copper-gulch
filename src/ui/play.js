@@ -7,7 +7,7 @@ import { build, cost, output, missing, unlocked, uses, gridOf, onGrid, isGrid } 
 import { boomNow, sellMode, setSellMode, saturation } from '../core/market.js';
 import { explainMade, explainTower, explainWindow, incomeWindow, paysEach, usedBy } from '../core/explain.js';
 import { stallOf, stallFix, shortInput, makerOf as stallMaker } from '../core/stall.js';
-import { explainBox, incomeSheet, vaultSheet, reachWord, shotsWord, blastWord, foremanLine, keepLine } from './explain.js';
+import { explainBox, incomeSheet, vaultSheet, reachWord, shotsWord, blastWord, foremanLine } from './explain.js';
 import { TOWERS, PATHS, PATH_LEVEL, FORKS, SELL_BACK, EATS_ARMOR, eatWords, hurtWords } from '../data/towers.js';
 import { vaultMax, forkNext, buildTower, upgradeTower, sellTower, towerCost, towerStats, towerAt, canPay, callEarly, canCall, setHold, isPit, fitsSpot, towerOpen, towerIn, setReserve, shortfall, bossWave, oldGround, normalTowers, crowdOf, jamLeft } from '../core/defense.js';
 import { WAVE_TYPES, FOES, STAGE_LINES } from '../data/foes.js';
@@ -38,7 +38,7 @@ import { goalNow, goalContext, goalsOf, goalText, sendsAway, meterWords, readyIn
 import { lostToast, lostCard, bossName } from './lost.js';
 import { setSwitch } from './switch.js';
 import { waveSheet, waveBar, waveTitle, barTitle } from './wave.js';
-import { shortLines } from './short.js';
+import { shortLines, chooseNeed } from './short.js';
 import { trimBy } from './cardfoot.js';
 import { foeCard, jamWords } from './foe.js';
 import { bossBar } from './boss.js';
@@ -490,12 +490,9 @@ export function mountPlay(root, game, viewApi, shell = {}) {
   const haveSig = c => Object.keys(c.goods).map(g => Math.floor(town.goods[g] || 0)).join('/') + ',' + (town.coins >= c.coins);
   // what the buy is short of, in one line (src/ui/short.js)
   const shortText = c => shortLines(game, town, c);
-  // names the goods, not amounts: the cost row above has them (review of 2026.11.19-9: "20 copper and 20 bricks are set aside" said the cost twice)
-  const keepText = c => { const g = Object.keys(c.goods).filter(k => ((town.keep || {})[k] || 0) > 0); if (!g.length) return ''; return keepLine(g.map(k => GOODS[k].name.toLowerCase()), pathNext ? 'path' : 'upgrade'); };
   // "You will have enough ... in about 4 seconds" is good news, so it reads in plain ink, not red (review 2026-11-18)
   const soon = s => s.startsWith('Enough ');
   const bossWords = s => (s || '').replace('{boss}', 'the ' + bossName(town));
-  let pathNext = false;
   function paintSpot(i, force) {
     const t = towerAt(town, i), pit = isPit(town, i), kinds = Object.keys(TOWERS).filter(k => towerIn(town, k) && fitsSpot(town, i, k));
     const shorts = t ? shortText(towerCost(town, t.kind, t.level)) : kinds.map(k => shortText(towerCost(town, k, 0)));
@@ -567,9 +564,11 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     if (st.rockets) line('Rockets', st.rockets + ' at once');
     if (st.pierce) line('Each bolt hits', 'Up to ' + st.pierce + ' raiders');
     if (st.barrage) line('Shells', st.barrage + ' in a row');
-    if (st.push) line('Raiders it hits', 'Thrown back');
+    // each label asks what its value answers (Words theme 2 part 1a: "Raiders it hits / Thrown back" and "Armor / Does
+    // not stop it" read backwards)
+    if (st.push) line('Each hit', 'Throws raiders back');
     if (st.arcs) line('Each spark hits', 'Up to ' + (st.arcs + 1) + ' raiders');
-    if (st.bare) line('Armor', 'Does not stop it');
+    if (st.bare) line('Against armor', 'Full damage');
     // the Tesla Coil's fork: Sky Hunter's airships first and harder, Ground Strike's road harder and no airships
     // each hit as a number: Sky Hunter's airship hit on its own row, Ground Strike's twice-as-hard hit in Damage (clarity
     // fix 8be item 3: "Damage 4.34K a hit" beside "3 times as hard" did not say which hit was which)
@@ -610,10 +609,13 @@ export function mountPlay(root, game, viewApi, shell = {}) {
       // each read as interface prose, so by the twice-flagged rule the label went; one price over two Choose buttons says it
       const pw = el('div', 'pathcost'); pw.append(pc);
       ph.append(pt, pw); bar.append(ph);
+      // a pick that cannot be paid says what it needs on its own button (Words theme 2 part 1a: two gray Choose buttons
+      // read as broken, with the reason only in the red have row above and a line under both sides)
+      const needWord = chooseNeed(town, c);
       for (const [key, P] of Object.entries(choices)) {
         const opt = el('div', 'option'), txt = el('div'); txt.append(el('b', null, P.name), el('span', null, bossWords(P.about)));
         const sure = armed && armed.spot === i && armed.path === key && Date.now() - armed.at < 4000;
-        const go = el('button', 'btn small build', sure ? 'Tap again to choose' : 'Choose'); go.dataset.path = key; go.disabled = !canPay(town, c);
+        const go = el('button', 'btn small build', sure ? 'Tap again to choose' : needWord || 'Choose'); go.dataset.path = key; go.disabled = !canPay(town, c);
         go.addEventListener('click', () => {
           if (armed && armed.spot === i && armed.path === key && Date.now() - armed.at < 4000) { armed = null; if (upgradeTower(game, town, i, key)) paintCard(); return; }
           armed = { spot: i, path: key, at: Date.now() }; paintCard();
@@ -623,14 +625,16 @@ export function mountPlay(root, game, viewApi, shell = {}) {
       }
       head.after(bar); // too tall to pin on a short screen: the choice comes first, right under the name
     } else {
-      const up = el('button', 'btn primary buy', 'Upgrade'); up.id = 'buy'; up.disabled = !canPay(town, c);
+      // a gray Upgrade says what it needs, as the pick buttons do (fresh-eyes read of Words theme 2 part 1a: a level-1
+      // Cannon's gray Upgrade had only a small red have for a reason)
+      const up = el('button', 'btn primary buy', chooseNeed(town, c) || 'Upgrade'); up.id = 'buy'; up.disabled = !canPay(town, c);
       up.addEventListener('click', () => { if (upgradeTower(game, town, i)) paintCard(); });
       bar.append(costRow(c));
       row.append(up);
     }
     // what the buy is short of sits in the card over the pinned bar, never in it, so the bar stays one price and one
     // button and covers no stat (reviews of 2026.11.21-7 to -9: in landscape the bar took half the card)
-    const sh = shortText(c); pathNext = path;
+    const sh = shortText(c);
     // on a choice card the note sits under the price, beside the two gray Choose buttons it explains, not at the card's
     // foot under the stats (review of 2026.11.24-2: the Choose buttons looked gray with no reason in view)
     const lines = path ? el('div', 'pathnotes') : card;
@@ -640,10 +644,9 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     // the first sentence (how long) and the rest (which building to upgrade) apart: a short landscape screen shows only
     // the first, so the note stays whole over the pinned price (2026.11.21-10)
     if (sh.length) for (const s of sh) { const p = el('p', soon(s) ? 'uses soon' : 'warn short'), k = s.indexOf('. ') + 1; if (k > 0) p.append(s.slice(0, k), el('span', 'more', s.slice(k))); else p.textContent = s; lines.append(p); }
-    // the kept goods line sits over the pinned bar, not in it, so the bar stays short and the stats stay in view (review
-    // of 2026.11.19-9: in landscape the Cannon card's Blast row was cut by its cost row)
-    // only while the buy is still short of something: once it can be paid the line says nothing (screenshot review of 2026.11.20-3)
-    else if (!canPay(town, c) && keepText(c)) lines.append(el('p', 'uses', keepText(c)));
+    // no line for goods kept for this buy (Words theme 2 part 1a: "Saving copper ore for this upgrade." was flagged a third
+    // time, after "is kept for this upgrade, not sold"; the Goods sheet shows each good kept for towers, and a wait under
+    // SOON seconds has no line since the have / need count rises as you watch)
     if (!path) {
       bar.append(row); card.append(bar);
       // on a short landscape screen a note that would sit half under the pinned price is left out: the red have in the

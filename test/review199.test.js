@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GOALS } from '../src/data/goals.js';
-import { foremanLine, keepLine } from '../src/ui/explain.js';
+import { foremanLine } from '../src/ui/explain.js';
 import { lostToast } from '../src/ui/lost.js';
 import { priceNote } from '../src/ui/format.js';
 import { vaultHits, badgeRates } from '../src/ui/map.js';
@@ -15,13 +15,6 @@ test('every goal says what was done beside the green Done tag', () => {
     assert.doesNotMatch(g.doneText, /^Tap |[:;]/, g.id);
   }
   assert.equal(GOALS.find(g => g.id === 'f-sand4').doneText, 'Sand Pit is level 4');
-});
-
-test('the goods kept for a path are named without their amounts', () => {
-  const t = keepLine(['copper', 'bricks'], 'path');
-  assert.equal(t, 'Saving copper and bricks for this path.');
-  assert.doesNotMatch(t, /\d/);
-  assert.equal(keepLine(['timber'], 'upgrade'), 'Saving timber for this upgrade.');
 });
 
 test('a foreman that is not buying reads as a status, not a story', () => {

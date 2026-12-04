@@ -133,7 +133,7 @@ test('the Jammer has its explainer, spotlit on the Jammer itself, in plain words
   assert.ok(e.when({ jamOut: 4 }) && !e.when({ jamOut: null }));
   assert.deepEqual(e.at({ jamOut: 4 }), { foe: 4, reach: true });
   assert.deepEqual(textIssues(e.text), []);
-  assert.ok(e.text.includes(JAM.seconds + ' seconds'));
+  assert.ok(e.text.includes(JAM.seconds + ' sec.'), 'the card form, Words theme 2 part 1a'); // the voice reads it as seconds (test/words2a.test.js)
   assert.doesNotMatch(e.text, /is coming/, 'what it does, not a story (clarity fix 8aw)');
   assert.ok(FOES.jammer.jam && !FOES.jammer.boss && !FOES.jammer.air);
 });

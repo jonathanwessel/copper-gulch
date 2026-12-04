@@ -3,6 +3,15 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.04-4',
+    lines: [
+      'When you cannot afford a tower upgrade yet, its button says what you need, such as Need copper ore.',
+      'Tap a tower\'s Damage to see it climb from Level 1 to its level now.',
+      'When two goods are slow, the card names the buildings to upgrade for both.',
+      'The Mortar\'s Shockwave and the Tesla Coil cards read more plainly.',
+    ],
+  },
+  {
     v: '2026.12.04-3',
     lines: [
       'On the map, places you have not opened yet now show a small dim name with a lock, so your own towns stand out.',

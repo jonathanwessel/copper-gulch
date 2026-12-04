@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { newGame } from '../src/core/setup.js';
 import { dots, DOT_ORDER } from '../src/core/reveal.js';
 import { oldWavesLabel } from '../src/core/explain.js';
-import { foremanLine, keepLine } from '../src/ui/explain.js';
+import { foremanLine } from '../src/ui/explain.js';
 import { priceWord } from '../src/ui/sheets.js';
 import { lostAsk } from '../src/ui/capital.js';
 import { waveInfo, waveLines, bestTower } from '../src/ui/wave.js';
@@ -15,11 +15,11 @@ import { textIssues } from '../tools/audit.js';
 
 const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 
-test('the foreman and kept-goods lines are short statuses', () => {
+// the kept-goods line left the tower card in Words theme 2 part 1a (its third flag); the Goods sheet shows what is kept
+test('the foreman lines are short statuses', () => {
   assert.ok(foremanLine('flooded', 'timber').includes('timber price')); // the words: test/words.test.js
   assert.equal(foremanLine('short', 'timber'), 'Waiting for more timber.');
-  assert.equal(keepLine(['copper ore'], 'upgrade'), 'Saving copper ore for this upgrade.');
-  for (const t of [foremanLine('slow', 'timber'), keepLine(['copper', 'bricks'], 'path')]) assert.deepEqual(textIssues(t), []);
+  assert.deepEqual(textIssues(foremanLine('slow', 'timber')), []);
 });
 
 test('the price bar ends in a word for where the price stands', () => {

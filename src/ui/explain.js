@@ -29,13 +29,6 @@ export function foremanLine(why, good, down = '') {
   // what it waits for (review of 2026.11.20-8) // review of 2026.11.20-4: "a better price" beside a good kept for towers
   return 'Waiting until a level pays for itself within an hour.';
 }
-/* Goods your buildings keep back for a tower's next upgrade or path, named without amounts: the cost row above the line
-   shows those (review of 2026.11.19-9: "20 copper and 20 bricks are set aside for this path" said the cost twice). Short,
-   so a landscape tower card fits without scrolling (review of 2026.11.19-10). */
-export function keepLine(goods, what) {
-  const n = goods.length > 1 ? goods.slice(0, -1).join(', ') + ' and ' + goods[goods.length - 1] : goods[0];
-  return 'Saving ' + n + ' for this ' + what + '.'; // a status, not a rule (review of 2026.11.19-14: "is kept for this upgrade, not sold" read like a manual)
-}
 
 /* A value in its unit. */
 export function unitText(unit, v, extra = {}) {

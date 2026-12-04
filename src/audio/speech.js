@@ -16,6 +16,7 @@ export function sayable(title, text) {
   s = s.replace(/(\d+(?:\.\d+)?)K\b/g, '$1 thousand').replace(/(\d+(?:\.\d+)?)M\b/g, '$1 million'); // 4.8K, 2M
   s = s.replace(/(\d+(?:\.\d+)?)\/s\b/g, '$1 a second').replace(/(\d+)\s?\/\s?(\d+)/g, '$1 of $2'); // 3/s, 12 / 40
   s = s.replace(/\+(\d)/g, 'plus $1');
+  s = s.replace(/\b1 sec\b/g, '1 second').replace(/(\d) sec\b/g, '$1 seconds'); // "every 6 sec", as the cards write it
   s = s.replace(/\{[^}]*\}/g, ''); // a name that was never filled in is left out, never read as code
   s = [...s].map(ch => (SAY_SYMBOLS[ch] !== undefined ? SAY_SYMBOLS[ch] : /[\x20-\x7e]/.test(ch) ? ch : ' ')).join('');
   return s.replace(/\s+([,.!?])/g, '$1').replace(/([,.])\1+/g, '$1').replace(/,\s*\./g, '.').replace(/\s+/g, ' ').trim();

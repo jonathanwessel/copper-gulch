@@ -48,6 +48,18 @@ export function shortLines(game, town, cost) {
   const slow = all.filter(s => s.seconds >= SOON);
   if (!slow.length) return [];
   const last = slow.reduce((a, s) => (s.seconds > a.seconds ? s : a));
-  // a status, not a narrator (clarity fix 8a)
-  return ['Enough ' + list(slow.map(s => lower(s.good))) + ' in about ' + timeWords(last.seconds) + '. Upgrade the ' + BUILDINGS[last.maker].name + ' to make ' + lower(last.good) + ' faster.'];
+  // a status, not a narrator (clarity fix 8a); the fix names the maker of every slow good, not the slowest alone (Words
+  // theme 2 part 1a: "Upgrade the Smelter to make copper faster." under "Enough copper and bricks" named a fix for copper)
+  const makers = [...new Set(slow.map(s => s.maker).filter(Boolean))].map(m => 'the ' + BUILDINGS[m].name);
+  const fix = makers.length > 1 ? ' Upgrade ' + list(makers) + ' to make them faster.' : ' Upgrade the ' + BUILDINGS[last.maker].name + ' to make ' + lower(last.good) + ' faster.';
+  return ['Enough ' + list(slow.map(s => lower(s.good))) + ' in about ' + timeWords(last.seconds) + '.' + fix];
+}
+
+/* What a pick's Choose button says when the pick cannot be paid: the one thing short ("Need rubber", "Need coins"), or
+   "Need more" when several are (their red have / need sit in the price above). '' when it can be paid. Words theme 2
+   part 1a: two gray Choose buttons read as broken. */
+export function chooseNeed(town, cost) {
+  const goods = Object.entries(cost.goods || {}).filter(([g, n]) => Math.floor((town.goods[g] || 0) + 1e-9) < n).map(([g]) => lower(g));
+  const all = [...(town.coins + 1e-9 < cost.coins ? ['coins'] : []), ...goods];
+  return !all.length ? '' : all.length === 1 ? 'Need ' + all[0] : 'Need more';
 }
