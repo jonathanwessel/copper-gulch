@@ -3,6 +3,12 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.04-6',
+    lines: [
+      'The map runs smoother on phones.',
+    ],
+  },
+  {
     v: '2026.12.04-5',
     lines: [
       'Once the Stock Exchange stands, news comes now and then. A gold strike or a fire moves one town\'s share price up or down 12% for 3 minutes.',

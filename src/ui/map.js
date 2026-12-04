@@ -931,7 +931,7 @@ export function mountMap(root, game, view, shell) {
   // and its size with its name alone, for the trial (clarity fix 8ad: a label that gives way frees only that much room)
   const smallSz = {};
   // the labels that last gave way (pickSmall), what they were worked out for, and whether to work them out again
-  let smallIds = null, smallPins = null, retrial = true, searches = 0, resets = 0;
+  let smallIds = null, smallPins = null, retrial = true, searches = 0, resets = 0, placeMemo = null, memoOn = true;
   const smallOf = r => {
     if (!smallSz[r.id]) { const b = r.B.b, was = b.classList.contains('small'); if (!was) b.classList.add('small'); smallSz[r.id] = [b.offsetWidth, b.offsetHeight]; if (!was) b.classList.remove('small'); }
     return smallSz[r.id];
@@ -959,6 +959,7 @@ export function mountMap(root, game, view, shell) {
   };
   function placeBadges() {
     const W = innerWidth, H = innerHeight, shown = [];
+    let kept = false;
     boxes = {}; for (const s of view.sites) boxes[s.id] = view.siteBox ? view.siteBox(s.id) : null;
     for (const s of view.sites) {
       const B = badge[s.id], p = view.badgePoint(s.id), m = boxes[s.id];
@@ -1028,7 +1029,16 @@ export function mountMap(root, game, view, shell) {
       if (key !== trialSt.key) resets++;
       const search = key !== trialSt.key || !trialSt.done || !smallIds;
       const input = search ? JSON.parse(JSON.stringify({ rs, cand, ...opts, sides: key === trialSt.key ? trialSt.sides : {}, pins: key === trialSt.key ? trialSt.pins : null, keep: null })) : null; // for probes, as it was before the search (with the pins it starts from, 8au)
-      const { small, pins, trial, judged } = search ? trialStep(trialSt, rs, cand, opts) : trialLabels(rs, cand, { ...opts, sides: { ...trialSt.sides }, keep: smallIds, pins: smallPins });
+      // a settled search on the same input (its key and every place's outline on screen) places the labels where the frame
+      // before did, so that placing is kept, not worked out again each frame (the map's perf headroom, 2026-12-04: the
+      // placing took most of the map frame's script with the map standing still). Only a search changes the sizes, pins
+      // or sides it starts from, so a search clears it.
+      const held = search ? null : key + JSON.stringify(boxes);
+      if (search || !memoOn) placeMemo = null;
+      kept = !!placeMemo && placeMemo.held === held;
+      const res = search ? trialStep(trialSt, rs, cand, opts) : kept ? placeMemo.res : trialLabels(rs, cand, { ...opts, sides: { ...trialSt.sides }, keep: smallIds, pins: smallPins });
+      if (!search && !kept && memoOn) placeMemo = { held, res, under: {} };
+      const { small, pins, trial, judged } = res;
       if (search) { smallIds = small; smallPins = pins; searches++; }
       crowd = new Set(shown.map((r, i) => i).filter(i => smallIds.has(shown[i].id)));
       lastTrial = { trial: judged, crowd: [...crowd].map(i => trial[i].id), ranks: Object.fromEntries(shown.map(r => [r.id, r.B.rank || 0])), boxes, avoid, input: input || (lastTrial && lastTrial.input) };
@@ -1054,7 +1064,10 @@ export function mountMap(root, game, view, shell) {
       // and the open place's own label hides where its only room is on its own town: its card names it and its ring marks
       // it, as a building's tag hides while its card is open (clarity fix 8g: on a phone Iron Ridge's label lay over 60% of
       // the Ridge, its middle too, with its card open)
-      const c = cardBox, under = (c && r.x - r.w / 2 < c.r && r.x + r.w / 2 > c.l && r.y - r.h < c.b && r.y > c.t) || (c && r.B !== badge[openId] && overMiddle(r, boxes)) || (c && r.B === badge[openId] && Object.values(boxes).some(q => onOwn(r, q, W, H))) || pushedOff(r, W, H) || (c && readsElse(r, W, H)); // or on another place (Pine Hollow's on 42% of Iron Ridge)
+      // which labels hide reads the same input as the placing (the card, the bar, the outlines, the ranks), so it is kept
+      // with it
+      const c = cardBox, under = kept && r.id in placeMemo.under ? placeMemo.under[r.id] : (c && r.x - r.w / 2 < c.r && r.x + r.w / 2 > c.l && r.y - r.h < c.b && r.y > c.t) || (c && r.B !== badge[openId] && overMiddle(r, boxes)) || (c && r.B === badge[openId] && Object.values(boxes).some(q => onOwn(r, q, W, H))) || pushedOff(r, W, H) || (c && readsElse(r, W, H)); // or on another place (Pine Hollow's on 42% of Iron Ridge)
+      if (placeMemo && !kept) placeMemo.under[r.id] = !!under;
       if (r.B.b.hidden !== !!under) r.B.b.hidden = !!under;
       if (under) continue;
       const tr = `translate(${r.x.toFixed(1)}px, ${r.y.toFixed(1)}px) translate(-50%, -100%)`;
@@ -1067,6 +1080,9 @@ export function mountMap(root, game, view, shell) {
     get current() { return openId; },
     /* For probes: the last full-size trial, the labels it shrank and the boxes it judged them by. */
     trial: () => lastTrial,
+    /* For perf's A/B and smoke: off, every frame places the labels again from the same input (the kept placing is off). */
+    set memo(v) { memoOn = !!v; if (!v) placeMemo = null; },
+    get memo() { return memoOn; },
     /* For probes: how many label searches ran, and whether the last input has settled (trialStep). */
     searches: () => ({ n: searches, resets, settled: !!trialSt.done }),
     /* For the shots' check (clarity fix 8ad): each place's labelRank, whether its label is hidden or small, and whether

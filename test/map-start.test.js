@@ -75,3 +75,18 @@ test('placer: smoke home map at phone size leaves no label on trouble or nearer 
     assert.deepEqual({ bad: s.bad.map(i => rs[i].id), near: s.near.map(i => rs[i].id) }, { bad: [], near: [] }, 'cand ' + c);
   }
 });
+
+// The map keeps a settled placing while its input stands (the map's perf headroom, 2026-12-04): the placing took most of
+// the map frame's script with the map standing still. That holds only if a placing is the same exactly from the same
+// input and leaves its input as it found it. Seen red with a placing that moved a label a tenth of a pixel on each call.
+test('placer: a settled placing is the same exactly from the same input, and leaves the input as it was', () => {
+  for (const [name, input] of CAPS) {
+    const { rs, cand, o } = parts(input), st = {};
+    const r = settleTrial(rs, cand, o, st);
+    const args = () => JSON.parse(JSON.stringify({ rs, cand, o: { ...o, sides: { ...st.sides }, keep: [...r.small], pins: r.pins } }));
+    const run = a => { const k = trialLabels(a.rs, a.cand, { ...a.o, keep: new Set(a.o.keep) }); return JSON.parse(JSON.stringify({ small: [...k.small].sort(), pins: k.pins, trial: k.trial, judged: k.judged })); };
+    const a = args(), before = JSON.stringify(a), one = run(a);
+    assert.equal(JSON.stringify(a), before, name + ' the placing changed its input');
+    assert.deepEqual(run(args()), one, name + ' a second placing differs');
+  }
+});

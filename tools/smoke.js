@@ -1603,6 +1603,26 @@ async function run() {
         if (cv.near.length) bad.push('map labels read as another place (' + cv.near.join(', ') + ') ' + JSON.stringify(st));
         // SMOKE_TRIAL=<file> keeps the label search's input of a red near check, for a replay in node (rule 18)
         if (cv.near.length && process.env.SMOKE_TRIAL) fs.writeFileSync(process.env.SMOKE_TRIAL, JSON.stringify(await page.evaluate(() => CG.mapui.trial().input)));
+        // the map keeps a settled placing while its input stands (the map's perf headroom, 2026-12-04): the labels it draws
+        // from the kept placing are the ones a fresh placing draws, at home and with a card open (which labels hide reads the
+        // card). A search between two reads (a label's width changed) makes the pair void, and it is read again.
+        { const kept = await page.evaluate(async () => {
+            const wait = ms => new Promise(r => setTimeout(r, ms)), out = [];
+            const read = () => JSON.stringify(Object.entries(CG.mapui.labels()).map(([id, l]) => [id, l.hidden, l.small, l.label && [l.label.l, l.label.t].map(v => Math.round(v * 2) / 2)]));
+            for (const open of [null, Object.keys(CG.game.towns)[0]]) {
+              if (open) { CG.mapui.openSite(open); await wait(1600); }
+              let same = null;
+              for (let k = 0; k < 4 && same === null; k++) {
+                const n = CG.mapui.searches().n, a = read();
+                CG.mapui.memo = false; await wait(300); const b = read(); CG.mapui.memo = true; await wait(300); const c = read();
+                if (CG.mapui.searches().n === n) same = a === b && b === c ? true : (open || 'home') + ' kept ' + a + ' fresh ' + b + ' kept again ' + c;
+              }
+              if (same !== true) out.push(same === null ? (open || 'home') + ' never held still' : same);
+            }
+            CG.mapui.close(); await wait(300);
+            return out;
+          });
+          if (kept.length) bad.push('map labels from the kept placing differ from a fresh one (' + kept.join('; ') + ')'); }
         const cards = await page.evaluate(async () => {
           const out = [], wait = ms => new Promise(r => setTimeout(r, ms)), r = CG.map.rig;
           for (const id of Object.keys(CG.game.towns)) {
