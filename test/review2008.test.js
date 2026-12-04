@@ -47,7 +47,10 @@ test('one name for one thing: the town\'s boss on Keep trying, Build and Upgrade
   assert.ok(sheets.includes("'Fight the ' + bossName(town) + ' again'"));
   const ex = EXPLAINERS.find(e => e.id === 'retry');
   assert.equal(ex.say({ boss: 'war wagon' }).startsWith('Tap Auto and turn on Fight the war wagon again.'), true);
-  assert.doesNotMatch(cap, /'Buy'/);
+  // Build and Upgrade for the Capital's buildings; Buy only for a share (Market depth part 3a), never on a building row
+  const inst = cap.slice(cap.indexOf('function institutions('), cap.indexOf('function capitalSheet('));
+  assert.doesNotMatch(inst.slice(0, inst.indexOf('function sharesList(')), /'Buy'/);
+  assert.match(cap, /'Buy'\); buy\.dataset\.shareBuy/);
   assert.match(cap, /'Upgrade'\); b\.dataset\.node/);
   assert.doesNotMatch(cap, /Buy its upgrades/);
   assert.doesNotMatch(play, /'Workshops/);

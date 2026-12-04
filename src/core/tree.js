@@ -18,6 +18,10 @@ export const founded = (game, id) => treeOf(game).founded.includes(id);
 export const nodesOf = (game, id) => treeOf(game).nodes[id] || 0;
 export const influence = game => (capitalOf(game) || {}).influence || 0;
 
+/* An institution shows (and can be built) once the town that opens it is founded (the Stock Exchange: Thunder Mesa). */
+export const instShown = (game, id) => !INSTITUTION[id].after || !!game.towns[INSTITUTION[id].after] || founded(game, id);
+/* Stats that live on game.mods only (the Capital's Influence, what a share adds), never on a town. */
+const EMPIRE = ['influence', 'share'];
 /* Coins the next institution costs (the same whichever it is). */
 export const foundCost = game => { const n = treeOf(game).founded.length; return n ? FOUND.coins * FOUND.growth ** n : FOUND.first; };
 /* Influence the next upgrade of a branch costs, or null when every one is bought. */
@@ -27,7 +31,7 @@ export function nextNode(game, id) { const n = nodesOf(game, id); return INSTITU
 
 /* Why an institution cannot be founded now: 'closed' (no Capital), 'done', 'coins', or null when it can. */
 export function foundBlock(game, id) {
-  if (!INSTITUTION[id] || !capitalOpen(game)) return 'closed';
+  if (!INSTITUTION[id] || !capitalOpen(game) || !instShown(game, id)) return 'closed';
   if (founded(game, id)) return 'done';
   if (game.shared.purse.coins + 1e-9 < foundCost(game)) return 'coins';
   return null;
@@ -65,7 +69,7 @@ export const treeCalls = game => capitalOpen(game) && INSTITUTIONS.some(i => !fo
 function factors(game, inst, town) {
   const out = {};
   for (const node of inst.nodes.slice(0, nodesOf(game, inst.id))) for (const e of node.effects) {
-    if (e.stat === 'influence') continue;
+    if (EMPIRE.includes(e.stat)) continue;
     if (e.where === 'outpost' && !(town && isOutpost(town))) continue;
     out[e.stat] = (out[e.stat] || 1) * e.mul;
   }
@@ -78,16 +82,16 @@ const STATS = [...new Set(INSTITUTIONS.flatMap(i => i.nodes.flatMap(n => n.effec
 export function applyTown(game, town) {
   for (const inst of INSTITUTIONS) {
     const f = factors(game, inst, town);
-    for (const st of STATS) if (st !== 'influence') town.mods.set(st, inst.name, { mul: f[st] || 1 });
+    for (const st of STATS) if (!EMPIRE.includes(st)) town.mods.set(st, inst.name, { mul: f[st] || 1 });
   }
 }
 /* The empire-wide stats (Influence a contract pays). */
 export function applyEmpire(game) {
   if (!game.mods) Object.defineProperty(game, 'mods', { value: new Mods(), writable: true, enumerable: false, configurable: true });
-  for (const inst of INSTITUTIONS) {
+  for (const inst of INSTITUTIONS) for (const st of EMPIRE) {
     let mul = 1;
-    for (const node of inst.nodes.slice(0, nodesOf(game, inst.id))) for (const e of node.effects) if (e.stat === 'influence') mul *= e.mul;
-    game.mods.set('influence', inst.name, { mul });
+    for (const node of inst.nodes.slice(0, nodesOf(game, inst.id))) for (const e of node.effects) if (e.stat === st) mul *= e.mul;
+    game.mods.set(st, inst.name, { mul });
   }
 }
 export function applyTree(game) {

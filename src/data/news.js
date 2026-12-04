@@ -3,6 +3,15 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.04-2',
+    lines: [
+      'Thunder Mesa opens a new Capital building, the Stock Exchange. Build it on the Capital card under Buildings.',
+      'Once it stands, the Capital card has a Shares tab. Buy shares in your towns. Each share makes its town earn 2% more coins.',
+      'A share costs more as its town earns more. Sell it any time for coins.',
+      'Signing a town charter sells your shares in that town.',
+    ],
+  },
+  {
     v: '2026.12.04-1',
     lines: [
       'A town that keeps losing now shows Upgrades 0/8 on its map label. It counts the tower upgrades its waves wait for.',

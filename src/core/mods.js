@@ -19,6 +19,7 @@ export const CAPS = {
   offline:   { max: 1 },     // share of income earned while away
   bounty:    { max: 1e4 },   // coins a fallen raider drops
   use:       { max: 10 },
+  share:     { max: 3 },     // what one share adds to its town's coins (empire-wide, game.mods: src/core/stocks.js)
   influence: { max: 10 },    // Influence a finished contract pays (empire-wide, game.mods: src/core/tree.js)    // how much of an input a building uses per unit ("use:smelter:timber")
 };
 

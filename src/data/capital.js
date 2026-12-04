@@ -59,7 +59,8 @@ export const CITY = {
     transport: { at: [1.55, .9], w: .9, d: .7, ry: -.6 },
     university: { at: [-1.8, -.55], w: .8, d: .7, ry: 1.1 },
     war: { at: [1.8, -.55], w: .72, d: .8, ry: -1.1 },
+    stocks: { at: [-1.0, 1.72], w: .6, d: .5, ry: .35 },
   },
   lamps: [[-.72, .5], [.72, .5]],
-  trees: [.1, 1.05, 2.09, 3.03, -1.57, -2.3, -.84].map(a => [+(Math.cos(a) * 2.2).toFixed(2), +(Math.sin(a) * 2.2).toFixed(2)]),
+  trees: [.1, 1.05, 3.03, -1.57, -2.3, -.84].map(a => [+(Math.cos(a) * 2.2).toFixed(2), +(Math.sin(a) * 2.2).toFixed(2)]),
 };

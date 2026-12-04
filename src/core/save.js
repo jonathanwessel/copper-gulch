@@ -5,7 +5,7 @@
 
 import { GOALS } from '../data/goals.js';
 
-export const SAVE_VERSION = 34;
+export const SAVE_VERSION = 35;
 
 /* MIGRATIONS[n] turns a version-n save into version n+1. Version 0 is the bare game object with no wrapper. */
 export const MIGRATIONS = {
@@ -262,6 +262,15 @@ export const MIGRATIONS = {
     const a = g.shared.air = g.shared.air || { built: false, patrol: null, clock: 0, jobs: ['patrol', 'patrol'], trip: 0, flown: {}, last: null };
     a.ups = a.ups || { planes: 0, payload: 0, range: 0 }; a.work = a.work || null; a.auto = !!a.auto; a.autoClock = a.autoClock || 0;
     return { ...s, v: 34, game: g };
+  },
+  // v35: the Stock Exchange's shares (Market depth part 3a, src/core/stocks.js). No save before this version holds any;
+  // the income behind each town's price starts at 0 and builds up from the next step.
+  34: s => {
+    const g = s.game || {};
+    g.shared = g.shared || {};
+    const k = g.shared.stocks = g.shared.stocks || {};
+    for (const f of ['held', 'rate', 'best', 'seen']) k[f] = k[f] || {};
+    return { ...s, v: 35, game: g };
   },
 };
 

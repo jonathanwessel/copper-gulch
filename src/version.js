@@ -1,3 +1,3 @@
 // Set by tools/bump-version.js, together with sw.js and version.json.
-export const GAME_VERSION = '2026.12.04-1';
-export const GAME_NEWS = 'A town at its wall counts its upgrades on the map, the Capital dot sits on its tab';
+export const GAME_VERSION = '2026.12.04-2';
+export const GAME_NEWS = 'The Stock Exchange at the Capital, with shares in your towns';

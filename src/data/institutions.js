@@ -10,6 +10,7 @@
 
 // first: 40K since clarity fix 3b part 2d (2026-11-23), 50K before: with both towns at a wall the newcomer of seed 5 never
 // built it in 30 minutes after the Capital; the second still costs 80K and each after it growth times more
+import { STOCKS } from './stocks.js';
 export const FOUND = { first: 40000, coins: 50000, growth: 1.6 }; // growth 1.5 until 2026-11-18: foremen stopped wasting coins and the fastest seed bought a tree upgrade every 9.2 min
 export const NODE_COST = [10, 15, 25, 40, 60]; // the first was 8 until 2026.11.18-15 (a seed bought a tree upgrade every 9.2 min again)
 
@@ -65,6 +66,19 @@ export const INSTITUTIONS = [
       { id: 'staff', name: 'General Staff', about: 'Towers shoot 10% faster.', effects: [{ stat: 'towerRate', mul: 1.1 }] },
     ],
   },
+  // the Stock Exchange (Market depth part 3a): shown and built only once Thunder Mesa is founded (after), and once it
+  // stands the Capital's card gets a Shares tab (src/core/stocks.js). Its upgrades raise what each share adds (the
+  // empire stat 'share') and the coins every town earns.
+  {
+    id: 'stocks', name: 'Stock Exchange', after: 'mesa', about: 'Buy shares in your towns. Each share makes its town earn ' + STOCKS.bonus * 100 + '% more coins.',
+    nodes: [
+      { id: 'ticker', name: 'Ticker Tape', about: 'Each share makes its town earn 2.5% more coins.', effects: [{ stat: 'share', mul: 1.25 }] },
+      { id: 'floor', name: 'Trading Floor', about: 'You earn 5% more coins.', effects: [{ stat: 'income', mul: 1.05 }] },
+      { id: 'brokers', name: 'Broker Row', about: 'Each share makes its town earn 3% more coins.', effects: [{ stat: 'share', mul: 1.2 }] },
+      { id: 'wire', name: 'Telegraph Wire', about: 'You earn 10% more coins.', effects: [{ stat: 'income', mul: 1.1 }] },
+      { id: 'gilded', name: 'Gilded Hall', about: 'Each share makes its town earn 4% more coins.', effects: [{ stat: 'share', mul: 4 / 3 }] },
+    ],
+  },
 ];
 /* What an institution does in amounts a player can check (review of 2026.11.19-11: two "up to" totals each could not
    be checked). Before it is built, its first upgrade ("Goods sell for 10% more.", under a First upgrade label). Once built, what the
@@ -81,13 +95,16 @@ const SAYS = {
   'cost:research': p => 'Research costs ' + p + '% less.', towerRange: p => 'Towers reach ' + p + '% farther.',
   towerDmg: p => 'Towers hit ' + p + '% harder.', vault: p => 'Your vault takes ' + p + '% more hits.',
   bounty: p => 'Raiders drop ' + p + '% more coins.', towerRate: p => 'Towers shoot ' + p + '% faster.',
+  // what one share adds after the upgrades, said whole (2% at the start: src/data/stocks.js)
+  share: (p, m) => 'Each share makes its town earn ' + +(STOCKS.bonus * m * 100).toFixed(1) + '% more coins.',
 };
 /* What the first n upgrades of an institution give, each kind once. */
 export function boughtText(inst, n) {
   const all = new Map();
   for (const node of inst.nodes.slice(0, n)) for (const e of node.effects) { const k = e.stat + (e.where ? ':' + e.where : ''); all.set(k, (all.get(k) || 1) * e.mul); }
   const opens = inst.nodes.slice(0, n).some(x => x.opens === 'arms') ? ['Every town can call its workers to arms.'] : [];
-  return [...[...all].map(([k, m]) => SAYS[k](Math.round(Math.abs(m - 1) * 100))), ...opens].join(' ');
+  return [...[...all].map(([k, m]) => SAYS[k](Math.round(Math.abs(m - 1) * 100), m)), ...opens].join(' ');
 }
-for (const i of INSTITUTIONS) i.about = boughtText(i, 1); // shown under a small First upgrade label (src/ui/capital.js)
+// the Stock Exchange says what it opens, not its first upgrade (it is built for its shares)
+for (const i of INSTITUTIONS) if (i.id !== 'stocks') i.about = boughtText(i, 1); // shown under a small First upgrade label (src/ui/capital.js)
 export const INSTITUTION = Object.fromEntries(INSTITUTIONS.map(i => [i.id, i]));

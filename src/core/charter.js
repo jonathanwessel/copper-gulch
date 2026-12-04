@@ -9,6 +9,7 @@
 import { DEEDS, PERKS, PERK } from '../data/perks.js';
 import { Town } from './town.js';
 import { isOutpost } from './economy.js';
+import { sellShares } from './stocks.js';
 
 const C = game => game.shared.charter;
 export const deedsHeld = game => C(game).deeds;
@@ -75,6 +76,8 @@ export function signCharter(game, town) {
   const c = C(game), wave = town.bestWave, coins = Math.round(town.ownEarned);
   c.deeds += n; c.signed++; c.perks = {};
   c.last = { town: town.id, deeds: n, wave, coins };
+  // its shares are sold first, at the price before the charter (the Perks sheet says so before the tap)
+  if (game.shared.stocks) sellShares(game, town, Infinity, true);
   resetTown(game, town);
   applyAll(game);
   game.bus.emit('charter:sign', { town: town.id, deeds: n, wave, coins });

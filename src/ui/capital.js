@@ -9,7 +9,9 @@ import { CAPITAL_DEF, CAPITAL_ABOUT } from '../data/capital.js';
 import { INSTITUTIONS, boughtText, outpostWords } from '../data/institutions.js';
 import { isOutpost } from '../core/economy.js';
 import { capitalCalls } from '../core/map.js';
-import { treeOf, founded, nodesOf, nextNode, nodeCost, foundCost, foundBlock, nodeBlock, foundInstitution, buyNode, influenceFor } from '../core/tree.js';
+import { treeOf, founded, nodesOf, nextNode, nodeCost, foundCost, foundBlock, nodeBlock, foundInstitution, buyNode, influenceFor, instShown } from '../core/tree.js';
+import { stocksOpen, shareTowns, held, shareBonus, buyPrice, sellPrice, buyBlock, buyShare, sellShares } from '../core/stocks.js';
+import { STOCKS } from '../data/stocks.js';
 import { fmt, haveWords, priceOver } from './format.js';
 import { span, clock } from './sheets.js';
 
@@ -73,8 +75,11 @@ export function capitalPanel(game, { changed = () => {}, toast = () => {}, influ
   inf.append(el('span', '', 'You have'), infN); // what it is (review of 2026.11.20-3: "Influence 0")
   if (influence) box.append(inf); // on the map it sits under the coins instead (review of 2026.11.20-10: said twice)
   const tabs = el('div', 'captabs'), tabBtn = {};
-  for (const [id, label] of [['contracts', 'Contracts'], ['institutions', 'Buildings']]) {
-    const b = el('button', 'btn small', label); b.id = id === 'contracts' ? 'capTabContracts' : 'capTabInst';
+  // the Shares tab once the Stock Exchange stands (Market depth part 3a)
+  if (tab === 'shares' && !stocksOpen(game)) tab = 'contracts';
+  const TABS = [['contracts', 'Contracts'], ['institutions', 'Buildings'], ...(stocksOpen(game) ? [['shares', 'Shares']] : [])];
+  for (const [id, label] of TABS) {
+    const b = el('button', 'btn small', label); b.id = { contracts: 'capTabContracts', institutions: 'capTabInst', shares: 'capTabShares' }[id];
     b.setAttribute('aria-pressed', String(tab === id));
     b.addEventListener('click', () => { if (tab !== id) { tab = id; changed(); } });
     tabs.append(b); tabBtn[id] = b;
@@ -90,6 +95,11 @@ export function capitalPanel(game, { changed = () => {}, toast = () => {}, influ
     box.append(institutions(game, live, changed, toast));
     paint();
     return { el: box, paint, sig: () => 'i|' + treeSig() };
+  }
+  if (tab === 'shares') {
+    box.append(sharesList(game, live, changed));
+    paint();
+    return { el: box, paint, sig: () => 's|' + treeSig() + '|' + shareTowns(game).map(t => t.id + held(game, t.id)).join(',') };
   }
   const a = c.active;
   if (a) {
@@ -145,6 +155,7 @@ function institutions(game, live, changed, toast) {
   const list = el('div', 'goods research');
   const say = s => outpostWords(s, Object.values(game.towns).filter(isOutpost).map(t => t.def.short || t.def.name));
   for (const inst of INSTITUTIONS) {
+    if (!instShown(game, inst.id)) continue; // the Stock Exchange shows once Thunder Mesa is founded
     const row = el('div', 'option'), txt = el('div'), small = el('small');
     if (!founded(game, inst.id)) {
       txt.append(el('b', '', inst.name), labeled('Once built', say(inst.about)), small);
@@ -168,6 +179,44 @@ function institutions(game, live, changed, toast) {
     list.append(row);
   }
   return list;
+}
+
+/* What one share adds, in percent, as a player reads it (2, 2.5, 3). */
+export const sharePct = game => +(shareBonus(game) * 100).toFixed(1);
+/* The Shares tab's first line, the same on every row's sum. */
+export const shareLine = game => 'Each share makes its town earn ' + sharePct(game) + '% more coins. Outposts have no shares.';
+/* A town's row: how many of its shares are yours, then what they add now (only once you hold one, so a row never says
+   "0 of 10" and "No shares yet" both). */
+export const countWords = (game, id) => held(game, id) + ' of ' + STOCKS.shares + ' shares';
+export const heldWords = (game, id) => { const n = held(game, id); return n ? townName(id) + ' earns ' + +(n * shareBonus(game) * 100).toFixed(1) + '% more coins' : ''; };
+
+/* The Shares tab (Market depth part 3a): one row per town, its shares held, what they add, the price of one with
+   have / need coins (red when short), what one sells for, and Buy and Sell. */
+function sharesList(game, live, changed) {
+  const box = el('div', 'shares'), top = el('p', 'uses');
+  box.append(top);
+  live.push(() => setText(top, shareLine(game)));
+  const list = el('div', 'goods research');
+  for (const t of shareTowns(game)) {
+    const n = held(game, t.id), row = el('div', 'option'), txt = el('div'), price = el('small'), sells = el('small', 'sells');
+    txt.append(el('b', '', townName(t.id)), el('span', '', countWords(game, t.id)));
+    if (n) txt.append(el('span', '', heldWords(game, t.id)));
+    if (n < STOCKS.shares) txt.append(price);
+    if (n) txt.append(sells);
+    const btns = el('div', 'sharebtns');
+    const buy = el('button', 'btn small build', 'Buy'); buy.dataset.shareBuy = t.id;
+    buy.addEventListener('click', () => { if (buyShare(game, t)) changed(); });
+    const sell = el('button', 'btn small', 'Sell'); sell.dataset.shareSell = t.id; sell.disabled = !n;
+    sell.addEventListener('click', () => { if (sellShares(game, t, 1) > 0) changed(); });
+    btns.append(buy, sell); row.append(txt, btns); list.append(row);
+    live.push(() => {
+      if (n < STOCKS.shares) cost(price, game.shared.purse.coins, buyPrice(game, t), 'coins each');
+      if (n) setText(sells, 'Sells for ' + fmt(sellPrice(game, t)) + ' coins each');
+      buy.disabled = buyBlock(game, t) !== null;
+    });
+  }
+  box.append(list);
+  return box;
 }
 
 /* The Capital as a sheet, for a device that cannot draw the map (Places): before it is built, what it takes and Build;

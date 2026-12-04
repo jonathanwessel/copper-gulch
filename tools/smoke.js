@@ -2518,6 +2518,63 @@ async function run() {
     await page.close();
   } finally { await bL.close(); srvL.close(); }
 
+  // The Stock Exchange (Market depth part 3a): once Thunder Mesa is founded the Capital's Buildings tab lists it; once
+  // built, a Shares tab has one row per town (no outposts) with Buy and Sell; Buy takes the price from the purse and
+  // puts the share on the town's income, Sell gives coins back, and the card fits at phone and landscape sizes
+  const srvStk = await start(0), bStk = await chromium.launch();
+  try {
+    for (const [name, vp] of Object.entries({ phone: [400, 860], land: [860, 400] })) {
+      const page = await bStk.newPage({ viewport: { width: vp[0], height: vp[1] } }), errs = [], bad = [];
+      page.on('pageerror', e => errs.push(e.message));
+      await page.goto(srvStk.url + '?coach=off&start=gulch'); await waitFor(page, () => window.CG && CG.ready);
+      await page.evaluate(() => { localStorage.clear(); document.getElementById('play').click(); });
+      await waitFor(page, () => CG.town && CG.town.frames > 3);
+      const pre = await page.evaluate(async () => {
+        const g = CG.game, t = g.town; t.bestWave = 60; g.shared.purse.coins = 1e12;
+        const E = await import('./src/core/empire.js'), T = await import('./src/core/tree.js');
+        const before = T.instShown(g, 'stocks');
+        for (const id of ['ridge', 'pinehollow', 'falls', 'sandybend', 'mesa']) { if (id === 'mesa') { g.shared.tree.founded.push('transport'); g.shared.tree.nodes.transport = 3; } try { if (!g.towns[id]) E.foundTown(g, id); if (!g.towns[id]) g.addTown(id); } catch (e) { /* not foundable from here */ } if (g.towns[id]) g.towns[id].bestWave = Math.max(g.towns[id].bestWave || 0, 60); }
+        (await import('./src/core/capital.js')).foundCapital(g);
+        if (CG.game.active !== 'gulch') CG.go('gulch');
+        g.shared.purse.coins = 1e12; g.shared.stocks.rate.gulch = 2000;
+        return { before, after: T.instShown(g, 'stocks'), towns: Object.values(g.towns).filter(x => x.def.kind !== 'outpost').length };
+      });
+      if (pre.before || !pre.after) bad.push('the Stock Exchange shows before Thunder Mesa or not after it ' + JSON.stringify(pre));
+      await waitFor(page, () => CG.town && CG.game.active === 'gulch' && CG.town.frames > 3, 15000);
+      await page.evaluate(() => document.getElementById('mapBtn').click());
+      if (!await waitFor(page, () => CG.map && CG.map.frames > 5 && CG.mapui, 10000)) bad.push('the map did not open');
+      else {
+        await page.evaluate(() => CG.mapui.openSite('capital')); await sleep(500);
+        await page.evaluate(() => document.getElementById('capTabInst').click()); await sleep(400);
+        const row = await page.evaluate(() => !!document.querySelector('#mapCard [data-found="stocks"]'));
+        if (!row) bad.push('no Stock Exchange row on the Buildings tab');
+        await page.evaluate(() => document.querySelector('#mapCard [data-found="stocks"]').click()); await sleep(600);
+        const tab = await page.evaluate(() => { const b = document.getElementById('capTabShares'); return !!b && !b.hidden && b.offsetParent !== null; });
+        if (!tab) bad.push('no Shares tab once the Stock Exchange stands');
+        else {
+          await page.evaluate(() => document.getElementById('capTabShares').click()); await sleep(500);
+          const s = await page.evaluate(() => ({ rows: document.querySelectorAll('#mapCard [data-share-buy]').length, pressed: document.getElementById('capTabShares').getAttribute('aria-pressed'), text: document.getElementById('mapCard').textContent, sell: document.querySelector('#mapCard [data-share-sell="gulch"]').disabled }));
+          if (s.rows !== pre.towns || s.pressed !== 'true' || !/Each share makes its town earn 2% more coins\. Outposts have no shares\./.test(s.text) || !/Copper Gulch ?0 of 10 shares[0-9]/.test(s.text) || /No shares yet/.test(s.text) || !s.sell) bad.push('the Shares tab is wrong ' + JSON.stringify({ ...s, text: s.text.slice(0, 200), want: pre.towns }));
+          bad.push(...(await check(page)).map(b => 'shares: ' + b));
+          const f0 = await page.evaluate(() => ({ f: CG.game.towns.gulch.mods.factor('income'), coins: CG.game.shared.purse.coins }));
+          await page.evaluate(() => document.querySelector('#mapCard [data-share-buy="gulch"]').click()); await sleep(500);
+          const b1 = await page.evaluate(() => ({ held: CG.game.shared.stocks.held.gulch, f: CG.game.towns.gulch.mods.factor('income'), coins: CG.game.shared.purse.coins, text: document.getElementById('mapCard').textContent, sell: document.querySelector('#mapCard [data-share-sell="gulch"]').disabled }));
+          if (b1.held !== 1 || !(Math.abs(b1.f / f0.f - 1.02) < 1e-9) || !(b1.coins < f0.coins) || !/Copper Gulch ?1 of 10 shares ?Copper Gulch earns 2% more coins/.test(b1.text) || !/Sells for [0-9.]+[KMB]? coins each/.test(b1.text) || b1.sell) bad.push('Buy did not work ' + JSON.stringify({ ...b1, text: b1.text.slice(0, 200) }));
+          bad.push(...(await check(page)).map(b => 'a share bought: ' + b));
+          await page.evaluate(() => document.querySelector('#mapCard [data-share-sell="gulch"]').click()); await sleep(500);
+          const s1 = await page.evaluate(() => ({ held: CG.game.shared.stocks.held.gulch || 0, f: CG.game.towns.gulch.mods.factor('income'), coins: CG.game.shared.purse.coins }));
+          if (s1.held !== 0 || s1.f !== f0.f || !(s1.coins < f0.coins && s1.coins > b1.coins)) bad.push('Sell did not work ' + JSON.stringify(s1));
+          // the town's charter says what it does to the shares
+          await page.evaluate(() => document.querySelector('#mapCard [data-share-buy="gulch"]').click()); await sleep(300);
+        }
+      }
+      bad.push(...errs);
+      console.log('shares ' + name, bad.length ? 'FAIL ' + bad.join('; ') : 'ok');
+      failed += bad.length ? 1 : 0;
+      await page.close();
+    }
+  } finally { await bStk.close(); srvStk.close(); }
+
   // the explainers: a fresh game opens with the welcome card and a spotlight; the game waits; Got it dismisses it for good
   const srv3 = await start(0), b3 = await chromium.launch();
   try {

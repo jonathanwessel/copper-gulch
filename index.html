@@ -825,8 +825,10 @@ button.option.labrow::after { content: '›'; flex: none; font-weight: 700; colo
 .option .depthrow .pword { flex: none; margin-left: 6px; text-align: left; color: var(--ink); font-variant-numeric: tabular-nums; } /* one width for every word, so the bar never moves */
 .option .depth i { display: block; height: 100%; background: var(--copper); }
 .option .btn { flex: none; min-width: 84px; }
-.captabs { display: flex; gap: 6px; }
+.captabs { display: flex; gap: 10px; }
 .captabs .btn { flex: 1; }
+.sharebtns { display: flex; flex-direction: column; gap: 6px; flex: none; }
+.shares > p.uses { margin: 4px 0 8px; }
 .captabs .btn { position: relative; }
 .btn.dot.gold::after { background: var(--gold); animation: none; } /* a tab that wants the player, as the Capital label's gold dot (theme 3a) */
 .slot .btn + .btn { margin-left: -4px; }

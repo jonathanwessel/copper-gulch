@@ -26,6 +26,7 @@ import { deedParts, nextDeed, signCharter, pickPerk, perkState } from '../core/c
 import { TOWNS } from '../data/towns/index.js';
 import { canFound, foundTown, nextTowns, deedsOf, nodesHeld } from '../core/empire.js';
 import { capitalNext, canFoundCapital } from '../core/capital.js';
+import { held, sellPrice } from '../core/stocks.js';
 import { LOCKED_WORD } from './state.js';
 import { autoOpen, autoOf, setAuto, retryState, towerBlock, towerEvery, nextTowerUp, nextResearch, foremenOf, foremenWorking, setForemen } from '../core/automation.js';
 import { PATH_LEVEL, TOWERS } from '../data/towers.js';
@@ -825,6 +826,12 @@ export const charterWords = name => ({
   keep: name + ' starts over at wave 1 with no buildings, goods or research. You keep your coins, your deeds and your other towns.',
   deed: 'Each deed gives you ' + Math.round(DEEDS.income * 100) + '% more coins in every town, forever.',
 });
+/* What a charter does to the town's shares (Market depth part 3a), only while the player holds some: they sell first,
+   at today's price. */
+export const charterShares = (game, town) => {
+  const n = game.shared.stocks ? held(game, town.id) : 0;
+  return n ? 'Signing sells your ' + n + (n === 1 ? ' share' : ' shares') + ' in ' + town.def.name + ' for ' + fmt(n * sellPrice(game, town)) + ' coins.' : '';
+};
 /* The Perks sheet. ctx: { game, town, leave } where leave('charter') saves and reloads into the new charter. */
 export function perksSheet(ctx) {
   const { game, town, leave } = ctx;
@@ -845,11 +852,12 @@ export function perksSheet(ctx) {
     const cw = charterWords(town.def.name);
     const keepLine = el('p', 'uses', cw.keep); keepLine.id = 'charterKeep';
     const deedLine = el('p', 'uses', cw.deed); deedLine.id = 'charterDeed';
+    const shareLine = el('p', 'uses'); shareLine.id = 'charterShares';
     const getHead = el('small', 'pairhead', 'Sign now and get');
     // the button beside Sign now and get, above what it pays (clarity fix 8b: pinned to the sheet's foot it covered the
     // rows in landscape, fresh-eyes read)
     const r = el('div', 'row signrow'); r.append(getHead, sign);
-    sec('Charter', keepLine, deedLine, now, r, prog, next);
+    sec('Charter', keepLine, shareLine, deedLine, now, r, prog, next);
     // the deeds held, and after signing
     const held = el('div', 'explain why'); held.id = 'deedsHeld';
     const have = rowOf(held), after = rowOf(held); after.r.id = 'deedsAfter';
@@ -858,6 +866,7 @@ export function perksSheet(ctx) {
     const pairs = el('div', 'goods perks'); body.append(pairs);
     let sig = '';
     const paint = () => {
+      { const s = charterShares(game, town); set(shareLine, s); if (shareLine.hidden !== !s) shareLine.hidden = !s; }
       const p = deedParts(town), n = nextDeed(town), c = game.shared.charter;
       // what signing pays is in Deeds, as the deeds now and after (review of 2026.11.19-12); this line only says when it opens
       // one line says when the next deed comes: the first one opens the button, a later one is worth waiting for (fresh-eyes read of clarity fix 9)

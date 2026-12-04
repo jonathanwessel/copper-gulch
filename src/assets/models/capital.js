@@ -96,6 +96,19 @@ const INSTITUTION = {
     door(k, 0, .24, { w: .12, h: .24, c: 'woodD' });
     for (const x of [-.27, .27]) k.box(x, 0, .26, .14, .05, .08, 'leafD');
   },
+  /* Stock Exchange: a small cream hall with two columns, a flat stone roof, and a black ticker board over the door with
+     green and red bars. */
+  stocks(k) {
+    k.box(0, 0, 0, .56, .05, .46, 'stone');
+    k.box(0, .05, -.06, .5, .44, .3, 'cream');
+    for (const x of [-.17, .17]) k.cyl(x, .05, .15, .03, .4, 'white', { seg: 8 });
+    k.box(0, .45, .07, .54, .05, .22, 'white');
+    k.box(0, .5, -.02, .52, .07, .38, 'stoneL');
+    k.box(0, .27, .095, .34, .1, .02, 'black');
+    for (let i = 0; i < 4; i++) k.box(-.12 + i * .08, .29, .106, .05, i % 2 ? .03 : .055, .01, i % 2 ? 'paintR' : 'leaf', { ao: false });
+    door(k, 0, .095, { w: .11, h: .2, c: 'woodD' });
+    flag(k, .18, .57, -.1, 'paintY');
+  },
   /* War Office: an adobe fort with battlements, a blue flag and a cannon by the gate. */
   war(k) {
     k.box(0, 0, -.05, .76, .42, .52, 'adobe', { jit: .06 });

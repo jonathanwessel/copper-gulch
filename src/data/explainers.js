@@ -390,6 +390,19 @@ export const EXPLAINERS = [
     text: 'Tap Map, then Capital, then Buildings. Build one with coins. Its upgrades cost Influence and help every town.',
     when: h => h.treeReady, at: () => ({ el: '#mapBtn' }),
   },
+  // the Stock Exchange (Market depth part 3a): Thunder Mesa opens it at the Capital, then its Shares tab
+  {
+    id: 'stocks-sight', covers: ['stocks:sight'],
+    title: 'The Stock Exchange',
+    text: 'The Capital can build a Stock Exchange now. Its shares make your towns earn more coins. Tap Map, then Capital, then Buildings.',
+    when: h => h.stocksSight && h.t > 3, at: () => ({ el: '#mapBtn' }),
+  },
+  {
+    id: 'stocks', covers: ['system:stocks'],
+    title: 'Shares',
+    text: 'Tap Map, then Capital, then Shares. Each share you buy makes its town earn more coins. Its price rises as the town grows. You can sell it any time.',
+    when: h => h.stocksOpen && h.t > 3, at: () => ({ el: '#mapBtn' }),
+  },
   {
     id: 'automation', covers: ['system:automation'],
     title: 'Automation',
