@@ -19,7 +19,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { capitalPick, toRadium, RADIUM_PLAY, RADIUM_AT, SB_MAX } from './balance.js';
-import { SHARE_MOST } from './shares.js';
+import { SHARE_MOST, asStrategy } from './shares.js';
 import { loadGame } from '../src/core/setup.js';
 import { decode } from '../src/core/save.js';
 import { TOWNS } from '../src/data/towns/index.js';
@@ -120,7 +120,8 @@ if (arg('seed') == null) {
   console.log((misses.length ? 'FAIL ' + misses.join('; ') : 'ok Radium Springs founded at ' + RADIUM_AT.join('-') + ' h on every seed, after the Airship Works, the Airfield and the Mesa charter, wave 10 at 7-9 min') + ` (${((Date.now() - t0) / 60000).toFixed(1)} min)`);
   process.exitCode = misses.length ? 1 : 0;
 } else {
-  const SEED = +arg('seed'), STRATEGY = arg('strategy', 'active'), t0 = Date.now();
+  // --strategy shares: the shares-first player (part 3c2a), the active player with shares first
+  const SEED = +arg('seed'), STRATEGY = arg('strategy', 'active'), [STRAT, FIRST] = asStrategy(STRATEGY), t0 = Date.now();
   // --from <file>: another Mesa-hour game, such as a strategy's own (.checks/strat-snap-<who>-<seed>.json, kept by
   // tools/strategy-empire.js)
   const snapFile = arg('from') || path.join('.checks', 'radium-snap-' + SEED + '.json');
@@ -175,8 +176,8 @@ if (arg('seed') == null) {
   console.log(`founding rule: Mesa wave ${F.wave}, deeds ${F.deeds || 0}, coins ${k(F.coins)}, University ${F.nodes.university}`);
   console.log(`seed ${SEED}: from ${(now() / 3600).toFixed(2)} h of play (the Mesa founded at ${(mesaAt / 3600).toFixed(2)} h), purse ${k(g.town.coins)}, Mesa best wave ${g.towns.mesa.bestWave}`);
   const hours = +arg('hours', 0), block = process.argv.includes('--block');
-  toRadium(SEED, g, STRATEGY, out, now, {
-    block, playMinutes: +arg('play', RADIUM_PLAY),
+  toRadium(SEED, g, STRAT, out, now, {
+    block, sharesFirst: FIRST, playMinutes: +arg('play', RADIUM_PLAY),
     // --noshares: the player never founds the Stock Exchange or buys a share (the A/B of part 3c1)
     shares: !process.argv.includes('--noshares'),
     // --trace: what the strip shows in Radium Springs each minute, for the bot (held off) and for a player (held on)

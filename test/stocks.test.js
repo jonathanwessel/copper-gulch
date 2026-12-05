@@ -15,6 +15,7 @@ import { STOCKS } from '../src/data/stocks.js';
 import { CAPITAL_DEF } from '../src/data/capital.js';
 import { INSTITUTION, boughtText } from '../src/data/institutions.js';
 import { CAPS } from '../src/core/mods.js';
+import { TOWNS } from '../src/data/towns/index.js';
 
 /* The Gulch, Iron Ridge and the Capital, with Thunder Mesa opened when mesa is true. */
 function empire(seed = 'st', mesa = true) {
@@ -155,4 +156,23 @@ test('nothing but the player trades shares: a game left alone for an hour holds 
   g.advance(600);
   assert.equal(trades.length, 0);
   assert.ok((g.shared.stocks.rate.gulch || 0) >= 0);
+});
+
+// Market depth part 3c2a (2026-12-04): a town just founded earns almost nothing yet, so its share never costs under
+// STOCKS.found of its founding price (the shares-first bot bought all ten of Radium Springs' for about 10K at the 1K floor)
+test('a new town share never costs under a fifth of its founding price, and a buy never moves that floor', () => {
+  const g = empire('s9'); foundInstitution(g, 'stocks');
+  const rd = g.towns.ridge, gu = g.towns.gulch;
+  g.shared.stocks.rate.ridge = 0; g.shared.stocks.rate.gulch = 0;
+  assert.equal(sharePrice(g, rd), Math.max(STOCKS.floor, TOWNS.ridge.found.coins * STOCKS.found));
+  assert.equal(sharePrice(g, gu), STOCKS.floor, 'the first town cost nothing to found');
+  // Radium Springs' floor: a fifth of its 6M
+  assert.equal(TOWNS.radium.found.coins * STOCKS.found, 1.2e6);
+  g.shared.purse.coins = 1e9;
+  const p = buyPrice(g, rd);
+  for (let i = 0; i < 5; i++) assert.ok(buyShare(g, rd));
+  assert.equal(buyPrice(g, rd), p, 'a buy never moves the price');
+  // once its income passes the floor, the income sets the price
+  g.shared.stocks.rate.ridge = 1e6;
+  assert.equal(sharePrice(g, rd), 1e6 * 60 * STOCKS.minutes);
 });

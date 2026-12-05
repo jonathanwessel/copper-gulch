@@ -6,6 +6,9 @@
 // active player's game, so no gate saw a strategy that never got there on its own).
 // Since Radium Springs part 1c (2026-12-01) each run goes on from its own Mesa hour to Radium Springs (toRadium) and
 // gates it the same way: founded on more than half the seeds, each median within 25% of the best, wave 10 at 7-9 minutes.
+// Since Market depth part 3c2a (2026-12-04) `shares` is one more strategy: the active player's game to the end of the Mesa's
+// first hour, then shares first on to an hour of Radium Springs (tools/shares.js); each run prints its shares, and a run
+// whose shares carry over SHARE_MOST of the empire's coins fails.
 // One run alone: node tools/strategy-empire.js --one <who> <seed>.
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -19,9 +22,10 @@ const h = x => x == null ? 'never' : (x / 3600).toFixed(2) + ' h';
 if (argv.includes('--one')) {
   const i = argv.indexOf('--one'), who = argv[i + 1], seed = +argv[i + 2];
   const { empire, toRadium } = await import('./balance.js');
+  const { asStrategy } = await import('./shares.js'), [strat, first] = asStrategy(who);
   // on to Thunder Mesa too unless --nomesa (PLAN.md M6b, part 1c)
   const toMesa = !argv.includes('--nomesa');
-  const e = empire(seed, who, { capital: true, falls: true, mesa: toMesa }), g = e.game, rt = g.towns.ridge;
+  const e = empire(seed, strat, { capital: true, falls: true, mesa: toMesa }), g = e.game, rt = g.towns.ridge;
   // and on to Radium Springs from the Mesa's hour unless --noradium (Radium Springs part 1c): the active player's road
   // (toRadium) played the strategy's own way, stopped at RADIUM_STOP hours of play so a strategy that never gets there
   // costs a bounded run
@@ -32,7 +36,7 @@ if (argv.includes('--one')) {
     const { encode } = await import('../src/core/save.js'), fs = await import('node:fs');
     fs.mkdirSync('.checks', { recursive: true });
     fs.writeFileSync('.checks/strat-snap-' + who + '-' + seed + '.json', encode(g, 0));
-    toRadium(seed, g, who, e, () => g.stats.steps * .25, { maxMinutes: RADIUM_STOP * 60 });
+    toRadium(seed, g, strat, e, () => g.stats.steps * .25, { maxMinutes: RADIUM_STOP * 60, sharesFirst: first });
   }
   const kinds = {}; for (const x of (rt && rt.towers) || []) kinds[x.kind] = (kinds[x.kind] || []).concat(x.level);
   const spots = rt ? rt.def.board.spots.length : 0;
@@ -50,11 +54,12 @@ if (argv.includes('--one')) {
     rSigned: e.rSigned || null, rW10: e.radium ? e.radium.w10 : null, rEarly: e.radium ? e.radium.breaches.filter(w => w <= 3) : [],
     rLog: (e.rLog || []).map(([hh, p, all, best, uni, deeds]) => [hh, Math.round(p / 1e3), Math.round(all / 1e3), best, uni, deeds]),
     rTowers: g.towns.radium ? g.towns.radium.towers.map(t => t.kind[0] + t.level).join(' ') : '',
+    shares: e.shareSum || null, rEnd: g.towns.radium ? g.towns.radium.bestWave : null, rIncome: e.radium && e.radium.allAt ? Object.values(e.radium.allAt).pop() ?? null : null,
   }));
   process.exit(0);
 }
 
-const seeds = +arg('seeds', 6), who = arg('who', 'active,minmax,swarm,economy,defense').split(','), lanes = +arg('lanes', 10);
+const seeds = +arg('seeds', 6), who = arg('who', 'active,minmax,swarm,economy,defense,shares').split(','), lanes = +arg('lanes', 10);
 const jobs = []; for (const w of who) for (let s = 1; s <= seeds; s++) jobs.push([w, s]);
 const me = fileURLToPath(import.meta.url), runs = [];
 let next = 0;
@@ -73,6 +78,7 @@ const lane = async () => {
     const half = r.log.filter(([t]) => Math.abs(t * 2 - Math.round(t * 2)) < .05).map(([t, w2, k]) => `${t}h w${w2} ${k}K`).join(' ');
     console.log(`${r.who} ${r.seed} | Dry Creek ${h(r.dc)} | Ridge ${h(r.found)} | Capital ${h(r.capital)} (Ridge best ${r.ridgeAtCap}) | Falls ${h(r.falls)} | Ridge best ${r.ridgeBest}, pads ${r.pads}, ${r.towers} | ${half}`);
     if (r.mesaRun) console.log(`   Mesa ${h(r.mesa)} (Falls best ${r.fallsBest}, charter ${r.mSigned ? h(r.mSigned.at) + ' w' + r.mSigned.wave : 'none'}, held ${Math.round(r.mHeld / 60)} min${r.mPrice == null ? '' : ' of a ' + Math.round(r.mPrice) + ' min price'}) | wave 10 ${r.mW10 == null ? 'never' : (r.mW10 / 60).toFixed(1) + ' min'} | breaches 1-3 ${r.mEarly.join(',') || 'none'} | ${r.mTowers} | each hour ${r.mLog.map(([hh, p, all, b]) => hh + 'h ' + p + 'K ' + all + 'K/min w' + b).join(', ')}`);
+    if (r.shares) { const x = r.shares; console.log(`   Shares: Stock Exchange ${h(x.founded)}, ${x.buys} bought ${JSON.stringify(x.towns)}, spent ${Math.round(x.spent / 1e6)}M, sold ${Math.round(x.back / 1e6)}M, held ${Math.round(x.held / 1e6)}M, net ${Math.round(x.net / 1e3)}K, added ${Math.round(x.added / 1e3)}K, ${(100 * x.part).toFixed(1)}% of the empire's coins | Radium best ${r.rEnd}, ${Math.round((r.rIncome || 0) / 1e3)}K/min at its hour's end`); }
     if (r.radRun) console.log(`   Radium ${h(r.radium)} (charter ${r.rSigned ? h(r.rSigned.at) + ' w' + r.rSigned.wave : 'none'}, held ${Math.round(r.rHeld / 60)} min${r.rPrice == null ? '' : ' of a ' + Math.round(r.rPrice) + ' min price'}) | wave 10 ${r.rW10 == null ? 'never' : (r.rW10 / 60).toFixed(1) + ' min'} | breaches 1-3 ${r.rEarly.join(',') || 'none'} | ${r.rTowers} | each hour ${r.rLog.map(([hh, p, all, b, u, d]) => hh + 'h ' + p + 'K ' + all + 'K/min w' + b + ' u' + u + ' d' + d).join(', ')}`);
   }
 };
@@ -103,6 +109,11 @@ const SLACK = 1.25, W10 = [7, 9], misses = [];
 // Empty since part 1e (2026-12-02): economy's seed 6 came inside once it built as many towers as the active player at
 // a new town's first waves with a rich purse (rich in STRATEGIES, tools/balance.js).
 export const RADIUM_W10_KNOWN = {};
+// the shares (part 3c2a): a run whose shares carry over SHARE_MOST of the empire's coins fails (radium-road's line)
+const { SHARE_MOST, sharesDistinct } = await import('./shares.js');
+// and the shares-first player plays its own game, not the active player's (sharesDistinct)
+if (who.includes('shares') && who.includes('active')) misses.push(...sharesDistinct(runs));
+for (const x of runs) if (x.shares && x.shares.part > SHARE_MOST) misses.push(`${x.who} ${x.seed}: shares carried ${(100 * x.shares.part).toFixed(1)}% of the empire's coins (at most ${100 * SHARE_MOST}%)`);
 for (const r of rows) {
   if (r.falls == null) misses.push(`${r.w}: Silver Falls opened on ${r.n} of ${r.of} seeds in its own empire run (want more than half)`);
   else if (r.falls > best * SLACK) misses.push(`${r.w}: Silver Falls at ${h(r.falls)}, ${Math.round(100 * (r.falls / best - 1))}% behind the best (${h(best)}, limit 25%)`);

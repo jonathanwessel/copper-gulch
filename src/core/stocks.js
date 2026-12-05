@@ -5,7 +5,8 @@
    The player buys and sells them with coins from the purse on the Capital's Shares tab.
    - Price: STOCKS.minutes of the town's coin income, averaged over STOCKS.avg seconds and never counting what the
      shares themselves add, so a buy never raises the next share's price. It never falls under STOCKS.keep of the
-     highest it has been, nor under STOCKS.floor.
+     highest it has been, nor under STOCKS.floor, nor under STOCKS.found of what founding the town cost (a town just
+     founded earns almost nothing yet, and its shares are not a gift).
    - A buy costs the price plus half the spread, a sale pays the price less half the spread: a buy and a sale at once
      always lose coins (the M6a target: no buy-and-sell loop earns coins).
    - Each share held makes its town earn STOCKS.bonus more coins (the named source "Shares" on the town's income, so
@@ -41,8 +42,11 @@ export const shareBonus = game => STOCKS.bonus * (game.mods ? game.mods.factor('
 /* The factor the shares put on a town's income. */
 export const sharesFactor = (game, id) => 1 + held(game, id) * shareBonus(game);
 
-/* The least a town's share can cost: STOCKS.keep of its best, and never under STOCKS.floor. */
-export const shareFloor = (game, town) => Math.max(STOCKS.floor, (S(game).best[town.id] || 0) * STOCKS.keep);
+/* What founding a town cost in coins (0 for the first town). */
+const foundCoins = town => (town.def && town.def.found && town.def.found.coins) || 0;
+/* The least a town's share can cost: STOCKS.keep of its best, STOCKS.found of its founding price, and never under
+   STOCKS.floor. */
+export const shareFloor = (game, town) => Math.max(STOCKS.floor, foundCoins(town) * STOCKS.found, (S(game).best[town.id] || 0) * STOCKS.keep);
 /* The price of one share without news: its town's income, never under the floor. */
 export function basePrice(game, town) {
   const now = (S(game).rate[town.id] || 0) * 60 * STOCKS.minutes;

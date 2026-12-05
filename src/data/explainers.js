@@ -400,7 +400,7 @@ export const EXPLAINERS = [
   {
     id: 'stocks', covers: ['system:stocks'],
     title: 'Shares',
-    text: 'Tap Map, then Capital, then Shares. Each share you buy makes its town earn more coins. Its price rises as the town grows. You can sell it any time.',
+    text: "Tap Map, then Capital, then Shares. Each share you buy in a town makes that town earn more coins. A share costs more when its town earns more. A new town's shares cost at least a fifth of what you paid for the town. You can sell shares any time.",
     when: h => h.stocksOpen && h.t > 3, at: () => ({ el: '#mapBtn' }),
   },
   // news on a town's shares (Market depth part 3b): the first time a piece of news is on

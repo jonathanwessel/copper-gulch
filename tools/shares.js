@@ -23,6 +23,33 @@ export const SHARE_MOST = .2;
 /* The minutes back a town's growth is read over. */
 export const GROW_MINUTES = 10;
 
+/* The shares-first player (Market depth part 3c2a, `--who shares` in tools/strategy-empire.js): the active player's game
+   until Thunder Mesa's first hour ends, then it saves for the Stock Exchange as soon as it is in sight (no TREE_SAVE_MINUTES
+   line), and once it stands shares come before buildings, on to an hour of Radium Springs:
+   - while its town is calm and no other save waits (a town's, the Stock Exchange's, the strip's building), its coins
+     wait for the next share (shareWait, play()'s `wait`): the buildings in every town wait, and the towers buy only when
+     the defense is short (as in a goal save, but a goal save holds the towers too);
+   - once a minute it buys every share it can with the purse (FIRST_KEEP minutes of income kept: none, since the wait
+     must end at the buy; at 1 minute on seed 1 the coins in a new Radium Springs waited 8 minutes at 1.0-1.4M for a 1.2M
+     share and never bought it, while the towers spent what came over, PLAN.md rule 14);
+   - in a town's first RICH_WAVES waves (tools/balance.js) the coins never wait for a share: a new town's towers come
+     first, as the economy player's do (`rich`); without it Radium Springs' wave 10 came at 9.2-9.6 min on 3 of 6 seeds;
+   - while it saves for Radium Springs it parks and sells as every player does.
+   Decided in the open (2026-12-04): the box's first rule, shares with "every coin its towers and buildings do not need",
+   played exactly as the active player on seed 1, since the bots spend each coin the second it comes and the purse never
+   held 5 minutes of income outside a save. */
+export const FIRST_KEEP = 0;
+/* The coins wait for a share while one is left to buy whose price is no more than SHARE_SAVE_MINUTES of the empire's
+   income (as a goal save waits for GOAL_SAVE_MINUTES). */
+export const SHARE_SAVE_MINUTES = 6;
+export function shareWait(g, r) {
+  if (!stocksOpen(g) || r.savingNow || r.goalSave) return false;
+  const all = r.all || 0;
+  return shareTowns(g).some(t => !buyBlock(g, t) || buyBlock(g, t) === 'coins' && buyPrice(g, t) <= SHARE_SAVE_MINUTES * all);
+}
+/* 'shares' plays as the active player with shares first: [strategy, first]. */
+export const asStrategy = who => (who === 'shares' ? ['active', true] : [who, false]);
+
 /* A fresh record for one run. */
 export const shareRecord = () => ({ trades: [], spent: 0, back: 0, added: 0, earned: 0, own: {}, last: null, hist: [], park: 0, founded: null });
 
@@ -41,7 +68,7 @@ export const stocksSave = (g, r, treeMinutes) => stocksSight(g) && !founded(g, '
 
 /* Once a minute on the road to Radium Springs. price: the coins the save is for; treeMinutes: TREE_SAVE_MINUTES;
    uniNeed: the University upgrades Radium Springs asks for. */
-export function sharesTick(g, r, rec, { price, treeMinutes, uniNeed, at }) {
+export function sharesTick(g, r, rec, { price, treeMinutes, uniNeed, at, first = false }) {
   // the coins the shares added to each town's income since the last minute, and the empire's coins
   for (const t of shareTowns(g)) {
     const own = t.ownEarned || 0, last = rec.own[t.id];
@@ -50,6 +77,7 @@ export function sharesTick(g, r, rec, { price, treeMinutes, uniNeed, at }) {
   }
   if (rec.last !== null && g.earned > rec.last) rec.earned += g.earned - rec.last;
   rec.last = g.earned;
+  rec.at = at;
   const s = g.shared.stocks;
   if (s) { rec.hist.push(Object.assign({}, s.rate)); if (rec.hist.length > GROW_MINUTES + 1) rec.hist.shift(); }
   if (!stocksSight(g)) return;
@@ -61,6 +89,8 @@ export function sharesTick(g, r, rec, { price, treeMinutes, uniNeed, at }) {
   if (nodesHeld(g, 'university') >= uniNeed) while (!nodeBlock(g, 'stocks') && buyNode(g, 'stocks')) (rec.nodes ||= []).push(at());
   if (!stocksOpen(g)) return;
   const purse = g.shared.purse;
+  // shares first: while the coins wait for a share (r.shareSave, play()'s wait), they go into shares
+  if (first && !r.savingNow && !r.goalSave) { if (r.shareSave) parkOver(g, rec, FIRST_KEEP * all); return; }
   if (!r.savingNow || r.saveFor === 'stocks') return;
   // the save is in reach: sell every share
   if (purse.coins + sharesWorth(g) >= price) {
@@ -73,14 +103,20 @@ export function sharesTick(g, r, rec, { price, treeMinutes, uniNeed, at }) {
     }
     return;
   }
-  // park what the save holds over PARK_KEEP minutes of income, a share at a time, in the share that earns the most
+  // park what the save holds over PARK_KEEP minutes of income
+  parkOver(g, rec, PARK_KEEP * all);
+}
+
+/* Buys shares a share at a time, in the share that earns the most, while the purse keeps `keep` coins after the buy. */
+function parkOver(g, rec, keep) {
+  const purse = g.shared.purse;
   for (let i = 0; i < 40; i++) {
     const best = shareTowns(g).filter(t => !buyBlock(g, t)).sort((a, b) => shareScore(g, b, rec.hist) - shareScore(g, a, rec.hist))[0];
-    if (!best || purse.coins - buyPrice(g, best) < PARK_KEEP * all) break;
+    if (!best || purse.coins - buyPrice(g, best) < keep) break;
     const c = buyPrice(g, best);
     if (!buyShare(g, best)) break;
     rec.spent += c;
-    rec.trades.push([at(), 'buy', best.id, 1, Math.round(c)]);
+    rec.trades.push([rec.at(), 'buy', best.id, 1, Math.round(c)]);
   }
   rec.park = Math.max(rec.park, sharesWorth(g));
 }
@@ -92,4 +128,19 @@ export function shareSummary(g, rec) {
   const buys = rec.trades.filter(x => x[1] === 'buy'), towns = {};
   for (const x of buys) towns[x[2]] = (towns[x[2]] || 0) + 1;
   return { founded: rec.founded, buys: buys.length, towns, spent: Math.round(rec.spent), back: Math.round(rec.back), held: Math.round(worth), net: Math.round(net), added: Math.round(rec.added), earned: Math.round(rec.earned), park: Math.round(rec.park), part: rec.earned > 0 ? (Math.max(0, net) + rec.added) / rec.earned : 0, first: buys.length ? buys[0][0] : null, sold: (rec.trades.find(x => x[1] === 'sell') || [null])[0] };
+}
+
+/* The shares-first player plays its own game (part 3c2a): on every seed where both ran, its shares run bought more
+   shares than the active player's, and its first buy came before the active player's (the box's first rule, shares
+   with the coins nothing else needed, played exactly as the active player on seed 1). runs: strategy-empire's results
+   ({ who, seed, shares }). Returns the seeds where it did not, as lines for the gate. */
+export function sharesDistinct(runs) {
+  const out = [];
+  for (const x of runs.filter(y => y.who === 'shares')) {
+    const a = runs.find(y => y.who === 'active' && y.seed === x.seed);
+    if (!a || !a.shares || !x.shares) continue;
+    const early = x.shares.first != null && (a.shares.first == null || x.shares.first < a.shares.first);
+    if (x.shares.buys <= a.shares.buys || !early) out.push(`shares ${x.seed}: played as the active player (${x.shares.buys} shares bought, the active player ${a.shares.buys}; first buy ${x.shares.first == null ? 'never' : (x.shares.first / 3600).toFixed(2) + ' h'})`);
+  }
+  return out;
 }

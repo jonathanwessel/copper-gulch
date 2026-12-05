@@ -3,6 +3,12 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.04-8',
+    lines: [
+      "A new town's shares now cost at least a fifth of what you paid for the town. They used to cost almost nothing.",
+    ],
+  },
+  {
     v: '2026.12.04-7',
     lines: [
       "After a charter, a tower's Damage list shows its bonus as one row, Charter boost.",

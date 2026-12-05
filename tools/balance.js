@@ -41,7 +41,7 @@ import { ORDERS } from '../src/data/orders.js';
 import { spareRate } from '../src/core/capital.js';
 import { INSTITUTIONS } from '../src/data/institutions.js';
 import { encode, decode } from '../src/core/save.js';
-import { shareRecord, sharesTick, shareSummary, stocksSave } from './shares.js';
+import { shareRecord, sharesTick, shareSummary, stocksSave, shareWait } from './shares.js';
 import { loadGame } from '../src/core/setup.js';
 
 const ARMS_BOT = !process.argv.includes('--noarms');
@@ -591,7 +591,7 @@ export const GOAL_HELD_PLUS = 600;
 export const GOAL_WAIT = process.env.CG_GOAL_WAIT !== '0';
 export const goalWait = r => GOAL_WAIT && r.goalSave ? Object.assign(Object.create(r), { savingNow: true, noInst: true }) : r;
 export function goalSaveLimit(x) { return x.inc > 0 ? 2 * x.price / x.inc * 60 + GOAL_HELD_PLUS : null; }
-export function play(seed, minutes = MINUTES, strategy = 'active', watch = null, { game = null, until = null, save = null, sign = true, signAt = SIGN_AT, tick = null, goals = false } = {}) {
+export function play(seed, minutes = MINUTES, strategy = 'active', watch = null, { game = null, until = null, save = null, sign = true, signAt = SIGN_AT, tick = null, goals = false, wait = null } = {}) {
   const S = STRATEGIES[strategy], g = game || newGame('balance-' + seed, 'gulch'), t = g.town, mine = e => e.town === t.id, offs = [];
   const on = (name, fn) => offs.push(g.bus.on(name, fn));
   const r = { seed, strategy, offer: null, signed: null, regain: null, life: {}, foremen: [], research: {}, firstResearch: null, firstTower: null, wave10: null, wave20: null, breaches: [], waveAt: {}, bought: {}, firstBuy: {}, top: [], dealt: {}, late: {}, leakAt: -99, bump: 0, reach: {}, news: [] };
@@ -790,6 +790,14 @@ export function play(seed, minutes = MINUTES, strategy = 'active', watch = null,
           continue;
         }
       }
+    }
+    // wait(g, t, r) (the shares-first player, part 3c2a; tools/shares.js shareWait): while calm, the coins wait for the
+    // next share, so the buildings wait; the towers still buy when the defense is short (defend's urgent rule)
+    r.shareSave = false;
+    if (wait && t.towers.length > 0 && t.vault.hp >= .6 * t.vault.max && !bossWave(t, t.wave) && !(r.bossLost > 0) && wait(g, t, r)) {
+      r.shareSave = true;
+      defend(true);
+      continue;
     }
     // a building that pays for itself within the strategy's payback time comes before the towers
     pickBuilding();
@@ -1146,10 +1154,12 @@ export const RADIUM_SAVE_MINUTES = 30, RADIUM_MAX = 80 * 60, RADIUM_PLAY = 60;
    tools/radium-road.js: the active player founds it at 13.6-14.4 h on this build, after its Mesa charter at 13.0-13.8 h,
    and the Mesa era's last new thing comes at 18.7-19.5 h with nothing new from 20 h on (radium-road --block). */
 export const RADIUM_AT = [12, 17];
-export function toRadium(seed, g, strategy, out, now, { log = null, saveMinutes = RADIUM_SAVE_MINUTES, maxMinutes = RADIUM_MAX, block = false, playMinutes = RADIUM_PLAY, trace = null, shares = true } = {}) {
-  // the active player parks the Radium save in shares (tools/shares.js, Market depth part 3c1); shares: false plays as before
-  const sr = out.shares = shares ? shareRecord() : null;
-  const shareTick = (g2, t, r) => { if (sr && Math.round(t.t) % 60 === 0) sharesTick(g2, r, sr, { price: TOWNS.radium.found.coins, treeMinutes: TREE_SAVE_MINUTES, uniNeed: (TOWNS.radium.found.nodes || {}).university || 0, at: now }); };
+export function toRadium(seed, g, strategy, out, now, { log = null, saveMinutes = RADIUM_SAVE_MINUTES, maxMinutes = RADIUM_MAX, block = false, playMinutes = RADIUM_PLAY, trace = null, shares = true, sharesFirst = false } = {}) {
+  // the active player parks the Radium save in shares (tools/shares.js, Market depth part 3c1); shares: false plays as before.
+  // sharesFirst: the shares-first player (part 3c2a), who founds the Stock Exchange as soon as it is in sight and buys shares
+  // with the coins no save waits for
+  const sr = out.shares = shares || sharesFirst ? shareRecord() : null, treeMin = sharesFirst ? Infinity : TREE_SAVE_MINUTES;
+  const shareTick = (g2, t, r) => { if (sr && Math.round(t.t) % 60 === 0) sharesTick(g2, r, sr, { price: TOWNS.radium.found.coins, treeMinutes: treeMin, uniNeed: (TOWNS.radium.found.nodes || {}).university || 0, at: now, first: sharesFirst }); };
   const F = TOWNS.radium.found, imp = { run: {}, built: {}, short: {}, raised: [], at: {} };
   if (g.town.id !== 'mesa') g.go('mesa');
   const nodesOk = () => Object.entries(F.nodes || {}).every(([id, n]) => nodesHeld(g, id) >= n);
@@ -1160,7 +1170,7 @@ export function toRadium(seed, g, strategy, out, now, { log = null, saveMinutes 
   const rs = (t, r) => {
     if (r.savingNow && r.saveFor !== 'stocks') return !block;
     if (!block && radiumOk(t, r)) { if (r.saveFor === 'stocks' || (sr && sr.saved)) { delete r.saving; if (sr) sr.saved = false; } r.saveFor = 'radium'; return true; }
-    if (sr && stocksSave(g, r, TREE_SAVE_MINUTES)) { r.saveFor = 'stocks'; sr.saved = true; return true; }
+    if (sr && stocksSave(g, r, treeMin)) { r.saveFor = 'stocks'; sr.saved = true; return true; }
     r.saveFor = null; return false;
   };
   out.rLog = []; out.rNew = [];
@@ -1178,8 +1188,11 @@ export function toRadium(seed, g, strategy, out, now, { log = null, saveMinutes 
     g.bus.on('tower:build', e => first('k ' + e.town + ' ' + e.kind, 'tower ' + e.town + ' ' + e.kind)),
   ];
   let hour = Math.ceil(now() / 3600 + 1e-9), lastNew = 0;
+  // the shares-first player's share save (r.shareSave) is a save for the helpers too: the other towns' buildings wait
+  const waitOf = r => (r.shareSave ? Object.assign(Object.create(r), { savingNow: true, noInst: true }) : goalWait(r));
+  const wait = sharesFirst ? (g2, t, r) => t.wave > RICH_WAVES && shareWait(g2, r) : null;
   const tick = (g2, t, r) => {
-    r.noInst = !!r.savingNow; const w = goalWait(r); out.pick(g2, t, w); fallsTick(t, imp); airTick(g2, t, w, strategy, out, now);
+    r.noInst = !!r.savingNow; const w = waitOf(r); out.pick(g2, t, w); fallsTick(t, imp); airTick(g2, t, w, strategy, out, now);
     shareTick(g2, t, r);
     if (r.savingNow && r.saveFor !== 'stocks' && Math.round(t.t) % 60 === 0 && r.all > 0) (out.rRates ||= []).push(r.all);
     if (!w.savingNow && !r.wallSave && Math.round(t.t) % 60 === 0) tendImports(g2, t, imp);
@@ -1190,7 +1203,7 @@ export function toRadium(seed, g, strategy, out, now, { log = null, saveMinutes 
     }
   };
   const mesa = g.towns.mesa;
-  out.rSave = play(seed, Math.max(1, maxMinutes - now() / 60), strategy, null, { game: g, sign: short() > 0, signAt: Math.max(1, short()), goals: true, save: rs, tick, until: () => !block && canFound(g, 'radium') });
+  out.rSave = play(seed, Math.max(1, maxMinutes - now() / 60), strategy, null, { game: g, sign: short() > 0, signAt: Math.max(1, short()), goals: true, save: rs, tick, wait, until: () => !block && canFound(g, 'radium') });
   for (const off of offs) off();
   out.rSigned = out.rSave.signed ? { at: now() - (mesa.t - out.rSave.signed.at), deeds: out.rSave.signed.deeds, wave: out.rSave.signed.wave } : null;
   out.rImports = imp;
@@ -1215,13 +1228,14 @@ export function toRadium(seed, g, strategy, out, now, { log = null, saveMinutes 
   // While the town saves for the strip's building (r.goalSave), the helpers that spend the purse wait too, as they do
   // for a town's save (PLAN.md, rule 60): the Rocket Works' 1.5M was never saved on 5 of 6 seeds, since tending the
   // other towns, the Airfield's upgrades and the imports spent it as it came (2026-11-30 trace).
-  out.radium = play(seed, playMinutes, strategy, null, { game: g, sign: false, goals: true, tick: (g2, t, r) => {
-    const rr = r.goalSave ? Object.assign(Object.create(r), { savingNow: true, noInst: true }) : r;
+  out.radium = play(seed, playMinutes, strategy, null, { game: g, sign: false, goals: true, wait, tick: (g2, t, r) => {
+    const rr = r.goalSave || r.shareSave ? Object.assign(Object.create(r), { savingNow: true, noInst: true }) : r;
     out.pick(g2, t, rr); fallsTick(t, imp);
     if (Math.round(t.t) % 60 === 0) { if (!r.goalSave) tendImports(g2, t, imp); allAt[Math.round((t.t - from) / 60)] = r.all || 0; if (trace) trace(g2, t, r); }
     airTick(g2, t, rr, strategy, out, now);
-    // in Radium Springs the shares are only counted: the parking is for the town's own save (part 3c1)
-    shareTick(g2, t, Object.assign(Object.create(rr), { savingNow: false }));
+    // in Radium Springs the shares are only counted: the parking is for the town's own save (part 3c1); the shares-first
+    // player still buys with the coins no save waits for (part 3c2a; a goal save, r.goalSave, waits)
+    shareTick(g2, t, Object.assign(Object.create(rr), { savingNow: false, goalSave: !!r.goalSave }));
   } });
   out.radium.allAt = allAt;
   if (sr) out.shareSum = shareSummary(g, sr);
