@@ -440,7 +440,7 @@ export function pickSmall(cand, ranks, ys, near, shrink, clash, grow = null) {
    (places them without the search). Returns { small: Set of ids, trial, judged } (judged: the trial after the lift). */
 /* How many times the trial places the labels again at most, waiting for their sides to settle. */
 export const SETTLE = 5;
-export function trialLabels(rs, cand, { boxes, W, H, avoid = [], bar = [], hub = null, first = -1, open = null, sides = {}, keep = null, pins = null }) {
+export function trialLabels(rs, cand, { boxes, W, H, avoid = [], bar = [], hub = null, first = -1, open = null, sides = {}, keep = null, pins = null, room = false }) {
   const trial = rs.map(r => ({ id: r.id, x: r.x, y: r.y, w: r.full[0], h: r.full[1] }));
   // the sides it starts from, for a second search from no pins (at its end)
   const sides0 = keep ? null : { ...sides };
@@ -552,6 +552,34 @@ export function trialLabels(rs, cand, { boxes, W, H, avoid = [], bar = [], hub =
     const b2 = clash();
     if (b2.some(j => cand.includes(j) && !got.has(j)) || score(b2) > now) { got.add(i); shrink(i); bad = clash(); } else { bad = b2; now = score(bad); }
   }
+  // A label that is fighting or needs you and still has no spot, even with its name alone: a full label in its room shows
+  // its name and state alone too, louder or not, where that clears it, so both still say what their places are doing
+  // (theme 3b part 2: with the Mesa's card a line taller on a phone, Tar Seep's full label held the only spot right of a
+  // fighting Silver Falls, and the Falls had no label). Its own sides are tried with each, the nearer town first.
+  // Only as a last resort (room, trialStep's last phase): in a search halfway it shrank labels a later search had room
+  // for (falls-map-phone settled with three names alone where the Capital's alone was enough)
+  for (let k = 0; room && k < 2; k++) {
+    const i = bad.find(x => cand.includes(x) && rs[x].rank >= 2 && got.has(x));
+    if (i === undefined) break;
+    const room = rs.map((r, j) => j).filter(j => j !== i && j !== first && cand.includes(j) && !got.has(j) && (inRoom(j, i) || closeBadges(pts[i], pts[j])))
+      .sort((a, b) => Math.hypot(pts[a].x - pts[i].x, pts[a].y - pts[i].y) - Math.hypot(pts[b].x - pts[i].x, pts[b].y - pts[i].y));
+    let best = null;
+    const was = pin;
+    room: for (const j of room) {
+      got.add(j); shrink(j);
+      for (const side of [null, ...PIN_SIDES]) {
+        pin = side ? { ...was, [rs[i].id]: side } : was;
+        const sc = score(clash());
+        if (sc < now && (!best || sc < best.sc)) best = { sc, pin, j };
+        if (best && !clash().some(x => cand.includes(x) && rs[x].rank >= 2)) { got.delete(j); break room; }
+      }
+      got.delete(j); trial[j].w = rs[j].full[0]; trial[j].h = rs[j].full[1];
+    }
+    if (room.length && best) for (const j of room) if (j !== best.j) { trial[j].w = rs[j].full[0]; trial[j].h = rs[j].full[1]; }
+    pin = was;
+    if (!best) { bad = clash(); now = score(bad); break; }
+    got.add(best.j); shrink(best.j); pin = best.pin; bad = clash(); now = score(bad);
+  }
   const out ={ small: new Set([...got].map(i => rs[i].id)), pins: pin, trial, judged };
   // A search that started from the last search's pins and still leaves a label that is fighting or needs you on trouble
   // searches once more from no pins and from the sides it started from, and the better one stays: which labels give way
@@ -561,7 +589,7 @@ export function trialLabels(rs, cand, { boxes, W, H, avoid = [], bar = [], hub =
   if (pins && Object.keys(pins).length && bad.some(i => cand.includes(i) && rs[i].rank >= 2)) {
     const was = { ...sides }, set = o => { for (const k of Object.keys(sides)) delete sides[k]; Object.assign(sides, o); };
     set(sides0);
-    const fresh = trialLabels(rs, cand, { boxes, W, H, avoid, bar, hub, first, open, sides, pins: null });
+    const fresh = trialLabels(rs, cand, { boxes, W, H, avoid, bar, hub, first, open, sides, pins: null, room });
     const after = fresh.judged.map((r, i) => i).filter(i => trialClash(fresh.judged[i], fresh.judged, boxes, avoid, BADGE_GAP, open));
     if (score(after) < now) return fresh;
     set(was);
@@ -607,10 +635,13 @@ export function trialStep(st, rs, cand, o) {
     const sc = trialScore(rs, cand, o, res).sc;
     if (sc < st.best.sc) st.best = { sc, pins: res.pins, sides };
     if (!st.tries.length && st.best.sides) Object.assign(st, { pins: st.best.pins, sides: st.best.sides, seen: [] });
-    else if (!st.tries.length) st.done = true;
+    // nothing beat it: one more search from its own pins, now with room (below)
+    else if (!st.tries.length) st.seen = [];
     return st.last;
   }
-  const res = trialLabels(rs, cand, { ...o, sides: st.sides, pins: st.pins, keep: null });
+  // once the restarts are over, a label that is fighting or needs you and still has no spot may take a full label's room
+  // (trialLabels' room, theme 3b part 2)
+  const res = trialLabels(rs, cand, { ...o, sides: st.sides, pins: st.pins, keep: null, room: st.restarted && !(st.tries && st.tries.length) });
   const sig = JSON.stringify(res.pins) + '|' + [...res.small].sort().join();
   st.done = st.seen.includes(sig) || st.n >= SETTLE_SEARCHES * 2;
   st.seen.push(sig); st.pins = res.pins; st.last = res;
@@ -777,7 +808,10 @@ export function mountMap(root, game, view, shell) {
         // a good shipped in from another town: say which building there to build or upgrade
         const g = info.needs, home = g && GOODS[g].town !== id && game.towns[GOODS[g].town], mk = home && home.def.buildings.find(b => BUILDINGS[b].makes === g);
         const wheel = g && GOODS[g].grid && TOWNS[id].buildings.find(b => BUILDINGS[b].makes === g); // the power grid: upgrade the Water Wheel there
-        const fix = wheel ? ' Upgrade the ' + BUILDINGS[wheel].name + '.' : mk ? ' ' + (home.level(mk) ? 'Upgrade the ' + BUILDINGS[mk].name : 'Build ' + aName(BUILDINGS[mk].name)) + ' in ' + shortOf(home.id) + '.' : '';
+        // and a good made in this same town names its maker here, unless that maker is short itself (theme 3b part 2's
+        // fresh eyes: "needs more tires" under "Makes ... tires" read as a contradiction, with nothing to do)
+        const here = g && !home && !wheel && TOWNS[id].buildings.find(b => BUILDINGS[b].makes === g && b !== info.short && !(game.towns[id].starved || {})[b]), ht = game.towns[id];
+        const fix = wheel ? ' Upgrade the ' + BUILDINGS[wheel].name + '.' : mk ? ' ' + (home.level(mk) ? 'Upgrade the ' + BUILDINGS[mk].name : 'Build ' + aName(BUILDINGS[mk].name)) + ' in ' + shortOf(home.id) + '.' : here ? ' ' + (ht.level(here) ? 'Upgrade the ' + BUILDINGS[here].name : 'Build ' + aName(BUILDINGS[here].name)) + '.' : '';
         kids.push(el('p', 'warn', 'The ' + BUILDINGS[info.short].name + (g ? ' needs more ' + GOODS[g].name.toLowerCase() + '.' + fix : ' is short of goods.')));
       }
       const row = el('div', 'row'), go = el('button', 'btn primary buy', 'Play ' + shortOf(id)); go.id = 'mapPlay'; // the same on every card (review of 2026.11.20-10: "Back to" repeated the top button)

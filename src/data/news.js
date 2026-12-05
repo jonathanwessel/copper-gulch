@@ -3,6 +3,13 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.04-9',
+    lines: [
+      'On a crowded map, a town that is fighting keeps its label when a card is open.',
+      'When a town is short of a good it makes itself, its card on the map says which building to upgrade.',
+    ],
+  },
+  {
     v: '2026.12.04-8',
     lines: [
       "A new town's shares now cost at least a fifth of what you paid for the town. They used to cost almost nothing.",
