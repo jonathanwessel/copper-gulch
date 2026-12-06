@@ -22,6 +22,8 @@ import { start } from './serve.js';
 import { chromium } from './cdp.js';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
+// --at s: the game seconds a fixed-fight case (mesa-empire, radium-empire) steps its wave before measuring
+const AT = +arg('at', 3);
 const TOWN = arg('town', 'gulch'), DPR = +arg('dpr', 2), THROTTLE = +arg('throttle', 4), SECONDS = +arg('seconds', 6), EVAL = arg('eval', ''), REPORT = arg('report', ''), LIMIT = +arg('limit', 33);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -29,8 +31,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const srv = await start(0), b = await chromium.launch({ args: ['--use-angle=swiftshader', '--use-gl=angle', '--disable-gpu-compositing'] });
 let out = null, startTier = null;
 const errs = []; // a page that throws every frame skips its work and reads fast: any error fails the run (2026-11-19)
+// a case that plays one fixed fight (mesa-empire, radium-empire) measures a retry on a page built again, from the same
+// moment of the same fight; a second measure on the same page would read the next stretch of the wave
+const FIXED = TOWN === 'mesa-empire' || TOWN === 'radium-empire';
+let p;
 try {
-  const p = await b.newPage({ viewport: { width: 400, height: 860 }, deviceScaleFactor: DPR, mobile: true });
+  const setup = async () => {
+  p = await b.newPage({ viewport: { width: 400, height: 860 }, deviceScaleFactor: DPR, mobile: true });
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   await p.goto(srv.url + '?coach=off' + (TOWN === 'drycreek' ? '' : '&start=' + (TOWN === 'map' || TOWN === 'empire' || TOWN === 'falls-empire' || TOWN === 'mesa-empire' || TOWN === 'radium-empire' ? 'gulch' : TOWN)));
   for (let i = 0; i < 100 && !(await p.evaluate(() => !!(window.CG && CG.ready))); i++) await sleep(100);
@@ -95,8 +102,14 @@ try {
   });
   // M6b: Thunder Mesa in play with every town, outpost and the Capital working behind it, the heaviest scene in the game
   // (perf drift box, 2026.11.26-9: the Mesa shipped in part 1a with no frame gate, and part 2 adds its sky lane here)
-  else if (TOWN === 'mesa-empire' || TOWN === 'radium-empire') await p.evaluate(async RADIUM => {
+  // One fight every run (the Mesa perf case box, 2026-12-06): the case's game time stands still while it is built (the
+  // instance's advance is a no-op), then the wave is stepped to AT seconds of game time, and the clock runs again only
+  // as the measure starts. On the wall clock the raiders on the road read 15 to 30 and the draw calls 62 to 82 from run
+  // to run, since slow first frames drop time (a frame feeds at most 0.1 s), and the frame followed them.
+  else if (TOWN === 'mesa-empire' || TOWN === 'radium-empire') await p.evaluate(async ([RADIUM, AT]) => {
     const g = CG.game, t = g.town, wait = () => new Promise(r => setTimeout(r, 100)); t.coins = 1e9; t.bestWave = 30;
+    g.advance = () => 0;
+    const run = () => { for (let k = 0; k < AT * 4; k++) Object.getPrototypeOf(g).advance.call(g, .25); };
     const tower = (x, spot, kind, level) => x.towers.push({ spot, kind, level, path: null, cd: 0, spent: 0, pulses: 0 });
     for (const [id, n] of Object.entries({ camp: 12, mine: 10, pit: 8, saw: 10, smelter: 8, kiln: 8, toolsmith: 6 })) t.buildings[id] = n;
     for (const [s, k] of [[1, 'crossbow'], [2, 'cannon'], [3, 'crossbow'], [8, 'frost'], [9, 'still']]) tower(t, s, k, 12);
@@ -139,12 +152,12 @@ try {
       for (const [s, k] of [[0, 'crossbow'], [1, 'cannon'], [2, 'crossbow'], [3, 'frost'], [4, 'still'], [5, 'tesla']]) { CG.play.openSpot(s); const b = document.querySelector('#card .build[data-kind="' + k + '"]'); if (b) b.click(); else tower(rs, s, k, 1); }
       // wave 12 brings Radium's airships on its sky lane (Radium part 2a); --pre "window.NO_SKY = 1" turns them off here too
       rs.wave = 12; rs.waves.timer = 1; if (window.NO_SKY) D.wavesOf(rs).airFrom = 999;
-      CG.play.close(); document.getElementById('callWave').click();
+      CG.play.close(); document.getElementById('callWave').click(); run();
       return;
     }
     m.waves.timer = 1; // called at the end of its wait, so the wave comes at its own size (no rush)
-    CG.play.close(); document.getElementById('callWave').click();
-  }, TOWN === 'radium-empire');
+    CG.play.close(); document.getElementById('callWave').click(); run();
+  }, [TOWN === 'radium-empire', AT]);
   else if (TOWN === 'map') await p.evaluate(async () => {
     const g = CG.game, t = g.town; t.coins = 1e9; t.bestWave = 20;
     for (const [id, n] of Object.entries({ camp: 12, mine: 8, pit: 6, saw: 8, smelter: 5, kiln: 3 })) t.buildings[id] = n;
@@ -168,7 +181,13 @@ try {
   await sleep(2500);
   startTier = await p.evaluate(() => (CG.town || CG.map).view.tier);
   await p.cdp('Emulation.setCPUThrottlingRate', { rate: THROTTLE });
+  };
+  await setup();
+  const remeasure = async () => { if (FIXED) { await p.close(); await setup(); } return measure(); };
   const measure = () => p.evaluate(async sec => {
+    // a fixed-fight case lets its clock run from here (see the Mesa case); foesAt is the fight it starts from
+    if (Object.prototype.hasOwnProperty.call(CG.game, 'advance')) delete CG.game.advance;
+    const foesAt = CG.game.town.waves.foes.length, gameAt = +CG.game.clock.t.toFixed(2);
     const times = [], gpu = []; let last = performance.now();
     const gl = (CG.town || CG.map).view.renderer.getContext(), px = new Uint8Array(4), track = [];
     const battle = CG.town && CG.town.battle; let id = null;
@@ -194,7 +213,7 @@ try {
     const sj = jumps.slice().sort((a, b) => a - b), jmed = sj[sj.length >> 1] || 0, jmax = sj[sj.length - 1] || 0;
     const still = jumps.filter(j => j < .05).length / Math.max(1, jumps.length);
     const v = (CG.town || CG.map).view, s = v.stats || {};
-    return { towns: Object.keys(CG.game.towns).length, inPlay: CG.game.active, frames: times.length, median: q(.5), script: script[script.length >> 1], p90: q(.9), fps: 1000 / q(.5), calls: s.calls, triangles: s.triangles, size: s.w + 'x' + s.h, tier: s.tier, foes: CG.game.town.waves.foes.length, smooth: { samples: jumps.length, medianJump: +jmed.toFixed(2), maxJump: +jmax.toFixed(2), stillFrames: +still.toFixed(2), worst } };
+    return { towns: Object.keys(CG.game.towns).length, inPlay: CG.game.active, frames: times.length, median: q(.5), script: script[script.length >> 1], p90: q(.9), fps: 1000 / q(.5), calls: s.calls, triangles: s.triangles, size: s.w + 'x' + s.h, tier: s.tier, foesAt, gameAt, foes: CG.game.town.waves.foes.length, smooth: { samples: jumps.length, medianJump: +jmed.toFixed(2), maxJump: +jmax.toFixed(2), stillFrames: +still.toFixed(2), worst } };
   }, SECONDS);
   // --ab "on => js": flips the page between two states (on false, then true) in windows of --seconds, in the order
   // ABBA ABBA, and prints each side's median frame and script part. Runs one after another move about 1.5 ms with the
@@ -265,7 +284,7 @@ try {
   }
   // the software GPU is noisy on a busy machine: a near miss (within 15%) is measured once more, and the better run counts
   if (out.median > LIMIT && out.median <= LIMIT * 1.15) {
-    const again = await measure(), first = +out.median.toFixed(1);
+    const again = await remeasure(), first = +out.median.toFixed(1);
     if (again.median < out.median) out = again;
     out.retried = first;
   }
@@ -273,7 +292,7 @@ try {
   // nothing changed): a near miss is measured once more, and the better of the two runs counts
   const SCRIPT_GATE = +arg('script', 0);
   if (SCRIPT_GATE && out.script > SCRIPT_GATE && out.script <= SCRIPT_GATE * 1.15) {
-    const again = await measure(), first = +out.script.toFixed(1);
+    const again = await remeasure(), first = +out.script.toFixed(1);
     if (again.script < out.script) out = again;
     out.scriptRetried = first;
   }

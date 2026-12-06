@@ -3,6 +3,15 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.06-1',
+    lines: [
+      "The Tesla Coil's Sky Hunter now has a steel wheel with red spikes, so it no longer looks like a tapped tower.",
+      "The Jammer's help card now shows just its green circle, away from the goods at the bottom.",
+      'A jammed tower no longer gets a green ring on the ground. Only the Jammer has one.',
+      'When a goal asks you to level up towers, the level numbers on buildings move out of the way.',
+    ],
+  },
+  {
     v: '2026.12.04-9',
     lines: [
       'On a crowded map, a town that is fighting keeps its label when a card is open.',
