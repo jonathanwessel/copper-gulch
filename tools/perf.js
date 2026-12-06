@@ -22,7 +22,7 @@ import { start } from './serve.js';
 import { chromium } from './cdp.js';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
-// --at s: the game seconds a fixed-fight case (mesa-empire, radium-empire) steps its wave before measuring
+// --at s: the game seconds a town case steps its wave before measuring (every case but the map)
 const AT = +arg('at', 3);
 const TOWN = arg('town', 'gulch'), DPR = +arg('dpr', 2), THROTTLE = +arg('throttle', 4), SECONDS = +arg('seconds', 6), EVAL = arg('eval', ''), REPORT = arg('report', ''), LIMIT = +arg('limit', 33);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -31,9 +31,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const srv = await start(0), b = await chromium.launch({ args: ['--use-angle=swiftshader', '--use-gl=angle', '--disable-gpu-compositing'] });
 let out = null, startTier = null;
 const errs = []; // a page that throws every frame skips its work and reads fast: any error fails the run (2026-11-19)
-// a case that plays one fixed fight (mesa-empire, radium-empire) measures a retry on a page built again, from the same
-// moment of the same fight; a second measure on the same page would read the next stretch of the wave
-const FIXED = TOWN === 'mesa-empire' || TOWN === 'radium-empire';
+// every town case plays one fixed fight (the Mesa perf case box, 2026-12-06): the game's clock stands still while the
+// case is built (the instance's advance is a no-op) and its seed is fixed, then the wave is stepped to AT seconds of
+// game time, and the clock runs again only as the measure starts. On the wall clock the Mesa's raiders on the road
+// read 15 to 30 and its draw calls 62 to 82 from run to run, since slow first frames drop time (a frame feeds at most
+// 0.1 s), and the frame followed them. A retry is measured on a page built again, from the same moment of the same
+// fight; a second measure on the same page would read the next stretch of the wave. The map has no fight to fix.
+const FIXED = TOWN !== 'map';
 let p;
 try {
   const setup = async () => {
@@ -49,6 +53,8 @@ try {
   // both runs)
   const PRE = arg('pre', '');
   if (PRE) await p.evaluate(PRE);
+  if (FIXED) await p.evaluate(async () => { const g = CG.game, { Rng } = await import('./src/core/rng.js');
+    g.advance = () => 0; g.seed = 'perf'; window.__perfT0 = g.clock.t; for (const x of Object.values(g.towns)) x.rng = new Rng('perf:' + x.id); });
   // a busy town: buildings up, four towers, a wave on the road (Dry Creek: both camps up and a Crossbow on every pad)
   if (TOWN === 'drycreek') await p.evaluate(() => {
     const t = CG.game.town; t.coins = 1e9; t.goods.stone = 5000; t.sell = { stone: false };
@@ -102,14 +108,8 @@ try {
   });
   // M6b: Thunder Mesa in play with every town, outpost and the Capital working behind it, the heaviest scene in the game
   // (perf drift box, 2026.11.26-9: the Mesa shipped in part 1a with no frame gate, and part 2 adds its sky lane here)
-  // One fight every run (the Mesa perf case box, 2026-12-06): the case's game time stands still while it is built (the
-  // instance's advance is a no-op), then the wave is stepped to AT seconds of game time, and the clock runs again only
-  // as the measure starts. On the wall clock the raiders on the road read 15 to 30 and the draw calls 62 to 82 from run
-  // to run, since slow first frames drop time (a frame feeds at most 0.1 s), and the frame followed them.
-  else if (TOWN === 'mesa-empire' || TOWN === 'radium-empire') await p.evaluate(async ([RADIUM, AT]) => {
+  else if (TOWN === 'mesa-empire' || TOWN === 'radium-empire') await p.evaluate(async RADIUM => {
     const g = CG.game, t = g.town, wait = () => new Promise(r => setTimeout(r, 100)); t.coins = 1e9; t.bestWave = 30;
-    g.advance = () => 0;
-    const run = () => { for (let k = 0; k < AT * 4; k++) Object.getPrototypeOf(g).advance.call(g, .25); };
     const tower = (x, spot, kind, level) => x.towers.push({ spot, kind, level, path: null, cd: 0, spent: 0, pulses: 0 });
     for (const [id, n] of Object.entries({ camp: 12, mine: 10, pit: 8, saw: 10, smelter: 8, kiln: 8, toolsmith: 6 })) t.buildings[id] = n;
     for (const [s, k] of [[1, 'crossbow'], [2, 'cannon'], [3, 'crossbow'], [8, 'frost'], [9, 'still']]) tower(t, s, k, 12);
@@ -152,12 +152,12 @@ try {
       for (const [s, k] of [[0, 'crossbow'], [1, 'cannon'], [2, 'crossbow'], [3, 'frost'], [4, 'still'], [5, 'tesla']]) { CG.play.openSpot(s); const b = document.querySelector('#card .build[data-kind="' + k + '"]'); if (b) b.click(); else tower(rs, s, k, 1); }
       // wave 12 brings Radium's airships on its sky lane (Radium part 2a); --pre "window.NO_SKY = 1" turns them off here too
       rs.wave = 12; rs.waves.timer = 1; if (window.NO_SKY) D.wavesOf(rs).airFrom = 999;
-      CG.play.close(); document.getElementById('callWave').click(); run();
+      CG.play.close(); document.getElementById('callWave').click();
       return;
     }
     m.waves.timer = 1; // called at the end of its wait, so the wave comes at its own size (no rush)
-    CG.play.close(); document.getElementById('callWave').click(); run();
-  }, [TOWN === 'radium-empire', AT]);
+    CG.play.close(); document.getElementById('callWave').click();
+  }, TOWN === 'radium-empire');
   else if (TOWN === 'map') await p.evaluate(async () => {
     const g = CG.game, t = g.town; t.coins = 1e9; t.bestWave = 20;
     for (const [id, n] of Object.entries({ camp: 12, mine: 8, pit: 6, saw: 8, smelter: 5, kiln: 3 })) t.buildings[id] = n;
@@ -177,6 +177,8 @@ try {
     for (const [s, k] of [[1, 'crossbow'], [2, 'cannon'], [3, 'crossbow'], [8, 'frost'], [9, 'still']]) { CG.play.openSpot(s); document.querySelector('#card .build[data-kind="' + k + '"]').click(); }
     CG.play.close(); document.getElementById('callWave').click();
   });
+  // the fixed fight: the wave stepped to AT game seconds, (gameAt in the output proves the clock held while the case was built)
+  if (FIXED) await p.evaluate(AT => { const g = CG.game; for (let k = 0; k < AT * 4; k++) Object.getPrototypeOf(g).advance.call(g, .25); }, AT);
   if (EVAL) await p.evaluate(EVAL);
   await sleep(2500);
   startTier = await p.evaluate(() => (CG.town || CG.map).view.tier);
@@ -187,7 +189,7 @@ try {
   const measure = () => p.evaluate(async sec => {
     // a fixed-fight case lets its clock run from here (see the Mesa case); foesAt is the fight it starts from
     if (Object.prototype.hasOwnProperty.call(CG.game, 'advance')) delete CG.game.advance;
-    const foesAt = CG.game.town.waves.foes.length, gameAt = +CG.game.clock.t.toFixed(2);
+    const foesAt = CG.game.town.waves.foes.length, gameAt = +(CG.game.clock.t - (window.__perfT0 || 0)).toFixed(2);
     const times = [], gpu = []; let last = performance.now();
     const gl = (CG.town || CG.map).view.renderer.getContext(), px = new Uint8Array(4), track = [];
     const battle = CG.town && CG.town.battle; let id = null;
@@ -308,9 +310,11 @@ const SCRIPT = +arg('script', 0); // --script ms: the median script part of a fr
 const slowScript = SCRIPT && out.script > SCRIPT;
 const CALLS = +arg('calls', 0), manyCalls = CALLS && out.calls >= CALLS; // --calls n: fewer draw calls than n
 
-const ok = out && !errs.length && out.median <= LIMIT && !slowScript && !manyCalls && out.tier === startTier && !jerky;
+// a fixed fight whose clock ran while the case was built starts later than AT plus the call's own step: a broken case
+const loose = FIXED && out.gameAt > AT + 1 ? `the clock ran while the case was built (game time ${out.gameAt} s at the measure, not ${AT})` : null;
+const ok = out && !loose && !errs.length && out.median <= LIMIT && !slowScript && !manyCalls && out.tier === startTier && !jerky;
 console.log(JSON.stringify({ ...out, median: +out.median.toFixed(1), script: +out.script.toFixed(1), p90: +out.p90.toFixed(1), fps: +out.fps.toFixed(1), dpr: DPR, throttle: THROTTLE }));
-console.log(ok ? 'ok' : errs.length ? 'FAIL the page threw: ' + errs[0].split('\n').filter((l, i) => !i || /ERROR/.test(l)).slice(0, 6).join(' | ') : manyCalls ? `FAIL ${out.calls} draw calls, not fewer than ${CALLS}` : slowScript ? `FAIL the script part of a frame is ${out.script.toFixed(1)} ms, over ${SCRIPT} ms` : jerky ? 'FAIL not smooth: ' + jerky : out.tier !== startTier ? `FAIL frames were slow enough to step down from ${startTier} to ${out.tier}` : `FAIL median frame ${out.median.toFixed(1)} ms is over ${LIMIT} ms`);
+console.log(ok ? 'ok' : loose ? 'FAIL ' + loose : errs.length ? 'FAIL the page threw: ' + errs[0].split('\n').filter((l, i) => !i || /ERROR/.test(l)).slice(0, 6).join(' | ') : manyCalls ? `FAIL ${out.calls} draw calls, not fewer than ${CALLS}` : slowScript ? `FAIL the script part of a frame is ${out.script.toFixed(1)} ms, over ${SCRIPT} ms` : jerky ? 'FAIL not smooth: ' + jerky : out.tier !== startTier ? `FAIL frames were slow enough to step down from ${startTier} to ${out.tier}` : `FAIL median frame ${out.median.toFixed(1)} ms is over ${LIMIT} ms`);
 // gates within 10% of their limit print "close", like the bots' gate margins (2026.11.21-3: the Silver Falls script
 // part sat at 9.5 ms against 10 and read 8.9-10.8 run to run, so a change that cost nothing seemed to break it)
 for (const [name, v, lim] of [['frame', out.median, LIMIT], ['script', out.script, SCRIPT], ['draw calls', out.calls, CALLS]]) if (lim && v <= lim && v > lim * .9) console.log(`close ${name} ${+v.toFixed(1)} against ${lim}`);
