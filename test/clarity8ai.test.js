@@ -9,7 +9,7 @@ import { textIssues } from '../tools/audit.js';
 
 test('8ai (5): the card lines say what happens, not how it works', () => {
   // reworded by clarity fix 8av item 5 into the form every place card leads with
-  assert.equal(CAPITAL_ABOUT, 'Buys goods from your towns for coins and Influence.');
+  assert.equal(CAPITAL_ABOUT, 'Buys goods from your towns for coins.'); // Words theme 2 part 2a: no Influence before the Capital is built
   assert.doesNotMatch(CAPITAL_ABOUT, /which/);
   // the wall counts upgrades, as the strip's "0 / 8 upgrades" does, never "8 times" (8 upgrades or 8 each?)
   const t = { lost: { ups: 0 } };

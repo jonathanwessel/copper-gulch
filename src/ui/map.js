@@ -828,7 +828,12 @@ export function mountMap(root, game, view, shell) {
       else kids.push(el('p', 'uses', whatIs(id) + makesWords(id) + '.'));
       for (const r of lr.rules) {
         if (r.kind === 'deeds') {
-          kids.push(stat(ruleText(game, r), r.done ? 'Done' : r.have + ' / ' + r.deeds, r.done ? 'done' : 'short'));
+          // where deeds are, as the Rail Office row says "In the Capital" (Words theme 2 part 2a, 8ba item 4: "12 deeds"
+          // with no deeds counter on screen); only on a Done row, since a short row's line under it already names Perks
+          // (falls-sight: "In Perks" over "Tap Perks in Iron Ridge" said one fact twice)
+          const s = stat(ruleText(game, r), r.done ? 'Done' : r.have + ' / ' + r.deeds, r.done ? 'done' : 'short');
+          if (r.done) { s.firstChild.append(el('small', 'sub', 'In Perks')); s.classList.add('two'); }
+          kids.push(s);
           if (!r.done) kids.push(el('p', 'uses', deedsLine(game, id)));
         }
         else if (r.kind === 'nodes') {

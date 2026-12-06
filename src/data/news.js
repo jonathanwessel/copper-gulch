@@ -3,6 +3,14 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.06-2',
+    lines: [
+      'When raiders beat a town, its card on the map now says to upgrade a tower and try again.',
+      "A rush contract's time left now sits on its own line under its name.",
+      'When you finish a deeds goal, the map now shows where your deeds are.',
+    ],
+  },
+  {
     v: '2026.12.06-1',
     lines: [
       "The Tesla Coil's Sky Hunter now has a steel wheel with red spikes, so it no longer looks like a tapped tower.",

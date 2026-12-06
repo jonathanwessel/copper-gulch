@@ -1,4 +1,4 @@
 {
-  "version": "2026.12.06-1",
-  "notes": "Marks that read as another state, and a steadier Mesa perf case"
+  "version": "2026.12.06-2",
+  "notes": "Clearer retry, rush clock and deeds rows on the map cards"
 }

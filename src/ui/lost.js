@@ -77,7 +77,11 @@ export function retryStat(game, town) {
   const a = autoOf(game, town).boss, w = a ? a.wave : (town.lost || {}).wave;
   // what happened as its label and what comes next as its value: "Next try" over a gold "Wave 20" beside "Fighting
   // wave 18" read as a goal or a mistake (fresh-eyes read of this release's first shots)
-  return w ? { label: 'Lost wave ' + w, value: 'Tries again', sub: 'After a tower upgrade' } : null;
+  // Words theme 2 part 2a (8ba item 1): "Tries again / After a tower upgrade" beside "Fighting wave 18" read as a
+  // contradiction and did not say who tries or what to tap, so the value is what the player can tap, and the sub why;
+  // the fresh-eyes read of the first build still saw "Lost wave 20" beside "Fighting wave 18" with nothing saying the
+  // town went back (the fifth flag), so the label says it went back, and the sub names the wave
+  return w ? { label: 'Back from wave ' + w, value: 'Upgrade a tower', sub: 'Then it tries wave ' + w + ' again' } : null;
 }
 /* The warning line on the town's map card while its waves are on hold: what happened and the wave it went back to
    (review of 2026.11.20-4: "got through. The vault is full again." read as a contradiction). */

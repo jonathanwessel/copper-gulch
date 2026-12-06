@@ -198,7 +198,7 @@ test('On, a vault that fell on a plain wave while away plays the wave before it 
   // clarity fix 8av item 5: no sentence in this state, a stat box with the wave and when
   assert.equal(retryLine(g, G), null);
   const { retryStat } = await import('../src/ui/lost.js');
-  assert.deepEqual(retryStat(g, G), { label: 'Lost wave 14', value: 'Tries again', sub: 'After a tower upgrade' });
+  assert.deepEqual(retryStat(g, G), { label: 'Back from wave 14', value: 'Upgrade a tower', sub: 'Then it tries wave 14 again' });
   G.towers[0].level++;
   assert.equal(retryStat(g, G), null, 'only while it plays back up');
 });

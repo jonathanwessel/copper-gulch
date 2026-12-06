@@ -106,11 +106,12 @@ export function capitalPanel(game, { changed = () => {}, toast = () => {}, influ
     box.append(el('h3', '', 'Working on'));
     const row = el('div', 'option running'), txt = el('div'), name = named(a, fmt(a.need) + ' ' + lower(a.good) + ' from ' + townName(a.town));
     const got = el('small'), bar = el('i', 'depth'), fill = el('i'), when = el('span');
-    // a rush contract's time left sits beside its name in a fixed cell, as a town order's does (the live-numbers rule)
-    const left = el('small', 'oleft'); left.id = 'contractLeft';
-    let head = name;
-    if (a.kind === 'rush') { head = el('div', 'gnamerow'); head.append(name, left); }
-    bar.append(fill); txt.append(head, el('span', '', pays(game, a)), got, bar, when);
+    // a rush contract's time left is its own line under its name: beside the name, a long name wrapped round it on a
+    // phone and the clock sat in the title's middle (Words theme 2 part 2a, 8bi item 5); alone on its line nothing
+    // moves as it counts (the live-numbers rule)
+    const left = el('small', 'oleft line'); left.id = 'contractLeft';
+    bar.append(fill); txt.append(name); if (a.kind === 'rush') txt.append(left);
+    txt.append(el('span', '', pays(game, a)), got, bar, when);
     const drop = el('button', 'btn small', 'Give up'); drop.id = 'contractDrop'; // review of 2026.11.20-14: "Drop" was unclear
     confirmTap(drop, () => lostAsk(a), () => { if (dropContract(game)) changed(); });
     row.append(txt, drop); box.append(row);

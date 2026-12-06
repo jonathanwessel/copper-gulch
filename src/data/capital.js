@@ -12,7 +12,9 @@
 // clarity fix 8av item 5: "Goods sent here earn coins and Influence for upgrades in every town." still read as a manual,
 // the third flag, so it takes the form every other place's card leads with, what the place does (as "Makes fuel, ..."),
 // with no word on what Influence is for; the Capital's own card says that once it stands
-export const CAPITAL_ABOUT = 'Buys goods from your towns for coins and Influence.';
+// coins alone (Words theme 2 part 2a, 8ba item 4): this line shows only before the Capital is built, when no Influence
+// counter is on screen yet; the built Capital's card and its tip name Influence
+export const CAPITAL_ABOUT = 'Buys goods from your towns for coins.';
 export const CAPITAL_DEF = {
   name: 'Capital',               // the map label's name too (review of 2026.11.20-10: "Capital" against "The Capital")
   short: 'Capital',

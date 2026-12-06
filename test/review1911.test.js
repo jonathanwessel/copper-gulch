@@ -43,7 +43,7 @@ test('the Capital says what Influence is and its toast names a building the card
   const cap = fs.readFileSync(new URL('../src/ui/capital.js', import.meta.url), 'utf8'), map = fs.readFileSync(new URL('../src/ui/map.js', import.meta.url), 'utf8');
   // one sentence from one place, on the map card and the Capital's own card (review of 2026.11.23-9)
   for (const s of [cap, map]) assert.match(s, /CAPITAL_ABOUT/);
-  assert.match(CAPITAL_ABOUT, /Influence/); // what Influence buys is the built Capital's card's (clarity fix 8av)
+  assert.doesNotMatch(CAPITAL_ABOUT, /Influence/); // shown only before the Capital is built, with no Influence on screen yet (Words theme 2 part 2a, 8ba item 4); the built card's offers name it
   assert.equal(CAPITAL_ABOUT.split('. ').length, 1, 'one sentence');
   assert.match(cap, /toast\(inst\.name \+ ' upgraded\. '/);
 });
