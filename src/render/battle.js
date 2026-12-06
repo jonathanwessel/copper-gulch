@@ -403,8 +403,8 @@ export class Battle {
       m.position.set(o.position.x, hy + .12, o.position.z); m.scale.setScalar(.42 + .03 * Math.sin(t * 9));
     }
     for (const [spot, tw] of this.towers) {
-      // and a green ring throbs on the ground round its base (fresh-eyes read of part 2b: nothing on the map showed it)
-      if (jammed.has(spot) && (tw.throb = (tw.throb || 0) + dt) > .45 && this.fx.length < 110) { tw.throb = 0; const r = this.add('jamring', { life: .45, ring: .55 }); r.mesh.position.set(tw.obj.position.x, .1, tw.obj.position.z); }
+      // (no ring on the ground round its base any more: the bubble shows it from the map, and a green ring there read as
+      // the Jammer's own reach circle, Marks theme 2, 8bh item 6; the ground's green rings are the Jammer's alone)
       if (jammed.has(spot) && (tw.crackle = (tw.crackle || 0) + dt) > .07 && this.fx.length < 110) {
         tw.crackle = 0;
         const a = (t * 7.3 + spot * 2.1) % 6.283, p = new THREE.Vector3(tw.obj.position.x + Math.cos(a) * .22, .7 + ((spot * 13 + Math.floor(t * 9)) % 5) * .08, tw.obj.position.z + Math.sin(a) * .22);

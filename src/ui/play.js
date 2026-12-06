@@ -34,7 +34,7 @@ const shortLand = () => innerHeight <= 500 && innerWidth >= innerHeight;
 /* Not on a phone turned sideways: there a third row (a fourth with Power) covered a third of the map and the Mortar's
    ring beside its card (clarity fixes 8j and 8l: path-land, falls-power-land), so it keeps two rows and the more box. */
 const stripRoom = strip => (strip.classList.contains('oneline') ? 1 : strip.classList.contains('beside') && !shortLand() ? 3 : 2) * (strip.classList.contains('narrow') ? Math.max(3, Math.floor((parseInt(strip.style.width) || innerWidth - 24) / 84)) : innerWidth < 600 ? 3 : innerWidth < 1100 ? 6 : 8);
-import { goalNow, goalContext, goalsOf, goalText, sendsAway, meterWords, readyIn, readyWords } from '../core/goals.js';
+import { goalNow, goalContext, goalsOf, goalText, doneWords, sendsAway, meterWords, readyIn, readyWords } from '../core/goals.js';
 import { lostToast, lostCard, bossName } from './lost.js';
 import { setSwitch } from './switch.js';
 import { waveSheet, waveBar, waveTitle, barTitle } from './wave.js';
@@ -714,6 +714,7 @@ export function mountPlay(root, game, viewApi, shell = {}) {
 
   // the goal strip: a finished goal shows Done for a moment, then the next one comes in
   let goalId = null, goalCur = null, doneFor = 0;
+  const towerGoalUp = () => !!(goalCur && goalCur.towerLv && doneFor <= 0); // the strip shows a goal that counts tower levels
   // a goal that saves coins adds have / need, written with the top bar; heldText changes the words once the waves are held
   // meter: the empire's next step counts a wave or deeds the same way (src/core/goals.js, nextStep)
   // a coin goal also says how soon it is ready if you save, at the empire's income over the last minute (clarity fix 2)
@@ -745,7 +746,7 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     if (doneFor > 0) { doneFor -= dt; if (doneFor > 0) return; goal.classList.remove('done'); setText(goalTag, 'Goal'); if (!now) goal.hidden = true; } // nothing next: the finished goal's words go too
     if ((now && now.id) === goalId) return;
     if (goalId && sh.done[goalId]) {
-      doneFor = 1.4; goalHold.hidden = true; goal.classList.add('done'); setText(goalTag, 'Done'); if (goalCur) setText(goalWords, goalCur.doneText || goalCur.text); goalId = null; goalCur = null;
+      doneFor = 1.4; goalHold.hidden = true; goal.classList.add('done'); setText(goalTag, 'Done'); if (goalCur) setText(goalWords, doneWords(game, town, goalCur)); goalId = null; goalCur = null;
       // only with no next goal at all (reviews of 2026.11.23-6 and -7: beside "Reach wave 30 in Iron Ridge" and the Capital's first building)
       if (!now && goalsOf(town.id).every(g => sh.done[g.id])) toast('You finished every goal in this town.', 4000, { kind: 'here' });
       return;
@@ -993,6 +994,10 @@ export function mountPlay(root, game, viewApi, shell = {}) {
       const marked = markTg && markTg.plot === id && markW;
       // the open card names it and says its level, and the glow marks it (review of 2026.11.20-10: "Level 10" over "Level 10")
       if (p && !marked && openId === id) { if (!t.hidden) t.hidden = true; continue; }
+      // a goal that counts tower levels: the buildings' quiet pills step aside while it is on the strip, so no number on
+      // the board reads as a tower's level (Marks theme 2, 8ax item 1: pills of 10 and 13 beside "Upgrade 5 towers to
+      // level 8. 0 / 5" read as the game being wrong). A building pill comes back with the next goal.
+      if (p && L && !marked && !flat && towerGoalUp()) { if (!t.hidden) t.hidden = true; continue; }
       // quiet by default: a small dark pill with the level (an up mark when it can be upgraded, a red line when it is
       // short). The full tag only for the goal's building, the one whose card is open, and the list view without 3D
       // (owner, 2026-11-19: a big orange "Lv 25" box on every building, always on, covered the models)

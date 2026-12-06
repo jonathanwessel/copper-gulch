@@ -622,6 +622,15 @@ const RADIUM = [
     // its reach circle shows round the spotlit Jammer while the tip is open (clarity fix 8bd item 3)
     const tg = CG.coach.target(), sl = CG.town.selection;
     if (CG.coach.current === 'jammer' && !(tg && sl.target && sl.target.foe === tg.foe && sl.range.visible && sl.jamReach > 0)) setTimeout(() => { throw new Error('the Jammer tip shows no reach circle round its Jammer'); });
+    // and only the circle: the spotlight box marks the Jammer, so no gold ring or glow stacks on it (Marks theme 2, 8bh item 4)
+    if (CG.coach.current === 'jammer' && (sl.ring.visible || sl.glow.visible)) setTimeout(() => { throw new Error('the Jammer tip stacks the selection ring on its spotlit Jammer'); });
+    // and the tip's slide keeps that circle clear of the goods strip (8bh item 4: in landscape it ran under the strip)
+    if (CG.coach.current === 'jammer') {
+      const { JAM } = await import(new URL('src/data/foes.js', location.href).href), gs = document.getElementById('goodsStrip'), gr = gs && !gs.hidden ? gs.getBoundingClientRect() : null, g = sl.group.position;
+      let under = 0;
+      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, p = CG.town.projectPoint(g.x + Math.cos(a) * JAM.reach, .05, g.z + Math.sin(a) * JAM.reach); if (p && gr && p.x > gr.left + 2 && p.x < gr.right - 2 && p.y > gr.top + 2 && p.y < gr.bottom - 2) under++; }
+      if (under) setTimeout(() => { throw new Error('the Jammer tip\'s reach circle runs under the goods strip at ' + under + ' of 8 points'); });
+    }
   }],
   ['radium-jam-card', async () => {
     CG.coach.dismiss(); CG.coach.wake(false); const f = CG.game.town.waves.foes.find(x => x.kind === 'jammer' && x.hp > 0); if (f) CG.play.openFoe(f.id);

@@ -130,7 +130,7 @@ export function startCoach({ game, town, root, locate = () => null, pause = () =
   // a spotlit raider whose tip is about its reach (the Jammer) is selected on the board while its card is open, so its
   // reach circle shows round it (clarity fix 8bd item 3: the tip said "close to it" and nothing showed how close)
   let ringed = null;
-  const ring = tg => { const k = tg && tg.reach && tg.foe != null ? tg.foe : null; if (k === ringed) return; ringed = k; if (locate.show) locate.show(k != null ? { foe: k } : null); };
+  const ring = tg => { const k = tg && tg.reach && tg.foe != null ? tg.foe : null; if (k === ringed) return; ringed = k; if (locate.show) locate.show(k != null ? { foe: k, tip: true } : null); }; // tip: the box marks it, no gold ring (Marks theme 2)
   const layer = el('div', 'coach'); layer.hidden = true; layer.id = 'coach';
   const hole = el('div', 'hole'), card = el('div', 'coachcard'), title = el('b'), text = el('p'), ok = el('button', 'btn primary', 'Got it');
   const go = el('button', 'btn primary', ''), btns = el('div', 'coachbtns'), head = el('div', 'coachhead'), speak = el('button', 'btn speak');
@@ -190,7 +190,14 @@ export function startCoach({ game, town, root, locate = () => null, pause = () =
       if (p && !cur.slid && locate.bring) {
         cur.slid = true;
         const f = freeArea(p);
-        if (p.x < f.l || p.x > f.r || p.y < f.t || p.y > f.b) locate.bring(target, (f.l + f.r) / 2, (f.t + f.b) / 2);
+        // a reach circle round the target (the Jammer's tip) counts too: in landscape it ran under the goods strip while its
+        // Jammer sat inside the free part (Marks theme 2, 8bh item 4); its box on screen, the margin given back
+        const c = target.reach && locate.circle ? locate.circle(target) : null, g = 40;
+        const outC = !!c && (c.l < f.l - g || c.r > f.r + g || c.t < f.t - g || c.b > f.b + g);
+        // with a circle, the circle's middle goes to the free part's middle (the raider's point stands above the circle's
+        // middle on screen, and centering the point left the circle's foot on the strip in landscape)
+        const ox = c ? p.x - (c.l + c.r) / 2 : 0, oy = c ? p.y - (c.t + c.b) / 2 : 0;
+        if (outC || p.x < f.l || p.x > f.r || p.y < f.t || p.y > f.b) locate.bring(target, (f.l + f.r) / 2 + ox, (f.t + f.b) / 2 + oy);
       }
       // workers by the road get a smaller box, so it lies on them and not on the building behind them (clarity fix 8b)
       // and nudged a little away from that building's point on screen (seen red: a 96 px box held the building's roof)

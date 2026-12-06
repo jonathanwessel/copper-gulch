@@ -45,6 +45,7 @@ export class Selection {
     const tg = this.target;
     if (!tg) return;
     const pulse = .5 + .5 * Math.sin(t * 6), B = this.town.def.board;
+    if (!tg.tip && !this.glow.visible) this.glow.visible = true; // back after a tip's bare selection
     if (tg.foe !== undefined) return this.followFoe(tg.foe, pulse);
     if (tg.worker !== undefined) return this.onWorkers(tg.worker, pulse);
     if (tg.air) { // the Airfield (Thunder Mesa): a long square round its runway and hangar, with a glow; no reach
@@ -87,7 +88,10 @@ export class Selection {
     // its shadow read as picking the road), and the glow rises to it
     const air = !!u.obj.userData.air;
     this.group.position.set(u.obj.position.x, Math.max(0, u.obj.position.y) + (air ? .3 : .035), u.obj.position.z);
-    this.square.visible = false; this.ring.visible = true;
+    // a raider a tip card selects ({ foe, tip: true }): its spotlight box marks it, so no ring and no glow stack on the
+    // same small raider, only its reach circle (Marks theme 2, 8bh item 4: box, gold ring and green circle on one Jammer)
+    const bare = !!this.target.tip;
+    this.square.visible = false; this.ring.visible = !bare; this.glow.visible = !bare;
     this.range.visible = this.fill.visible = this.dead.visible = this.inner.visible = false; this.reach = 0;
     // a Jammer: how far its pulse reaches, as a tower's range in the pulse's green, so the towers it can jam stand inside
     // it (clarity fix 8aw: its ring alone did not show which towers it reaches). The camera does not chase it (reach 0).

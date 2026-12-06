@@ -614,6 +614,18 @@ export function readyWords(s) {
 /* The words the strip shows for a goal: its text, or, for a goal with wait: kind while that tower can't be paid yet,
    what is still missing ("Wait for 5 more coins and 3 more timber, then tap a stone pad"), counting down as it comes. */
 /* heldText: the words once the waves are held. need: coins the goal saves for; the screen adds have / need. */
+/* What the strip says beside its green Done tag. A building goal's "X is level 4" names the level the building has now
+   when it went past the goal, so the words and the building's pill agree (Marks theme 2, 8ax item 1: "Oil Derrick is
+   level 4" beside the derrick's 13, after quick taps on Upgrade, or a goal that came ready after its building passed it). */
+export function doneWords(game, town, g) {
+  const d = g.doneText || g.text, parts = d.split(' is level '), n = parts.length === 2 ? Number(parts[1]) : NaN;
+  if (!Number.isInteger(n) || typeof g.at !== 'function') return d;
+  let at = null;
+  try { at = g.at(goalContext(game, town)); } catch (e) { at = null; }
+  const now = at && at.plot ? town.level(at.plot) : 0;
+  return now > n ? parts[0] + ' is level ' + now : d;
+}
+
 export function goalText(game, town, g) {
   if (g.heldText && town.waves && town.waves.hold) return g.heldText;
   if (!g.wait) return viaBack(game, town, g);

@@ -7,6 +7,7 @@ import { saveQuality, autoQuality } from './quality.js';
 import { Board } from './board.js';
 import { CameraRig, ROAD_STEP } from './camera.js';
 import { lanesOf } from '../core/defense.js';
+import { FOES, JAM } from '../data/foes.js';
 import { laneHides } from '../data/towns/index.js';
 import { pointAt } from '../core/path.js';
 import { Battle } from './battle.js';
@@ -95,6 +96,16 @@ export function startTownView(canvas, game, { onTap = () => {}, onFrame = () => 
     projectPoint: (x, y, z) => project(v.cam, canvas, new THREE.Vector3(x, y, z), size),
     /* Where each raider on the road is drawn on screen (client pixels), for the level pills that step aside for them. */
     foePoints: () => { const out = []; for (const u of battle.foes.values()) if (u.obj.visible) { const p = project(v.cam, canvas, _a.set(u.obj.position.x, u.obj.position.y + .45, u.obj.position.z), size); if (p) out.push(p); } return out; },
+    /* A Jammer's reach circle on the ground, as a box on screen { l, r, t, b } from 8 points round it, or null when the
+       raider is gone, hidden or has no reach: the Jammer tip's slide keeps the whole circle clear of the goods strip
+       (Marks theme 2). The radius comes from its kind, since the tip slides before the selection's next frame. */
+    foeCircle: id => {
+      const u = battle.foes.get(id), rad = u && FOES[u.kind] && FOES[u.kind].jam ? JAM.reach : 0;
+      if (!u || !u.obj.visible || !(rad > 0)) return null;
+      const b = { l: Infinity, r: -Infinity, t: Infinity, b: -Infinity }, o = u.obj.position;
+      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, p = project(v.cam, canvas, _a.set(o.x + Math.cos(a) * rad, 0, o.z + Math.sin(a) * rad), size); if (!p) return null; b.l = Math.min(b.l, p.x); b.r = Math.max(b.r, p.x); b.t = Math.min(b.t, p.y); b.b = Math.max(b.b, p.y); }
+      return b;
+    },
     /* Where a raider is drawn on screen, or null when it is gone or hidden in its entrance. */
     projectFoe: id => { const u = battle.foes.get(id); return u && u.obj.visible ? project(v.cam, canvas, _a.set(u.obj.position.x, u.obj.position.y + (u.boss ? .7 : u.obj.userData.air ? .55 : .4), u.obj.position.z), size) : null; },
     /* How a raider is drawn: its height, whether it shows, and whether it flies (smoke: airships at the sky lane's height). */

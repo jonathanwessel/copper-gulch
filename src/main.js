@@ -82,6 +82,8 @@ async function startGame() {
     // a tip card's raider selected on the board while the card is open ({ foe }), or null to clear it when no card of
     // the play screen holds the selection (src/ui/coach.js, clarity fix 8bd item 3)
     locate.show = tg => { if (!CG.town) return; if (tg) CG.town.select(tg); else if (!(CG.play && CG.play.current())) CG.town.select(null); };
+    // a tip's raider with its reach circle (the Jammer): the circle's box on screen (src/ui/coach.js, Marks theme 2)
+    locate.circle = tg => (CG.town && tg.foe !== undefined ? CG.town.foeCircle(tg.foe) : null);
     // slide the map so a tip card's target lands on a screen point (src/ui/coach.js, clarity fix 10)
     locate.bring = (tg, x, y) => !!CG.town && CG.town.bring(tg, x, y);
     // the Airfield's box on screen ({ x, y, w, h } round its corners), so its spotlight lies on the whole strip

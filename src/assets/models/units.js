@@ -363,7 +363,10 @@ export function makeTower(type, br, lvl, fk = null) {
     // Sky Hunter: a wide gold ring on four spokes round the ball and three spikes leaning out at the sky (from above a
     // wheel round the light)
     // (clarity fix 8be item 6: wider and thicker, so the gold wheel reads from the home view)
-    if (fk === 'a') { k.torus(0, .0, 0, .46, .05, 'gold', { rx: Math.PI / 2, mat: 'metal', ts: 24 }); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + .4; k.box(Math.cos(a) * .3, 0, Math.sin(a) * .3, .3, .03, .03, 'gold', { ry: -a, mat: 'metal' }); } for (let i = 0; i < 3; i++) { const a = i * 2.094 + .2; k.cone(Math.cos(a) * .42, .02, Math.sin(a) * .42, .035, .34, 'iron', { seg: 5, mat: 'metal', rz: -Math.cos(a) * .5, rx: Math.sin(a) * .5 }); } }
+    // (Marks theme 2, 8bh item 1: the gold wheel read as the yellow selection ring, and its shadow as a wagon wheel on the
+    // sand, so the wheel is steel with iron spokes, its spikes red, colors no selection mark uses, and the head casts no
+    // shadow: the tower's last pass below now keeps this part's cast: false)
+    if (fk === 'a') { k.torus(0, .0, 0, .46, .05, 'steel', { rx: Math.PI / 2, mat: 'metal', ts: 24 }); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + .4; k.box(Math.cos(a) * .3, 0, Math.sin(a) * .3, .3, .03, .03, 'iron', { ry: -a, mat: 'metal' }); } for (let i = 0; i < 3; i++) { const a = i * 2.094 + .2; k.cone(Math.cos(a) * .42, .02, Math.sin(a) * .42, .045, .36, 'paintR', { seg: 5, rz: -Math.cos(a) * .5, rx: Math.sin(a) * .5 }); } }
     if (lvl >= 6) for (let i = 0; i < 5; i++) { const a = i * 1.2566; k.cone(Math.cos(a) * .15, .0, Math.sin(a) * .15, .025, .1, 'copper', { seg: 4, mat: 'metal' }); }
   }, { cast: false }));
   else {
@@ -373,6 +376,7 @@ export function makeTower(type, br, lvl, fk = null) {
     bar.add(part(k => { k.box(-.2, -.05, 0, .16, .12, .14, 'ironL', { mat: 'metal' }); k.box(-.28, -.02, .1, .06, .06, .1, 'gold', { mat: 'metal' }); }));
   }
   const s = 1 + Math.min(lvl, 8) * .03; root.scale.setScalar(s);
-  root.traverse(o => { if (o.isMesh) { o.castShadow = o.material.type !== 'MeshBasicMaterial'; o.receiveShadow = true; } });
+  // a part built with cast: false (the Tesla Coil's head, the Frost Lens's crystal) keeps it (Marks theme 2)
+  root.traverse(o => { if (o.isMesh) { o.castShadow = o.castShadow !== false && o.material.type !== 'MeshBasicMaterial'; o.receiveShadow = true; } });
   return root;
 }

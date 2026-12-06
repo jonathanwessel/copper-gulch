@@ -2307,7 +2307,18 @@ async function run() {
         const rings = v.fxDrawn('jamring'), sparks = v.fxDrawn('jamspark'), bubbles = v.fxDrawn('jambubble');
         const jams = []; const off = CG.game.bus.on('jam', e => { if (e.foe === 9502) jams.push(e.spots); });
         for (let i = 0; i < 30 && !jams.length; i++) await wait(100);
-        off(); out.spots = jams[0] || []; await wait(500);
+        off(); out.spots = jams[0] || [];
+        // no green ring lies round a jammed tower's base: the ground's green rings are the Jammer's alone (Marks theme 2,
+        // 8bh item 6), sampled from the drawn effects for 1.2 s while the towers stay jammed
+        out.towerRing = 0;
+        for (let i = 0; i < 24; i++) {
+          for (const f of v.battle.fx) if (f.kind === 'jamring' && f.mesh.visible) for (const s of out.spots) { const o = v.battle.towers.get(s); if (o && Math.hypot(f.mesh.position.x - o.obj.position.x, f.mesh.position.z - o.obj.position.z) < .3) out.towerRing++; }
+          await wait(50);
+        }
+        // a Tesla Coil's head casts no shadow, with or without Sky Hunter (8bh item 1: its wheel's shadow read as a wagon
+        // wheel on the sand)
+        { const U = await import(new URL('src/assets/models/units.js', location.href).href); out.headCast = 0;
+          for (const fk of [null, 'a', 'b']) U.makeTower('tesla', 'a', 20, fk).userData.head.traverse(o => { if (o.isMesh && o.castShadow) out.headCast++; }); }
         out.ring = v.fxDrawn('jamring') - rings; out.crackle = v.fxDrawn('jamspark') - sparks; out.bubble = v.fxDrawn('jambubble') - bubbles;
         // each jammed tower wears its bubble, round its own head (clarity fix 8bd item 1): the farthest bubble from its tower
         out.bubbleOff = Math.max(0, ...out.spots.map(s => { const m = v.battle.bubbles.get(s), o = v.battle.towers.get(s); return m && m.visible && o ? Math.hypot(m.position.x - o.obj.position.x, m.position.z - o.obj.position.z) : 99; }));
@@ -2340,11 +2351,13 @@ async function run() {
       else {
         if (!(r.ring >= 1)) bad.push(name + ': no green ring drawn for the pulse');
         if (!(r.crackle >= 2)) bad.push(name + ': no crackle on the jammed towers (' + r.crackle + ' sparks)');
+        if (r.towerRing) bad.push(name + ': a green ring lay round a jammed tower\'s base (' + r.towerRing + ' samples)');
         if (!(r.bubble >= 1) || !(r.bubbleOff < .05)) bad.push(name + ': a jammed tower wears no bubble round its head (' + r.bubble + ' drawn, ' + r.bubbleOff + ' off its tower)');
         if (!r.row || !/^Jammed Fires again in [1-3] sec$/.test(r.row)) bad.push(name + ': the jammed tower\'s card has no Jammed row ' + JSON.stringify(r.row));
         if (r.first !== r.row) bad.push(name + ': the Jammed row is not the card\'s first ' + JSON.stringify(r.first));
         if (r.after) bad.push(name + ': the Jammed row stayed after the jam ended');
       }
+      if (r.headCast) bad.push(name + ': a Tesla Coil\'s head casts a shadow (' + r.headCast + ' parts)');
       if (!r.card || !r.card.open || r.card.name !== 'Jammer' || !r.card.fx.includes('Jams towers for 3 sec, every 6 sec') || r.card.jamLines !== 1) bad.push(name + ': a tap on the Jammer did not open its card with its effect ' + JSON.stringify(r.card));
       if (errs.length) bad.push(name + ': ' + errs[0]);
       await page.close();
