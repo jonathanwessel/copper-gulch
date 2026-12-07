@@ -38,7 +38,7 @@ import { goalNow, goalContext, goalsOf, goalText, doneWords, sendsAway, meterWor
 import { lostToast, lostCard, bossName } from './lost.js';
 import { setSwitch } from './switch.js';
 import { waveSheet, waveBar, waveTitle, barTitle } from './wave.js';
-import { shortLines, chooseNeed } from './short.js';
+import { shortLines, buyState } from './short.js';
 import { trimBy } from './cardfoot.js';
 import { foeCard, jamWords } from './foe.js';
 import { bossBar } from './boss.js';
@@ -621,11 +621,11 @@ export function mountPlay(root, game, viewApi, shell = {}) {
       ph.append(pt, pw); bar.append(ph);
       // a pick that cannot be paid says what it needs on its own button (Words theme 2 part 1a: two gray Choose buttons
       // read as broken, with the reason only in the red have row above and a line under both sides)
-      const needWord = chooseNeed(town, c);
+      const bs = buyState(town, c), needWord = bs.word;
       for (const [key, P] of Object.entries(choices)) {
         const opt = el('div', 'option'), txt = el('div'); txt.append(el('b', null, P.name), el('span', null, bossWords(P.about)));
         const sure = armed && armed.spot === i && armed.path === key && Date.now() - armed.at < 4000;
-        const go = el('button', 'btn small build', sure ? 'Tap again to choose' : needWord || 'Choose'); go.dataset.path = key; go.disabled = !canPay(town, c);
+        const go = el('button', 'btn small build', sure ? 'Tap again to choose' : needWord || 'Choose'); go.dataset.path = key; go.disabled = !bs.can;
         go.addEventListener('click', () => {
           if (armed && armed.spot === i && armed.path === key && Date.now() - armed.at < 4000) { armed = null; if (upgradeTower(game, town, i, key)) paintCard(); return; }
           armed = { spot: i, path: key, at: Date.now() }; paintCard();
@@ -637,7 +637,7 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     } else {
       // a gray Upgrade says what it needs, as the pick buttons do (fresh-eyes read of Words theme 2 part 1a: a level-1
       // Cannon's gray Upgrade had only a small red have for a reason)
-      const up = el('button', 'btn primary buy', chooseNeed(town, c) || 'Upgrade'); up.id = 'buy'; up.disabled = !canPay(town, c);
+      const bs = buyState(town, c), up = el('button', 'btn primary buy', bs.word || 'Upgrade'); up.id = 'buy'; up.disabled = !bs.can;
       up.addEventListener('click', () => { if (upgradeTower(game, town, i)) paintCard(); });
       bar.append(costRow(c));
       row.append(up);
@@ -1074,7 +1074,12 @@ export function mountPlay(root, game, viewApi, shell = {}) {
         const txt = String(tw.level), met = tw.level >= need;
         if (tl.textContent !== txt) { tl.textContent = txt; if (t.offsetWidth) tagSize.set(t, [t.offsetWidth, t.offsetHeight]); }
         if (t.classList.contains('met') !== met) t.classList.toggle('met', met);
-        const al = TOWERS[tw.kind].name + ', level ' + tw.level; if (t.title !== al) { t.title = al; t.setAttribute('aria-label', al); }
+        // the up mark and the red line a building's pill wears, from the one state the tower card's Upgrade reads (Marks
+        // theme 5: bare level pills under a level goal read as towers that cannot be upgraded)
+        const bs = buyState(town, towerCost(town, tw.kind, tw.level));
+        if (t.classList.contains('can') !== bs.can) t.classList.toggle('can', bs.can);
+        if (t.classList.contains('short') !== bs.short) t.classList.toggle('short', bs.short);
+        const al = TOWERS[tw.kind].name + ', level ' + tw.level + (bs.short ? ', out of materials' : ''); if (t.title !== al) { t.title = al; t.setAttribute('aria-label', al); }
         const [tw0, th] = tagSize.get(t) || [32, 32], l = p.x - tw0 / 2, r = p.x + tw0 / 2, tp = p.y - th;
         // never under a top bar, the strip, a card or a sheet, as a building's pill
         if (coverBoxes && coverBoxes.some(c => !c.n.hidden && l < c.r && r > c.l && tp < c.b && p.y > c.t)) { if (!t.hidden) t.hidden = true; return; }

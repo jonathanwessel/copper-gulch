@@ -852,8 +852,11 @@ async function shotNow(pg, f, size) {
   // while the strip asks for towers at a level, every tower in the open shows its level over its head (Marks theme 4
   // item 4: "Upgrade 5 towers to level 8. 0 / 5" with no level on any tower in ridge-towers). Read off what the page
   // hits just over each tower's top, from the view's own point (projectSpot), so a build with no pill reads red
-  const lvMiss = await pg.evaluate(() => {
+  const lvMiss = await pg.evaluate(async () => {
     const g = document.getElementById('goal'); if (!g || g.hidden || g.classList.contains('done') || !CG.town || !CG.town.projectSpot) return '';
+    // the core's own buy test, not the pill's state function, so a build whose pills never mark an upgrade reads red
+    // (Marks theme 5: every pill a bare "1" in ridge-towers with every good there)
+    const D = await import('./src/core/defense.js'), town = CG.game.town;
     // (the strip keeps a number on the line of its word with a no-break space, so the words are matched by \s)
     if (!/towers?\s+to\s+level\s+[0-9]+/i.test(g.textContent) && !/Crossbow,\s+then\s+tap\s+Upgrade|to\s+level\s+5\s+and\s+pick/.test(g.textContent)) return '';
     if (CG.play && CG.play.current()) return '';
@@ -868,10 +871,19 @@ async function shotNow(pg, f, size) {
       const tag = n.closest('.tag');
       if (!tag && (n.id === 'view' || n.closest('.tags'))) out.push('spot ' + tw.spot + ' level ' + tw.level + ' has no pill');
       else if (tag && tag.textContent.trim() !== String(tw.level)) out.push('spot ' + tw.spot + ' level ' + tw.level + ' wears "' + tag.textContent.trim().slice(0, 12) + '"');
+      else if (tag) {
+        // the drawn up mark (the pill's text's ::after) is there exactly when the upgrade can be bought
+        const tl = tag.querySelector('.tl') || tag, a = getComputedStyle(tl, '::after'), drawn = a.content !== 'none' && a.display !== 'none' && parseFloat(a.width) > 0;
+        const can = D.canPay(town, D.towerCost(town, tw.kind, tw.level));
+        if (drawn !== can) out.push('spot ' + tw.spot + (can ? ' can be upgraded and has no up mark' : ' cannot be upgraded and wears an up mark'));
+        window.__pillMarks = (window.__pillMarks || 0) + 1;
+      }
     }
     return out.slice(0, 3).join('; ');
   });
   if (lvMiss) errs.push(size + ': ' + path.basename(f) + ' tower levels: ' + lvMiss);
+  // rule 31: the check says it found the pills it judged, so a check that never looks cannot pass as green
+  if (/ridge-towers/.test(f)) console.log(size + ': ' + path.basename(f) + ' pill marks read ' + (await pg.evaluate(() => { const n = window.__pillMarks || 0; window.__pillMarks = 0; return n; })));
   // a building's pill never lies on the selected tower, its pad's rim up to its top (clarity fix 8be item 1: a "10" on
   // the selected Tesla Coil's foot, inside its ring, read as the coil's level in fork-tesla, fork-sky and fork-ground)
   const onSel = await pg.evaluate(() => {

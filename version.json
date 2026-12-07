@@ -1,4 +1,4 @@
 {
-  "version": "2026.12.07-1",
-  "notes": "Goal button filled white, tower levels shown for level goals, jam ring lasts the jam"
+  "version": "2026.12.07-2",
+  "notes": "Tower level pills show an up arrow when the tower can be upgraded"
 }

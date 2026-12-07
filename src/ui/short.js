@@ -11,7 +11,7 @@
 import { BUILDINGS, aName } from '../data/buildings.js';
 import { GOODS } from '../data/goods.js';
 import { TOWNS } from '../data/towns/index.js';
-import { shortfall } from '../core/defense.js';
+import { shortfall, canPay } from '../core/defense.js';
 
 /* "40 seconds", "3 minutes": not 84 seconds (fresh-eyes read of 2026.11.24-11). */
 export const timeWords = s => { const n = s < 60 ? Math.max(1, Math.round(s)) : Math.round(s / 60); return n + (s < 60 ? ' second' : ' minute') + (n === 1 ? '' : 's'); };
@@ -62,4 +62,13 @@ export function chooseNeed(town, cost) {
   const goods = Object.entries(cost.goods || {}).filter(([g, n]) => Math.floor((town.goods[g] || 0) + 1e-9) < n).map(([g]) => lower(g));
   const all = [...(town.coins + 1e-9 < cost.coins ? ['coins'] : []), ...goods];
   return !all.length ? '' : all.length === 1 ? 'Need ' + all[0] : 'Need more';
+}
+
+/* One state for a tower's next level, read by the tower card's buy buttons (Upgrade, the two Choose) and by the tower's
+   level pill (Marks theme 5: every pill read a bare "1" in ridge-towers while a building's pill wore an up mark, so the
+   towers read as not upgradable with every good there). can: the buy goes through now. word: what a gray button says.
+   short: the coins are there and a good is not (the pill's red line, as a building's out of materials). */
+export function buyState(town, cost) {
+  const can = canPay(town, cost);
+  return { can, word: can ? '' : chooseNeed(town, cost) || 'Need more', short: !can && town.coins + 1e-9 >= cost.coins };
 }

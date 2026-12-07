@@ -3,6 +3,13 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.07-2',
+    lines: [
+      'While a goal asks for tower levels, a tower you can upgrade now shows a small up arrow by its level.',
+      'A red line under a tower level means it is out of materials for its next level.',
+    ],
+  },
+  {
     v: '2026.12.07-1',
     lines: [
       'The button the goal names is now filled white, so it stands out from the rest.',
