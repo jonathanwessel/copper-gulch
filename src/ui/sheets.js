@@ -24,9 +24,12 @@ import { fmt, fmtLive, ago, goodsLine, levelsDone, priceNote, priceLabel, haveWo
 import { RESEARCH } from '../data/research.js';
 import { itemsOf, researchLevel, researchCost, researchTime, researchBlock, startResearch, queueResearch, researchOpen, labsRunning } from '../core/research.js';
 import { PERKS, DEEDS } from '../data/perks.js';
-import { deedParts, nextDeed, signCharter, pickPerk, perkState } from '../core/charter.js';
+import { deedParts, nextDeed, signCharter, pickPerk, perkState, charterOffered } from '../core/charter.js';
+import { isOutpost } from '../core/economy.js';
 import { TOWNS } from '../data/towns/index.js';
-import { canFound, foundTown, nextTowns, deedsOf, nodesHeld } from '../core/empire.js';
+import { canFound, foundTown, nextTowns, deedsOf, nodesHeld, foundRule } from '../core/empire.js';
+import { LEGACY_PERKS } from '../data/legacy.js';
+import { legacyState, pickLegacy } from '../core/legacy.js';
 import { capitalNext, canFoundCapital } from '../core/capital.js';
 import { held, sellPrice } from '../core/stocks.js';
 import { LOCKED_WORD } from './state.js';
@@ -376,7 +379,7 @@ export function goodsSheet(game, town, focus = null) {
    founded, to take the player there. */
 export function foundSheet(game, id, go) {
   return body => {
-    const d = TOWNS[id], f = d.found, from = TOWNS[f.from].short || TOWNS[f.from].name;
+    const d = TOWNS[id], f = foundRule(game, id), from = TOWNS[f.from].short || TOWNS[f.from].name;
     const out = d.outpost && TOWNS[d.outpost];
     const wave = el('p', 'uses'), coins = el('p', 'uses'), deeds = el('p', 'uses'), nodes = Object.keys(f.nodes || {}).map(() => el('p', 'uses'));
     body.append(el('p', 'uses', 'Start a new town that makes ' + (d.makesText || d.era.toLowerCase()) + '.' + (out ? ' ' + out.name + ', a new outpost, opens too.' : '')), wave, ...(f.deeds ? [deeds] : []), ...nodes, coins);
@@ -868,6 +871,13 @@ export function perksSheet(ctx) {
       const s = sec('Convention · All your towns', el('p', 'uses', cw.reset), el('p', 'uses', cw.keep), el('p', 'uses', cw.legacy), r, rows, nx);
       s.id = 'conventionSec';
     }
+    // in a life after a Convention the sheet opens in every place from the first minute, with only the Legacy perks until
+    // this town's charter is offered (M7 part 2b); once it is, the Legacy section sits below the deed perks
+    if (!(charterOffered(game) && !isOutpost(town))) {
+      const paintL = legacySection(game, sec);
+      let accL = 0;
+      return dt => { if ((accL += dt) < .3) return; accL = 0; paintL(); };
+    }
     // the charter (the perk pairs follow the deeds without a heading of their own: the sheet is called Perks)
     // short rows, not sentences (review of 2026.11.20-5: the deed lines were dense prose), and a button the size of the others
     const now = el('p', 'uses'), sign = btn('Sign the charter', 'btn small primary', 'signCharter');
@@ -938,8 +948,49 @@ export function perksSheet(ctx) {
         pairs.append(box);
       }
     };
+    const paintL = legacyHeld(game) > 0 ? legacySection(game, sec) : () => {};
     paint();
     let acc = 0;
-    return dt => { if ((acc += dt) < .3) return; acc = 0; paint(); };
+    return dt => { if ((acc += dt) < .3) return; acc = 0; paint(); paintL(); };
   };
+}
+
+/* The Legacy perks (M7, the top layer part 2b): the Legacy held and what it gives, then each pair as the deed perks show
+   theirs (Pick one with a second tap, Your perk, or Needs N Legacy with the Legacy held). Empire-wide, so its heading
+   says All your towns. Returns its paint. */
+function legacySection(game, sec) {
+  const box = el('div', 'goods perks'), rows = el('div', 'explain why'), line = el('div'), l = el('span', null, 'You have'), v = el('b');
+  line.append(l, v); rows.append(line);
+  const s = sec('Legacy · All your towns', rows, box); s.id = 'legacySec';
+  let sig = '';
+  const paint = () => {
+    const have = legacyHeld(game), t = have + ' Legacy · ' + legacyMore(have);
+    if (v.textContent !== t) v.textContent = t;
+    // the Convention's section above says the Legacy held once it is offered again (never one fact twice on a card)
+    const dup = conventionOffered(game);
+    if (rows.hidden !== dup) rows.hidden = dup;
+    const now = have + JSON.stringify((game.shared.legacy && game.shared.legacy.picks) || {});
+    if (now === sig) return;
+    sig = now; box.replaceChildren();
+    for (const pair of LEGACY_PERKS) {
+      const st = legacyState(game, pair.id), p = el('div', 'pair'); p.dataset.legacy = pair.id;
+      // a locked pair names its need beside the Legacy held (have / need)
+      p.append(el('small', 'pairhead', st === 'locked' ? 'Needs ' + pair.need + ' Legacy · You have ' + have : st === 'open' ? 'Pick one' : 'Your perk'));
+      for (const side of ['a', 'b']) {
+        const x = pair[side], row = el('div', 'option'), txt = el('div');
+        txt.append(el('b', null, x.name), el('span', null, x.about)); row.append(txt);
+        if (st === 'open') {
+          const go = btn('Pick', 'btn small build'); go.dataset.legacyPick = pair.id + ':' + side;
+          confirmTap(go, 'Tap again', () => { if (pickLegacy(game, pair.id, side)) paint(); });
+          row.append(go);
+        } else if (st === side) row.classList.add('running');
+        else if (st !== 'locked') continue; // the side not picked is left out, as the deed perks do
+        else row.classList.add('off');
+        p.append(row);
+      }
+      box.append(p);
+    }
+  };
+  paint();
+  return paint;
 }

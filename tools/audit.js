@@ -21,6 +21,7 @@ import { GOALS } from '../src/data/goals.js';
 import { SYSTEMS } from '../src/core/setup.js';
 import { RESEARCH } from '../src/data/research.js';
 import { PERKS } from '../src/data/perks.js';
+import { LEGACY_PERKS } from '../src/data/legacy.js';
 import { CAPS } from '../src/core/mods.js';
 import { INSTITUTIONS } from '../src/data/institutions.js';
 
@@ -445,6 +446,11 @@ export function nameRules() {
   for (const [k, x] of Object.entries(FOES)) add('raider ' + k, x.name);
   for (const [k, x] of Object.entries(RESEARCH)) add('research ' + k, x.name);
   for (const x of PERKS) for (const side of ['a', 'b']) add('perk ' + x.id + '.' + side, x[side].name);
+  // Legacy perks (M7 part 2b): their names and their one-line effects follow the same rules as the deed perks
+  for (const x of LEGACY_PERKS) for (const side of ['a', 'b']) {
+    add('legacy perk ' + x.id + '.' + side, x[side].name);
+    if (/[:;]/.test(x[side].about) || x[side].about.split(/\s+/).length > 10) p.push('legacy perk ' + x[side].name + ' says more than one short line');
+  }
   for (const i of INSTITUTIONS) { add('institution ' + i.id, i.name); for (const n of i.nodes) add('upgrade ' + i.id + '.' + n.id, n.name); }
   return p;
 }

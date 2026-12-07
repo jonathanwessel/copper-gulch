@@ -431,6 +431,13 @@ export const EXPLAINERS = [
     text: 'You called the Convention. Your empire starts over here in Dry Creek. Your Legacy gives you more coins in every town. Tap your coins at the top to see it.',
     when: h => h.legacy > 0 && h.t > 2, at: () => ({ el: '#coins' }),
   },
+  // Legacy perks (M7, the top layer part 2b): after the Your Legacy card, while a pair waits for a pick
+  {
+    id: 'legacyPerks', covers: ['system:legacy'],
+    title: 'Legacy perks',
+    text: 'Tap Perks, then pick one perk from each pair. Your picks last until your next Convention.',
+    when: h => h.legacyPick > 0 && h.t > 3, at: () => ({ el: '#perksBtn' }),
+  },
   {
     id: 'automation', covers: ['system:automation'],
     title: 'Automation',

@@ -6,7 +6,7 @@
 import { GOALS } from '../data/goals.js';
 
 import { LAWS } from '../data/laws.js';
-export const SAVE_VERSION = 38;
+export const SAVE_VERSION = 39;
 
 /* MIGRATIONS[n] turns a version-n save into version n+1. Version 0 is the bare game object with no wrapper. */
 export const MIGRATIONS = {
@@ -306,6 +306,15 @@ export const MIGRATIONS = {
     const l = g.shared.legacy = g.shared.legacy || {};
     l.held = l.held || 0; l.calls = l.calls || 0; l.offered = !!l.offered; l.last = l.last || null;
     return { ...s, v: 38, game: g };
+  },
+  // v39: Legacy perks (M7, the top layer part 2b, src/core/legacy.js). No save before this version has picked one, and
+  // a save in a life after a Convention gets every pair its Legacy reaches open to pick.
+  38: s => {
+    const g = s.game || {};
+    g.shared = g.shared || {};
+    const l = g.shared.legacy = g.shared.legacy || { held: 0, calls: 0, offered: false, last: null };
+    l.picks = l.picks || {}; l.favors = !!l.favors;
+    return { ...s, v: 39, game: g };
   },
 };
 

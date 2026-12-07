@@ -122,11 +122,12 @@ test('a second call stacks its Legacy and counts its life on the first seed', ()
 
 test('a save from v37 loads with no Legacy, and one past the offer is told it once', () => {
   const g = late(46), raw = JSON.parse(encode(g, 0));
-  assert.equal(raw.v, SAVE_VERSION); assert.equal(SAVE_VERSION, 38);
+  assert.equal(raw.v, SAVE_VERSION); assert.ok(SAVE_VERSION >= 38);
   raw.v = 37; delete raw.game.shared.legacy;
   const m = migrate(raw);
-  assert.equal(m.v, 38);
-  assert.deepEqual(m.game.shared.legacy, { held: 0, calls: 0, offered: false, last: null });
+  assert.equal(m.v, SAVE_VERSION);
+  // v39 adds the Legacy perks' picks (test/legacy.test.js)
+  assert.deepEqual(m.game.shared.legacy, { held: 0, calls: 0, offered: false, last: null, picks: {}, favors: false });
   const h = loadGame(m.game);
   assert.equal(legacyHeld(h), 0);
   assert.equal(income(h.towns.gulch), undefined, 'no Legacy, no source');

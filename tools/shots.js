@@ -606,6 +606,40 @@ const CONV = [
   ['conv-income', async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); const g = CG.game;
     g.shared.purse.coins += 1; for (let i = 0; i < 40; i++) { g.step(); } CG.coach.dismiss(); CG.coach.wake(false); CG.play.openIncome(); await wait(600);
     const sh = document.getElementById('sheet'); if (!sh || !/Legacy\s*100% more/.test(sh.textContent)) window.__tipMiss = 'Legacy on Income (' + (sh ? sh.textContent.replace(/\s+/g, ' ').slice(0, 120) : 'none') + ')'; }],
+  // the Legacy perks (M7 part 2b): their card with its spotlight on Perks, which shows in Dry Creek in a new life, then
+  // the Perks sheet with only the Legacy section, a Pick's second tap, and the pair picked
+  ['conv-legacy-tip', async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); const g = CG.game;
+    CG.play.sheets.close(); CG.coach.dismiss(); CG.coach.skipAll(); delete g.shared.seen.legacyPerks; g.cardAt = null; CG.coach.wake();
+    for (let i = 0; i < 80 && CG.coach.current !== 'legacyPerks'; i++) await wait(100);
+    if (CG.coach.current !== 'legacyPerks') { window.__tipMiss = 'the Legacy perks card'; return; }
+    // Perks on screen, on top at its middle, and a gap from every other button of the bar (a player can tap it)
+    const p = document.getElementById('perksBtn'), q = p && p.getBoundingClientRect();
+    if (!q || !q.width) { window.__tipMiss = 'no Perks button in Dry Creek'; return; }
+    const hit = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+    if (q.left < 0 || q.right > innerWidth || q.top < 0 || q.bottom > innerHeight) window.__tipMiss = 'Perks off the screen';
+    for (const o of document.querySelectorAll('button')) {
+      if (o === p || !o.offsetParent || o.closest('#coach') || o.closest('#sheet')) continue;
+      const r = o.getBoundingClientRect();
+      if (r.width && r.left < q.right + 2 && r.right > q.left - 2 && r.top < q.bottom + 2 && r.bottom > q.top - 2) window.__tipMiss = 'Perks touches ' + (o.id || o.textContent);
+    }
+    const box = document.querySelector('#coach .hole'), b = box && box.getBoundingClientRect();
+    if (!b || !(b.left <= q.left + 2 && b.right >= q.right - 2 && b.top <= q.top + 2 && b.bottom >= q.bottom - 2)) window.__tipMiss = 'the spotlight is not on Perks';
+    if (!hit || !(p === hit || p.contains(hit) || hit.closest('#coach'))) window.__tipMiss = window.__tipMiss || 'Perks is under something'; }],
+  ['conv-legacy', async () => { const wait = ms => new Promise(r => setTimeout(r, ms));
+    CG.coach.dismiss(); CG.coach.wake(false); CG.play.openPerks(); await wait(500);
+    const sec = document.getElementById('legacySec'), sh = document.getElementById('sheet');
+    if (!sec || document.getElementById('signCharter') || !/You\shave\s*4 Legacy/.test(sec.textContent) || (sec.textContent.match(/Pick one/g) || []).length !== 2) { window.__tipMiss = 'the Legacy section (' + (sec ? sec.textContent.replace(/\s+/g, ' ').slice(0, 160) : 'none') + ')'; return; }
+    const b = document.querySelector('[data-legacy-pick="trails:a"]'), q = b && b.getBoundingClientRect(), s = sh.getBoundingClientRect();
+    if (!q || q.top < s.top || q.bottom > s.bottom || q.left < s.left || q.right > s.right) window.__tipMiss = 'the first Pick is not whole inside the sheet'; }],
+  ['conv-legacy-confirm', async () => { const wait = ms => new Promise(r => setTimeout(r, ms));
+    const b = document.querySelector('[data-legacy-pick="trails:a"]'), q = b.getBoundingClientRect(), hit = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+    if (!(hit === b || b.contains(hit))) { window.__tipMiss = 'Pick is under something'; return; }
+    b.click(); await wait(200);
+    if (b.textContent !== 'Tap again' || (CG.game.shared.legacy.picks || {}).trails) window.__tipMiss = 'the second tap of Pick'; }],
+  ['conv-legacy-picked', async () => { const wait = ms => new Promise(r => setTimeout(r, ms));
+    document.querySelector('[data-legacy-pick="trails:a"]').click(); await wait(500);
+    const sec = document.getElementById('legacySec'), pair = sec && sec.querySelector('[data-legacy="trails"]');
+    if ((CG.game.shared.legacy.picks || {}).trails !== 'a' || !pair || !/Your perk\s*Old Trails/.test(pair.textContent) || /Land Claims/.test(pair.textContent) || (sec.textContent.match(/Pick one/g) || []).length !== 1) window.__tipMiss = 'the pick (' + (sec ? sec.textContent.replace(/\s+/g, ' ').slice(0, 160) : 'none') + ')'; }],
 ];
 // Radium Springs (M6b, Radium Springs part 1a): its map card in sight, founding it, its fissure, its buildings at a few
 // levels, the Tube Works card with its import and its power line, and the map with it open. A real late empire: the

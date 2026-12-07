@@ -8,6 +8,9 @@
    Events: 'town:found' { town, from, coins, resumed }. */
 import { TOWNS, TOWN_ORDER } from '../data/towns/index.js';
 import { setHold } from './defense.js';
+// the founding rule with the Legacy picks on it (M7 part 2b): every reader of a town's wave or deeds goes through it
+import { foundRule } from './legacy.js';
+export { foundRule };
 
 /* Deeds the empire holds (game.shared.charter, src/core/charter.js), read here without importing the charter system. */
 export const deedsOf = game => (game.shared && game.shared.charter && game.shared.charter.deeds) || 0;
@@ -21,7 +24,7 @@ const nodesOk = (game, f) => !f.nodes || Object.entries(f.nodes).every(([id, n])
 export function nextTowns(game) {
   const out = [];
   for (const id of TOWN_ORDER) {
-    const d = TOWNS[id], f = d.found;
+    const f = foundRule(game, id);
     if (!f || game.towns[id]) continue;
     const from = game.towns[f.from];
     if (!from || (from.bestWave || 0) < (f.shows ?? f.wave)) continue;
@@ -32,7 +35,7 @@ export function nextTowns(game) {
 
 /* Can the player found this town now? */
 export function canFound(game, id) {
-  const d = TOWNS[id], f = d && d.found, from = f && game.towns[f.from];
+  const f = TOWNS[id] && foundRule(game, id), from = f && game.towns[f.from];
   return !!(f && from && !game.towns[id] && from.bestWave >= f.wave && from.coins + 1e-9 >= f.coins && deedsOk(game, f) && nodesOk(game, f));
 }
 

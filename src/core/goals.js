@@ -12,7 +12,7 @@ import { GOODS } from '../data/goods.js';
 import { BUILDINGS, aName } from '../data/buildings.js';
 import { CAPITAL_DEF } from '../data/capital.js';
 import { researchOpen, itemsOf, researchBlock, researchCost } from './research.js';
-import { canFound, nextTowns, deedsOf, nodesHeld } from './empire.js';
+import { canFound, nextTowns, deedsOf, nodesHeld, foundRule } from './empire.js';
 import { INSTITUTIONS } from '../data/institutions.js';
 import { capitalOpen, capitalNext as capitalAhead } from './capital.js';
 import { treeOf, foundCost, founded as instFounded } from './tree.js';
@@ -584,7 +584,7 @@ export const meterWords = (g, game) => {
 export function nextStep(game) {
   const out = [];
   for (const id of TOWN_ORDER) {
-    const f = TOWNS[id] && TOWNS[id].found;
+    const f = TOWNS[id] && foundRule(game, id);
     if (!f || game.towns[id] || !game.towns[f.from]) continue;
     out.push({ id, name: TOWNS[id].name, f });
   }

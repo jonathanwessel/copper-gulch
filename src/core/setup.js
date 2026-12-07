@@ -17,9 +17,10 @@ import { automation } from './automation.js';
 import { air } from './air.js';
 import { stocks } from './stocks.js';
 import { laws } from './laws.js';
+import { legacy } from './legacy.js';
 import { TOWNS } from '../data/towns/index.js';
 
-export const SYSTEMS = [market, economy, defense, arms, research, foremen, charter, convention, outpost, goals, capital, orders, tree, stocks, laws, automation, air];
+export const SYSTEMS = [market, economy, defense, arms, research, foremen, charter, convention, outpost, goals, capital, orders, tree, legacy, stocks, laws, automation, air];
 
 /* A new game starts in Dry Creek Outpost. `start` opens another town alone instead (the Gulch-only bots and tests). */
 export function newGame(seed = 'cg', start = 'drycreek') {

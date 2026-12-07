@@ -8,6 +8,8 @@ import { isOutpost } from './economy.js';
 import { researchOpen, researchAnywhere, itemsOf, researchBlock } from './research.js';
 import { charterOffered, perksToPick, deedsFor } from './charter.js';
 import { nextTowns } from './empire.js';
+import { legacyToPick } from './legacy.js';
+const legacyHeldOf = game => (game.shared && game.shared.legacy && game.shared.legacy.held) || 0;
 import { GOODS } from '../data/goods.js';
 import { TOWERS } from '../data/towers.js';
 import { towerOpen, towerIn } from './defense.js';
@@ -68,7 +70,8 @@ export function tabs(game, town) {
     pause: true, hold: true, menu: true,
     goods: !!seen.goods || listedGoods(town).length >= 2,
     research: researchOpen(town) || researchAnywhere(game), // every town once any town researches (owner, 2026-11-20)
-    perks: charterOffered(game) && !isOutpost(town),
+    // in a life after a Convention, every town and outpost from the first minute: the Legacy perks are picked there (M7 part 2b)
+    perks: (charterOffered(game) && !isOutpost(town)) || legacyHeldOf(game) > 0,
     chip: Object.keys(game.towns).length + nextTowns(game).length > 1,
     strip: stripGoods(town).length > 0,
     auto: anyAuto(game), // once the War Office or the University stands at the Capital
@@ -94,7 +97,7 @@ export function dots(game, town) {
     // new goods to see, or an order board the player has not looked at yet (src/core/orders.js)
     goods: t.goods && (listedGoods(town).some(g => !f['listed:' + g]) || (!!(game.shared.orders && game.shared.orders.towns && game.shared.orders.towns[town.id]) && !f['orders:seen'])),
     research: t.research && !town.lab && itemsOf(town).some(id => !researchBlock(town, id)),
-    perks: t.perks && (perksToPick(game) > 0 || deedsFor(town) > (f.deedsShown || 0)),
+    perks: t.perks && (perksToPick(game) > 0 || legacyToPick(game) > 0 || deedsFor(town) > (f.deedsShown || 0)),
     auto: t.auto && !((game.shared.seen || {})['auto:sheet']), // never opened yet
   };
   // on hold, Resume waves (and the strip's step) is what calls, so the side buttons wait (clarity fix 8f: at its wall

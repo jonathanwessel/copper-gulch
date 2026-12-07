@@ -3,6 +3,14 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.07-6',
+    lines: [
+      'After the Convention, tap Perks to pick Legacy perks. They last until your next Convention.',
+      'Old Trails lets you start new towns 10 waves sooner. Land Claims lets you start them with half the deeds.',
+      'Capital Plans builds the Capital buildings for you at no cost. Old Favors gives the Capital 150 Influence.',
+    ],
+  },
+  {
     v: '2026.12.07-5',
     lines: [
       'A rush contract you are working on says Must arrive in, so you can tell its deadline from the time it will take.',

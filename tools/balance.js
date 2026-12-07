@@ -31,7 +31,7 @@ import { conventionOffered } from '../src/core/convention.js';
 import { PERKS } from '../src/data/perks.js';
 import { FOES, WAVE_TYPES } from '../src/data/foes.js';
 import { TOWNS, TOWN_ORDER, laneDefs } from '../src/data/towns/index.js';
-import { canFound, foundTown, nodesHeld } from '../src/core/empire.js';
+import { canFound, foundTown, nodesHeld, foundRule } from '../src/core/empire.js';
 import { canFoundCapital, foundCapital, capitalOf, takeContract, spareRate as capSpare } from '../src/core/capital.js';
 import { CAPITAL_DEF } from '../src/data/capital.js';
 import { foundCost, foundBlock, foundInstitution, nodeBlock, nodeCost, buyNode, founded } from '../src/core/tree.js';
@@ -991,7 +991,7 @@ export function empire(seed, strategy = 'active', { ridgeMinutes = RIDGE_MINUTES
   out.dc.won = g.town.won ? out.dc.until : null;
   if (!g.town.won) { off(); return out; }
   g.go(g.town.def.opens);
-  const R = TOWNS.ridge, price = R.found.coins;
+  const R = { found: foundRule(g, 'ridge') }, price = R.found.coins;
   const save = (t, r) => !!r.savingNow || (!!r.signed && t.bestWave >= R.found.wave && price <= SAVE_MINUTES * (r.rate || 0));
   out.gulch = play(seed, gulchMinutes, strategy, null, { game: g, save, until: () => canFound(g, 'ridge') });
   const gt = g.towns.gulch;
@@ -1051,7 +1051,7 @@ export function empire(seed, strategy = 'active', { ridgeMinutes = RIDGE_MINUTES
   return out;
 }
 function toFalls(seed, g, strategy, out, now) {
-  const F = TOWNS.falls.found, rt = g.towns.ridge;
+  const F = foundRule(g, 'falls'), rt = g.towns.ridge;
   out.deedsBefore = deedsHeld(g);
   const short = () => Math.max(0, F.deeds - deedsHeld(g));
   const fs = (t, r) => !!r.savingNow || (short() === 0 && t.bestWave >= F.wave && F.coins <= FALLS_SAVE_MINUTES * (r.all || 0));
@@ -1147,7 +1147,7 @@ export function airTick(g, t, r, strategy, out, now) {
 }
 export const MESA_SAVE_MINUTES = 30, MESA_MAX = 32 * 60, MESA_PLAY = 60;
 export function toMesa(seed, g, strategy, out, now, { log = null, saveMinutes = MESA_SAVE_MINUTES } = {}) {
-  const F = TOWNS.mesa.found, imp = { run: {}, built: {}, short: {}, raised: [], at: {} };
+  const F = foundRule(g, 'mesa'), imp = { run: {}, built: {}, short: {}, raised: [], at: {} };
   const nodesOk = () => Object.entries(F.nodes || {}).every(([id, n]) => nodesHeld(g, id) >= n);
   const ms = (t, r) => !!r.savingNow || (nodesOk() && short() === 0 && t.bestWave >= F.wave && F.coins <= saveMinutes * (r.all || 0));
   // the deeds the Mesa still needs: it signs the Falls' charter once that pays them, as it signed the Ridge's for the Falls
@@ -1213,7 +1213,7 @@ export function toRadium(seed, g, strategy, out, now, { log = null, saveMinutes 
   // with the coins no save waits for
   const sr = out.shares = shares || sharesFirst ? shareRecord() : null, treeMin = sharesFirst ? Infinity : TREE_SAVE_MINUTES;
   const shareTick = (g2, t, r) => { if (sr && Math.round(t.t) % 60 === 0) sharesTick(g2, r, sr, { price: TOWNS.radium.found.coins, treeMinutes: treeMin, uniNeed: (TOWNS.radium.found.nodes || {}).university || 0, at: now, first: sharesFirst }); };
-  const F = TOWNS.radium.found, imp = { run: {}, built: {}, short: {}, raised: [], at: {} };
+  const F = foundRule(g, 'radium'), imp = { run: {}, built: {}, short: {}, raised: [], at: {} };
   if (g.town.id !== 'mesa') g.go('mesa');
   const nodesOk = () => Object.entries(F.nodes || {}).every(([id, n]) => nodesHeld(g, id) >= n);
   const short = () => Math.max(0, (F.deeds || 0) - deedsHeld(g));

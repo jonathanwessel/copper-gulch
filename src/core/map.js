@@ -12,7 +12,7 @@ import { SITES, CAPITAL } from '../data/empire.js';
 import { BUILDINGS } from '../data/buildings.js';
 import { GOODS } from '../data/goods.js';
 import { isOutpost, gridOf } from './economy.js';
-import { canFound, nextTowns, deedsOf, nodesHeld } from './empire.js';
+import { canFound, nextTowns, deedsOf, nodesHeld, foundRule } from './empire.js';
 import { INSTITUTIONS } from '../data/institutions.js';
 import { capitalOpen, capitalNext, canFoundCapital } from './capital.js';
 import { CAPITAL_DEF } from '../data/capital.js';
@@ -104,7 +104,7 @@ export function lockedRules(game, id) {
       ready: canFoundCapital(game), seen: !!capitalNext(game),
     };
   }
-  const d = TOWNS[id], f = d.found;
+  const f = foundRule(game, id);
   if (f) {
     const from = game.towns[f.from];
     return {

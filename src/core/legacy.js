@@ -1,0 +1,94 @@
+/* Legacy perks (GDD.md, The Convention; PLAN.md M7, the top layer part 2b). Pure: no DOM, no three.js, no Math.random.
+   Pairs in src/data/legacy.js. Once the empire holds a pair's `need` Legacy (game.shared.legacy.held, src/core/
+   convention.js), the player picks one side; the pick stays for the rest of the life. callConvention builds a fresh
+   game.shared.legacy with no picks, so each new life picks again.
+   Empire-wide state: game.shared.legacy.picks = { pairId: 'a' | 'b' }, and favors: true once Old Favors paid its
+   Influence in this life.
+   The founding rules every screen and bot reads go through foundRule (one state, one source): the founding card, the map
+   card, the goal strip and canFound all show the same wave and deeds.
+   Events: 'legacy:pick' { id, side }, 'institution:found' { id, coins: 0, legacy: true } for a Capital building it
+   founds. */
+import { LEGACY_PERKS, LEGACY_PERK } from '../data/legacy.js';
+import { TOWNS } from '../data/towns/index.js';
+import { INSTITUTIONS } from '../data/institutions.js';
+import { capitalOpen, capitalOf } from './capital.js';
+import { treeOf, instShown, founded } from './tree.js';
+
+const L = game => (game.shared && game.shared.legacy) || null;
+const held = game => { const l = L(game); return (l && l.held) || 0; };
+/* The side picked of one pair in this life, or null. */
+export const legacyPick = (game, id) => { const l = L(game); return (l && l.picks && l.picks[id]) || null; };
+/* The effect of the side picked of one pair, or null. */
+const picked = (game, id) => { const s = legacyPick(game, id); return s ? LEGACY_PERK[id][s] : null; };
+
+/* A pair's state: 'locked' (too little Legacy), 'open' (pick a side), or the side picked. */
+export function legacyState(game, id) {
+  const p = LEGACY_PERK[id], s = legacyPick(game, id);
+  if (s) return s;
+  return held(game) >= p.need ? 'open' : 'locked';
+}
+/* Pairs waiting for a pick in this life. */
+export const legacyToPick = game => LEGACY_PERKS.filter(p => legacyState(game, p.id) === 'open').length;
+
+/* Pick one side. Returns true when picked. The Capital's side acts at once if the Capital already stands. */
+export function pickLegacy(game, id, side) {
+  if (!LEGACY_PERK[id] || (side !== 'a' && side !== 'b') || legacyState(game, id) !== 'open') return false;
+  const l = L(game);
+  l.picks = { ...(l.picks || {}), [id]: side };
+  game.bus.emit('legacy:pick', { id, side });
+  applyCapitalPerks(game);
+  return true;
+}
+
+/* What founding a town takes in this life: its data's found rule, with the Legacy picks on it. null for a town that is
+   never founded (an outpost, Dry Creek). Every reader of a town's founding wave or deeds goes through here. */
+export function foundRule(game, id) {
+  const f = TOWNS[id] && TOWNS[id].found;
+  if (!f) return null;
+  let out = f;
+  for (const p of LEGACY_PERKS) {
+    const x = picked(game, p.id);
+    if (!x || !x.found) continue;
+    out = { ...out };
+    if (x.found.wave) {
+      out.wave = Math.max(1, out.wave - x.found.wave);
+      out.shows = Math.min(out.shows ?? out.wave, out.wave);
+    }
+    if (x.found.deeds && out.deeds) out.deeds = Math.ceil(out.deeds * x.found.deeds);
+  }
+  return out;
+}
+
+/* The Capital's perks: its buildings founded for free (Capital Plans), or its Influence (Old Favors, once a life). Safe to
+   run every step: it does only what is still missing. */
+export function applyCapitalPerks(game) {
+  if (!game.shared || !game.shared.tree || !game.shared.capital || !capitalOpen(game)) return;
+  const l = L(game);
+  if (!l) return;
+  for (const p of LEGACY_PERKS) {
+    const x = picked(game, p.id);
+    if (!x) continue;
+    if (x.build) for (const inst of INSTITUTIONS) {
+      if (!instShown(game, inst.id) || founded(game, inst.id)) continue;
+      treeOf(game).founded.push(inst.id);
+      game.bus.emit('institution:found', { id: inst.id, coins: 0, legacy: true });
+    }
+    if (x.influence && !l.favors) {
+      l.favors = true;
+      capitalOf(game).influence += x.influence;
+    }
+  }
+}
+
+export const legacy = {
+  id: 'legacy',
+  setup(game) { const l = L(game); if (l) { if (!l.picks) l.picks = {}; l.favors = !!l.favors; } },
+  load(town, game) {
+    const l = L(game);
+    if (!l) return;
+    const picks = {};
+    for (const [id, s] of Object.entries(l.picks || {})) if (LEGACY_PERK[id] && (s === 'a' || s === 'b')) picks[id] = s;
+    l.picks = picks; l.favors = !!l.favors;
+  },
+  tick(dt, game) { applyCapitalPerks(game); },
+};

@@ -13,7 +13,8 @@
 import { CONVENTION } from '../data/convention.js';
 import { Game } from './game.js';
 
-const fresh = () => ({ held: 0, calls: 0, offered: false, last: null });
+// picks and favors belong to the Legacy perks (src/core/legacy.js): each life starts with none
+const fresh = () => ({ held: 0, calls: 0, offered: false, last: null, picks: {}, favors: false });
 const L = game => game.shared.legacy || (game.shared.legacy = fresh());
 
 export const legacyHeld = game => (game.shared.legacy && game.shared.legacy.held) || 0;
@@ -39,7 +40,7 @@ export function callConvention(game) {
   const paid = legacyFor(game);
   if (paid < 1) return 0;
   const deeds = deedsNow(game), old = L(game);
-  const legacy = { held: old.held + paid, calls: old.calls + 1, offered: false, last: { deeds, legacy: paid, at: game.stats.steps } };
+  const legacy = { held: old.held + paid, calls: old.calls + 1, offered: false, last: { deeds, legacy: paid, at: game.stats.steps }, picks: {}, favors: false };
   const seen = JSON.parse(JSON.stringify(game.shared.seen || {}));
   // the seed of the first life stays as it was; each later life adds its number, so its dice are its own
   const base = String(game.seed).replace(/~\d+$/, '');

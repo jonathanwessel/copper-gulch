@@ -7,7 +7,7 @@ import { GOODS } from '../data/goods.js';
 import { BUILDINGS, aName } from '../data/buildings.js';
 import { siteInfo, siteState, lockedRules, mapRoutes, makesOf, needsYou, outpostFeeds, capitalCall } from '../core/map.js';
 import { stateWord, stateMark, stateNeeds, stateBar, stateLines, markEl, setMark, planeMark, setPlanes, LOCKED_WORD } from './state.js';
-import { foundTown } from '../core/empire.js';
+import { foundTown, foundRule } from '../core/empire.js';
 import { fmt, fmtLive, splitLive, vaultCount, rateShort, HITS_LEFT } from './format.js';
 import { heart } from './heart.js';
 import { lostLine, lostToast, retryLine, retryStat } from './lost.js';
@@ -82,7 +82,7 @@ function ruleText(game, r, short = false) {
    (charterAsk, the strip's own charter step), so the card and the strip name one town (clarity fix 8ao: Radium's "22
    deeds" said nothing of a charter in Thunder Mesa while What's new said to sign one). */
 export function deedsLine(game, id) {
-  const f = id === 'capital' ? CAPITAL_DEF.found : TOWNS[id].found, p = f ? charterAsk(game, { f, name: nameOf(id) }) : null;
+  const f = id === 'capital' ? CAPITAL_DEF.found : foundRule(game, id), p = f ? charterAsk(game, { f, name: nameOf(id) }) : null;
   if (!p) return 'Tap Perks in a town to sign a charter. That town starts over at wave 1 and you get deeds.'; // says what a charter does (review of 2026.11.20-14)
   const nm = TOWNS[p.town.id].name; // the button's own name, and the town that starts over named (fresh-eyes read of 2026.12.01-3: "sign its charter" and "It starts over")
   return 'Tap Perks in ' + nm + ', then tap Sign the charter. ' + nm + ' starts over at wave 1 and you get deeds.';
