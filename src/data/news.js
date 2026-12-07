@@ -3,6 +3,14 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.07-4',
+    lines: [
+      'When a tower card says which building to upgrade, tap the building name to open its card.',
+      'When two goods run out, that line now names both.',
+      "A Sky Hunter's card shows its hit on airships as damage a hit, like its other hits.",
+    ],
+  },
+  {
     v: '2026.12.07-3',
     lines: [
       'Once Radium Springs stands, the goal leads to the Convention. It opens when you hold 45 deeds.',

@@ -9,7 +9,8 @@
 // empire), then on with toMesa, printing one line each hour of play: the purse held unspent, what every town earned in
 // the last minute, the Falls' best wave, the Rail Office's upgrades, the deeds held and what the Falls' charter would pay.
 // --snap starts from the game an hour into the Falls kept in .checks/mesa-snap-<seed>.json (tools/mesa-probe.js writes
-// it), for trying numbers; --deeds, --wave and --coins try another founding rule in this process only.
+// it), for trying numbers; --deeds, --wave and --coins try another founding rule in this process only, --airhit another
+// patrol shot. --perwave prints each Mesa wave's damage by the towers and the planes as it ends.
 // --nudge K (with --snap) draws K numbers from every town's random stream first: a change that should not touch the Mesa,
 // so three nudges of one build show how much the gates move by luck alone (the sold-meanwhile gate's luck box). A nudged
 // or --tag run writes .checks/mesa-road-<tag>-<seed>.txt and keeps no Radium snap. --first F plays seeds F to F+N-1.
@@ -24,6 +25,7 @@ import { TOWNS } from '../src/data/towns/index.js';
 import { GOALS } from '../src/data/goals.js';
 import { BUILDINGS } from '../src/data/buildings.js';
 import { stallOf } from '../src/core/stall.js';
+import { AIR } from '../src/data/air.js';
 import { soldVerdict, heldVerdict } from './sold-gate.js';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
@@ -105,8 +107,20 @@ if (arg('seed') == null) {
   console.log('Mesa first hour, damage by kind over every seed: ' + Object.entries(dealt).sort((a, b) => b[1] - a[1]).map(([kk, n]) => kk + ' ' + Math.round(100 * n / tot) + '%').join(', ') + ' | seeds that built each kind: ' + Object.entries(built).map(([kk, n]) => kk + ' ' + n).join(', '));
   for (const [kk, n] of Object.entries(dealt)) { if (n / tot > SHARE_MAX) misses.push(`the Mesa: ${kk} does ${Math.round(100 * n / tot)}% of the damage (want at most ${Math.round(100 * SHARE_MAX)}%)`); else if (n / tot > SHARE_MAX * .9) close.push(`the Mesa: ${kk} does ${(100 * n / tot).toFixed(1)}% of the damage`); }
   // the patrol helps the towers and never leads them (the airfield, part 3): with its upgrades bought in the hour, the
-  // planes do at most PLANES_MAX of the Mesa's first-hour damage (part 1 read 16%; the first upgrade prices read 30%)
-  { const p = (dealt.planes || 0) / tot; if (p > PLANES_MAX) misses.push(`the Mesa: the planes do ${Math.round(100 * p)}% of the damage (want at most ${Math.round(100 * PLANES_MAX)}%)`); else if (p > PLANES_MAX * .9) close.push(`the Mesa: the planes do ${(100 * p).toFixed(1)}% of the damage`); }
+  // planes do at most PLANES_MAX of the Mesa's first-hour damage (part 1 read 16%; the first upgrade prices read 30%).
+  // Counted on every wave of the hour, beaten or lost, for the towers and the planes alike (play in tools/balance.js
+  // keeps a lost wave's damage at its breach). Until 2026-12-07 it read the planes on every wave against the towers on
+  // beaten waves only, so the towers' part of each wave lost at the Mesa's wall was left out: 24.3% that way, printed
+  // close for fifteen releases (the planes' share box, PLAN.md M7). The two other counts print beside it.
+  { const lost = {}; for (const { r } of runs) for (const [kk, n] of Object.entries((r && r.lost) || {})) lost[kk] = (lost[kk] || 0) + n;
+    const pl = (dealt.planes || 0) + (lost.planes || 0), all = tot + Object.values(lost).reduce((a, b) => a + b, 0) || 1, p = pl / all;
+    const old = runs.reduce((a, { r }) => a + ((r && r.planesAll) || 0), 0);
+    // after the hour, while the bot plays on (beaten waves only): printed, not gated; the patrol is meant to help most at a wall
+    const late = {}; for (const { r } of runs) for (const [kk, n] of Object.entries((r && r.late) || {})) late[kk] = (late[kk] || 0) + n;
+    const lt = Object.values(late).reduce((a, b) => a + b, 0);
+    if (lt) console.log(`Mesa past its first hour (beaten waves): ${Object.entries(late).sort((a, b) => b[1] - a[1]).map(([kk, n]) => kk + ' ' + Math.round(100 * n / lt) + '%').join(', ')}`);
+    console.log(`Mesa first hour, the planes' share of every wave ${(100 * p).toFixed(1)}% (of beaten waves ${(100 * (dealt.planes || 0) / tot).toFixed(1)}%, of lost waves ${(100 * (lost.planes || 0) / (all - tot || 1)).toFixed(1)}%; the old count ${(100 * old / (tot - (dealt.planes || 0) + old || 1)).toFixed(1)}%)`);
+    if (p > PLANES_MAX) misses.push(`the Mesa: the planes do ${Math.round(100 * p)}% of the damage (want at most ${Math.round(100 * PLANES_MAX)}%)`); else if (p > PLANES_MAX * .9) close.push(`the Mesa: the planes do ${(100 * p).toFixed(1)}% of the damage`); }
   const airSeeds = runs.filter(({ r }) => r && r.air && r.air.built != null).length;
   console.log(`Airfield built in the Mesa's first hour on ${airSeeds} of ${runs.length} seeds`);
   if (airSeeds < AIR_SEEDS) misses.push(`the Airfield built on ${airSeeds} of ${runs.length} seeds (want at least ${AIR_SEEDS})`);
@@ -128,6 +142,8 @@ if (arg('seed') == null) {
     g = e.game; goals = e.goals; fallsAt = e.fallsFound;
     fs.mkdirSync('.checks', { recursive: true }); fs.writeFileSync(snapFile, encode(g, 0));
   }
+  // --airhit H: another patrol shot in this process only (the planes' share gate's seen-red run: .06 read 19-37% in part 1)
+  if (arg('airhit') != null) AIR.hit = +arg('airhit');
   const F = TOWNS.mesa.found;
   for (const x of ['deeds', 'wave', 'coins']) if (arg(x) != null) F[x] = +arg(x);
   const now = () => g.stats.steps * .25, out = { capital: now() };
@@ -140,8 +156,20 @@ if (arg('seed') == null) {
   // sale coins of a good by every place but the Mesa, since load (town.tally, src/core/town.js)
   const soldElse = (g2, good) => Object.values(g2.towns).reduce((a, x) => a + (x.id === 'mesa' ? 0 : (x.tally || {})['sale:' + good] || 0), 0);
   // each minute in the Mesa: every workshop built there, and whether it stands stalled
+  // --perwave: each Mesa wave as it ends, the towers' damage and the planes' in it, and the towers standing (the planes'
+  // share box, PLAN.md M7)
+  let pw = null;
   out.pick = (g2, t, r) => {
     pick0(g2, t, r);
+    if (process.argv.includes('--perwave') && g2.towns.mesa) {
+      const m2 = g2.towns.mesa, tw = Object.values((g2.dealt || {}).mesa || {}).reduce((a, b) => a + b, 0), pl = ((g2.airDealt || {}).mesa || {}).planes || 0;
+      if (!pw) pw = { wave: m2.wave, tw, pl, at: now() };
+      else if (m2.wave !== pw.wave) {
+        const dT = tw - pw.tw, dP = pl - pw.pl;
+        console.log(`  wave ${pw.wave} at ${((now() - out.mesaFound) / 60).toFixed(1)} min: towers ${Math.round(dT)}, planes ${Math.round(dP)} = ${(100 * dP / (dT + dP || 1)).toFixed(1)}% | ${m2.towers.length} towers, levels ${m2.towers.reduce((a, x) => a + x.level, 0)}, planes ${g2.shared.air && g2.shared.air.built ? JSON.stringify(g2.shared.air.ups) : 'none'}, coins ${Math.round(g2.shared.purse.coins)}`);
+        pw = { wave: m2.wave, tw, pl, at: now() };
+      }
+    }
     const m = g2.towns.mesa, at = Math.floor(now() / 60);
     if (!m || at === lastMin) return;
     lastMin = at;
@@ -182,5 +210,5 @@ if (arg('seed') == null) {
     console.log(`  Airfield ${A && A.built != null ? 'built ' + Math.round((A.built - out.mesaFound) / 60) + ' min after the Mesa, patrol moved ' + A.moves + ' times, minutes over ' + Object.entries(A.where).map(([id, n]) => id + ' ' + n).join(', ') : 'not built'}`);
     if (A && A.ups) console.log(`  Airfield upgrades started: ${A.ups.map(([id, L, at]) => id + ' ' + L + ' at ' + Math.round((at - out.mesaFound) / 60) + ' min').join(', ') || 'none'}; done ${JSON.stringify(g.shared.air.ups)}${g.shared.air.work ? ', under way ' + g.shared.air.work.id + ' ' + JSON.stringify(Object.fromEntries(Object.entries(g.shared.air.work.got).map(([x, n]) => [x, Math.round(n)]))) : ''}`);
   }
-  console.log('result ' + JSON.stringify({ seed: SEED, falls: fallsAt, found: out.mesaFound, held: out.mHeld || 0, signed: out.mSigned, w10: out.mesa ? out.mesa.w10 : null, early: out.mesa ? out.mesa.breaches.filter(w => w <= 3) : [], ts: out.ts ? out.ts.won : null, tsBreaches: out.ts ? out.ts.breaches : [], log: out.mLog, goals, dealt: out.mesa ? { ...out.mesa.dealt, ...(out.mesa.airDealt.planes ? { planes: out.mesa.airDealt.planes } : {}) } : {}, bought: out.mesa ? out.mesa.bought : {}, air: out.mesa ? out.mesa.air : null, freight, stalls }));
+  console.log('result ' + JSON.stringify({ seed: SEED, falls: fallsAt, found: out.mesaFound, held: out.mHeld || 0, signed: out.mSigned, w10: out.mesa ? out.mesa.w10 : null, early: out.mesa ? out.mesa.breaches.filter(w => w <= 3) : [], ts: out.ts ? out.ts.won : null, tsBreaches: out.ts ? out.ts.breaches : [], log: out.mLog, goals, dealt: out.mesa ? { ...out.mesa.dealt, ...(out.mesa.planes ? { planes: out.mesa.planes } : {}) } : {}, planesAll: out.mesa ? out.mesa.airDealt.planes || 0 : 0, lost: out.mesa ? { ...out.mesa.lostDealt, planes: out.mesa.planesLost } : {}, late: out.mesa ? { ...out.mesa.late, planes: out.mesa.planesLate } : {}, bought: out.mesa ? out.mesa.bought : {}, air: out.mesa ? out.mesa.air : null, freight, stalls }));
 }

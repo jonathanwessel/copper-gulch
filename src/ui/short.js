@@ -42,7 +42,14 @@ export function shortLines(game, town, cost) {
       const fix = !mb ? '' : other && !other.level(m) ? ' Build ' + aName(mb.name) + ' there to send some.' : ' Upgrade the ' + mb.name + ' there to send more.';
       return [GOODS[s.good].name + ' comes from ' + name + '.' + fix];
     }
-    if (s.seconds === null) return ['Upgrade the ' + BUILDINGS[s.maker].name + ' to make more ' + lower(s.good) + '.'];
+  }
+  // every good with no end in sight, each with its maker, and the goods still on their way after it (Words theme 2 part
+  // 2b1: "Upgrade the Rubber Farm to make more rubber." over a red aluminum read as if aluminum were fine, fork-sky)
+  const stuck = all.filter(s => s.seconds === null);
+  if (stuck.length) {
+    const makers = [...new Set(stuck.map(s => s.maker))].map(m => 'the ' + BUILDINGS[m].name);
+    const rest = all.filter(s => s.seconds !== null && s.seconds >= SOON), last = rest.reduce((a, s) => (!a || s.seconds > a.seconds ? s : a), null);
+    return ['Upgrade ' + list(makers) + ' to make more ' + list(stuck.map(s => lower(s.good))) + '.' + (last ? ' Enough ' + list(rest.map(s => lower(s.good))) + ' in about ' + timeWords(last.seconds) + '.' : '')];
   }
   // 3. every short good is on its way: how long until the last is in
   const slow = all.filter(s => s.seconds >= SOON);
@@ -53,6 +60,20 @@ export function shortLines(game, town, cost) {
   const makers = [...new Set(slow.map(s => s.maker).filter(Boolean))].map(m => 'the ' + BUILDINGS[m].name);
   const fix = makers.length > 1 ? ' Upgrade ' + list(makers) + ' to make them faster.' : ' Upgrade the ' + BUILDINGS[last.maker].name + ' to make ' + lower(last.good) + ' faster.';
   return ['Enough ' + list(slow.map(s => lower(s.good))) + ' in about ' + timeWords(last.seconds) + '.' + fix];
+}
+
+/* The buildings of this town a short line names, in order, each { id, at, name }: the card makes each name a button
+   that opens that building's card (Words theme 2 part 2b1: "Upgrade the Rubber Farm to make more rubber." named a
+   building with nothing that led to it, fork-tesla-phone, a stuck finding). Only places on this town's own board; a
+   longer name wins over one inside it. */
+export function namedPlots(town, text) {
+  const plots = Object.keys((town && town.def && town.def.board && town.def.board.plots) || {}).filter(id => BUILDINGS[id]);
+  const hits = [];
+  for (const id of plots.sort((a, b) => BUILDINGS[b].name.length - BUILDINGS[a].name.length)) {
+    const name = BUILDINGS[id].name;
+    for (let at = text.indexOf(name); at >= 0; at = text.indexOf(name, at + 1)) if (!hits.some(h => at < h.at + h.name.length && h.at < at + name.length)) hits.push({ id, at, name });
+  }
+  return hits.sort((a, b) => a.at - b.at);
 }
 
 /* What a pick's Choose button says when the pick cannot be paid: the one thing short ("Need rubber", "Need coins"), or

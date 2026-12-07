@@ -38,7 +38,7 @@ import { goalNow, goalContext, goalsOf, goalText, doneWords, sendsAway, meterWor
 import { lostToast, lostCard, bossName } from './lost.js';
 import { setSwitch } from './switch.js';
 import { waveSheet, waveBar, waveTitle, barTitle } from './wave.js';
-import { shortLines, buyState } from './short.js';
+import { shortLines, buyState, namedPlots } from './short.js';
 import { trimBy } from './cardfoot.js';
 import { foeCard, jamWords } from './foe.js';
 import { bossBar } from './boss.js';
@@ -499,6 +499,18 @@ export function mountPlay(root, game, viewApi, shell = {}) {
   const shortText = c => shortLines(game, town, c);
   // "You will have enough ... in about 4 seconds" is good news, so it reads in plain ink, not red (review 2026-11-18)
   const soon = s => s.startsWith('Enough ');
+  // a short line's text with each building it names as a button that opens that building's card (Words theme 2 part
+  // 2b1: "Upgrade the Rubber Farm" named a building with nothing that led to it)
+  const linked = s => {
+    const out = []; let i = 0;
+    for (const h of namedPlots(town, s)) {
+      if (h.at > i) out.push(s.slice(i, h.at));
+      const b = el('button', 'goto', h.name); b.dataset.plot = h.id; b.addEventListener('click', e => { e.stopPropagation(); open(h.id); }); out.push(b);
+      i = h.at + h.name.length;
+    }
+    if (i < s.length) out.push(s.slice(i));
+    return out;
+  };
   const bossWords = s => (s || '').replace('{boss}', 'the ' + bossName(town));
   function paintSpot(i, force) {
     const t = towerAt(town, i), pit = isPit(town, i), kinds = Object.keys(TOWERS).filter(k => towerIn(town, k) && fitsSpot(town, i, k));
@@ -519,7 +531,7 @@ export function mountPlay(root, game, viewApi, shell = {}) {
       for (const k of kinds) {
         const d = TOWERS[k], c = towerCost(town, k, 0), row = el('div', 'option'), shut = !towerOpen(town, k);
         const txt = el('div'); txt.append(el('b', null, d.name), el('span', null, bossWords(d.about)), shut ? el('small', null, 'You can build it at wave ' + d.opens) : costRow(c));
-        if (!shut) for (const s of shortText(c)) txt.append(el('small', soon(s) ? 'soon' : 'short', s));
+        if (!shut) for (const s of shortText(c)) { const m = el('small', soon(s) ? 'soon' : 'short'); m.append(...linked(s)); txt.append(m); }
         const go = el('button', 'btn small build', 'Build'); go.dataset.kind = k; go.disabled = shut || !canPay(town, c);
         go.addEventListener('click', () => { if (buildTower(game, town, i, k)) paintCard(); });
         row.append(txt, go); card.append(row);
@@ -579,7 +591,10 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     // the Tesla Coil's fork: Sky Hunter's airships first and harder, Ground Strike's road harder and no airships
     // each hit as a number: Sky Hunter's airship hit on its own row, Ground Strike's twice-as-hard hit in Damage (clarity
     // fix 8be item 3: "Damage 4.34K a hit" beside "3 times as hard" did not say which hit was which)
-    if (st.air) line('Hits airships', st.sky ? fmtDmg(st.dmg * st.sky) + ' damage' : 'Yes'); // not "13K a hit" under Hits (fresh-eyes read of the 8be build)
+    // Sky Hunter's airship hit in the Damage row's own unit, under a label that is no verb (Words theme 2 part 2b1: "Hits
+    // airships 13K damage" beside "Damage 4.34K a hit" read as unclear per hit or in all; "13K a hit" under "Hits
+    // airships" read as Hits twice, fresh-eyes read of the 8be build)
+    if (st.air) line(st.sky ? 'Against airships' : 'Hits airships', st.sky ? fmtDmg(st.dmg * st.sky) + ' a hit' : 'Yes');
     else if (d.air) line('Hits airships', 'No');
     if (st.sky) line('Aims at', 'Airships first');
     if (st.sharp) line('Aims at', 'The toughest raider');
@@ -653,7 +668,7 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     if (path) bar.append(lines);
     // the first sentence (how long) and the rest (which building to upgrade) apart: a short landscape screen shows only
     // the first, so the note stays whole over the pinned price (2026.11.21-10)
-    if (sh.length) for (const s of sh) { const p = el('p', soon(s) ? 'uses soon' : 'warn short'), k = s.indexOf('. ') + 1; if (k > 0) p.append(s.slice(0, k), el('span', 'more', s.slice(k))); else p.textContent = s; lines.append(p); }
+    if (sh.length) for (const s of sh) { const p = el('p', soon(s) ? 'uses soon' : 'warn short'), k = s.indexOf('. ') + 1; if (k > 0) { const more = el('span', 'more'); more.append(...linked(s.slice(k))); p.append(...linked(s.slice(0, k)), more); } else p.append(...linked(s)); lines.append(p); }
     // no line for goods kept for this buy (Words theme 2 part 1a: "Saving copper ore for this upgrade." was flagged a third
     // time, after "is kept for this upgrade, not sold"; the Goods sheet shows each good kept for towers, and a wait under
     // SOON seconds has no line since the have / need count rises as you watch)

@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { root } from './serve.js';
-import { closeBoxes } from './close-history.js';
+import { closeBoxes, splitDecided } from './close-history.js';
 
 const [dir, ...pick] = process.argv.slice(2);
 if (!dir) { console.error('usage: node tools/bots.js <dir> [balance firstplay idle]'); process.exit(2); }
@@ -41,16 +41,18 @@ for (const r of res) console.log(`${r.name}: exit ${r.code} in ${r.min} min | ${
    no box until laws tipped it red. Every bot's close lines (numbers taken out) are kept per version in
    .checks/close-history.json; one close in this run and the two versions before prints BOX with the line. */
 const hist = path.join(root, '.checks', 'close-history.json'), version = JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8')).version;
-const closes = [];
+const closes = [], raws = {};
 for (const r of res) {
   const file = path.join(dir, r.name + '.txt');
   if (!fs.existsSync(file)) continue;
   // the lines without a backslash in the source (rule 9): split on the line feed, then drop a carriage return
-  for (const raw of fs.readFileSync(file, 'utf8').split(String.fromCharCode(10))) { const l = raw.split(String.fromCharCode(13)).join(''); if (/^close /.test(l)) closes.push(r.name + ': ' + l.replace(/[0-9]+([.][0-9]+)?/g, '#')); }
+  for (const raw of fs.readFileSync(file, 'utf8').split(String.fromCharCode(10))) { const l = raw.split(String.fromCharCode(13)).join(''); if (/^close /.test(l)) { const n = r.name + ': ' + l.replace(/[0-9]+([.][0-9]+)?/g, '#'); closes.push(n); (raws[n] ||= []).push(r.name + ': ' + l); } }
 }
 let h = { runs: [] };
 try { h = JSON.parse(fs.readFileSync(hist, 'utf8')); } catch (e) { /* the first run */ }
 const { kept, boxes } = closeBoxes(h, version, names, closes);
 try { fs.writeFileSync(hist, JSON.stringify(kept)); } catch (e) { console.log('close history not written: ' + e.message); }
-for (const b of boxes) console.log(`BOX close ${b.n} releases in a row (rule 67: give it its own box): ${b.line}`);
+const { owed, quiet } = splitDecided(boxes, raws);
+for (const b of owed) console.log(`BOX close ${b.n} releases in a row (rule 67: give it its own box): ${b.line}`);
+for (const b of quiet) console.log(`decided close ${b.n} releases in a row, numbers unchanged (${b.why}): ${b.line}`);
 process.exitCode = res.some(r => r.code) ? 1 : 0;

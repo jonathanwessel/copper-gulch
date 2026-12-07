@@ -277,8 +277,12 @@ export let BARRAGE_HITS = .8, PUSH_OWN = .5, PUSH_HELP = 1;
    covers no sky (towerStats: air off), and a careful player counts the road it covers GROUND_SEEN of its GROUND.dmg
    times as hard. Set from tools/fork-runs.js --kind tesla --from <a late Mesa> (2026.12.03-2: at .7 the guess agrees
    with the runs on 26, 30 and 33 of the late Mesa's 36 pad and path pairs, active seeds 1 and 2 and minmax seed 1; at 1
-   it took Ground Strike everywhere, at .6 Sky Hunter on all but 3). */
-export let SKY_SEEN = 1, GROUND_SEEN = .7;
+   it took Ground Strike everywhere, at .6 Sky Hunter on all but 3). 2026-12-07 (the Ground Strike box, PLAN.md M7), on
+   the active player's Mesa an hour in (.checks/radium-snap-1..3.json, `--towns mesa`): the runs put Lightning Rod with
+   Ground Strike first on 4, 4 and 6 of the 18 rod pairs, the guess at .7 on 2, so the fork gate's close line was the
+   guess, not the finish; at .75 the guess agrees on 30, 31 and 30 of 36 (at .7: 30, 31, 26) and picks it on 6, at .8
+   on 24-26. */
+export let SKY_SEEN = 1, GROUND_SEEN = .75;
 /* For tools/fork-runs.js --sets: try a worth number without editing this file. */
 export const tune = (k, v) => { if (k === 'pushback') PUSH.back = v; if (k === 'pushagain') PUSH.again = v; if (k === 'pushboss') PUSH.boss = v; if (k === 'bargap') BARRAGE.gap = v; if (k === 'barhits') BARRAGE_HITS = v; if (k === 'pushown') PUSH_OWN = v; if (k === 'pushhelp') PUSH_HELP = v; if (k === 'skyseen') SKY_SEEN = v; if (k === 'groundseen') GROUND_SEEN = v; if (k === 'grounddmg') GROUND.dmg = v; if (k === 'skydmg') SKY.dmg = v; if (k === 'airneed') AIR_NEED = v; if (k === 'airleak') AIR_LEAK = v; if (k === 'archits') ARC_HITS = v; if (k === 'rod') ROD_SHARE = v; if (k === 'slowextra') SLOW_EXTRA = v; if (k === 'alone') ALONE_SLOW = v; if (k === 'pulsecap') PULSE_CAP = v; if (k === 'pline') PIERCE_LINE = v; if (k === 'sharpboss') SHARP_BOSS = v; if (k === 'sharpcover') SHARP_COVER = v; if (k === 'sharpfrom') SHARP_FROM = v; if (k === 'hits') ROCKET_HITS = v; if (k === 'hurtat') HURT_AT = v; if (k === 'rotlives') ROT_LIVES = v; if (k === 'hurtbase') HURT.base = v; if (k === 'hurtgain') HURT.gain = v; if (k === 'standfloor') STAND_FLOOR = v; if (k === 'standeff') STAND_EFF = v; if (k === 'stand') STAND_ON = !!v; };
 /* standShare in worth, off by default and on with --stand (or tune('stand', 1)). 2026.11.26-3: on, it took the
@@ -599,7 +603,21 @@ export function play(seed, minutes = MINUTES, strategy = 'active', watch = null,
   const S = STRATEGIES[strategy], g = game || newGame('balance-' + seed, 'gulch'), t = g.town, mine = e => e.town === t.id, offs = [];
   const on = (name, fn) => offs.push(g.bus.on(name, fn));
   const r = { seed, strategy, offer: null, signed: null, regain: null, life: {}, foremen: [], research: {}, firstResearch: null, firstTower: null, wave10: null, wave20: null, breaches: [], waveAt: {}, bought: {}, firstBuy: {}, top: [], dealt: {}, late: {}, leakAt: -99, bump: 0, reach: {}, news: [] };
-  on('wave:start', e => { if (mine(e)) g.dealt = {}; });
+  // the Airfield's planes are counted the way the towers are (the planes' share box, PLAN.md M7): their damage from a
+  // wave's start, kept when the wave is beaten (r.planes, r.planesLate), so a wave lost at a wall counts for neither.
+  // Until 2026-12-07 the planes' share read the whole run's game.airDealt, lost waves too, against the towers' beaten
+  // waves only, and mesa-road printed it close for fifteen releases
+  const airNow = () => ((g.airDealt || {})[t.id] || {}).planes || 0;
+  r.planes = 0; r.planesLate = 0;
+  // and the waves lost in the town's first hour, both sides (r.lostDealt, r.planesLost): a fallen vault or a boss that
+  // got through ends a wave with no wave:clear, so the counts above leave it out
+  r.lostDealt = {}; r.planesLost = 0;
+  on('breach', e => {
+    if (!mine(e) || t.t > 3600) return;
+    for (const [k, n] of Object.entries((g.dealt || {})[t.id] || {})) r.lostDealt[k] = (r.lostDealt[k] || 0) + n;
+    r.planesLost += airNow() - (r.air0 ?? airNow()); r.air0 = airNow();
+  });
+  on('wave:start', e => { if (mine(e)) { g.dealt = {}; r.air0 = airNow(); } });
   // how long the last wave lasted, as a share of the wave pace (Call now skips what is left of it)
   r.lastAge = 1; r.calls = 0;
   on('wave:clear', e => { if (mine(e)) r.lastAge = t.waves.age / wavesOf(t).pace; });
@@ -619,8 +637,9 @@ export function play(seed, minutes = MINUTES, strategy = 'active', watch = null,
     if (e.wave === 20 && r.wave20 === null) r.wave20 = t.t;
     if (!r.signed) r.reach[e.wave] ??= t.t; // the first climb, to compare the charter's regain with
     const d = (g.dealt || {})[t.id] || {}, best = Object.entries(d).sort((a, b) => b[1] - a[1])[0];
-    if (best && t.t <= 3600) { r.top.push([e.wave, best[0], Object.keys(d).length]); for (const [k, n] of Object.entries(d)) r.dealt[k] = (r.dealt[k] || 0) + n; }
-    else for (const [k, n] of Object.entries(d)) r.late[k] = (r.late[k] || 0) + n; // after the town's first hour
+    const air = airNow() - (r.air0 ?? airNow());
+    if (best && t.t <= 3600) { r.top.push([e.wave, best[0], Object.keys(d).length]); for (const [k, n] of Object.entries(d)) r.dealt[k] = (r.dealt[k] || 0) + n; r.planes += air; }
+    else { for (const [k, n] of Object.entries(d)) r.late[k] = (r.late[k] || 0) + n; r.planesLate += air; } // after the town's first hour
   });
   on('breach', e => { if (mine(e)) { r.breaches.push(e.wave); (r.why ||= []).push(e.why); } });
   // what each raider carried as it fell, read with the raider card's own function (foeStatus), in the town's first hour
@@ -911,7 +930,10 @@ export function playFalls(seed, g, strategy, minutes, out) {
 export const LAW_SIDES = {
   // the active player's Borders is within the luck line (Protectionism 7 minutes sooner, median), and Protectionism's
   // smaller bounties put the Airfield's planes at 27% of the Mesa's first hour against their 25% line (the planes box
-  // in PLAN.md M7 looks at why that gate sits close), so it takes Open Borders, decided in the open
+  // in PLAN.md M7 looks at why that gate sits close), so it takes Open Borders, decided in the open. The planes' share
+  // box (2026-12-07) found that 27% a miscount (the planes on every wave against the towers on beaten ones): counted
+  // alike it reads 10.6% with Protectionism, so only the luck line holds this pick now; it stays, since a flip moves
+  // every gate built on this player's runs
   active: { trade: 'a', army: 'b', borders: 'a' },
   minmax: { trade: 'b', army: 'b', borders: 'a' },
   swarm: { trade: 'a', army: 'a', borders: 'b' },
