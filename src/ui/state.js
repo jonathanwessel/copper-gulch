@@ -24,14 +24,16 @@ export function stateWord(s) {
   if (!s) return '';
   // a won outpost's raid is a raid, as "Raid in 1:56" is between them (clarity fix 8ab: "Won" beside "Fighting")
   if (s.state === 'fight') return s.won ? 'Raid now' : 'Fighting';
-  // a town at its wall says what its waves wait for, as the strip there counts it (theme 3a, 8bc item 6)
-  if (s.state === 'hold') return s.retry ? 'Retry soon' : s.wall ? 'Upgrades ' + s.wall[0] + '/' + s.wall[1] : 'On hold';
+  // a town at its wall is On hold beside an up mark, and its bar fills with the upgrades its waves wait for (theme 3a,
+  // 8bc item 6, counted them in words, "Upgrades 0/8", flagged twice for not saying what it counts, so by the
+  // twice-flagged rule the picture says it: Words theme 2 part 2b2)
+  if (s.state === 'hold') return s.retry ? 'Retry soon' : 'On hold';
   if (s.state === 'wait') return 'Waiting'; // the card's "waits until you go there" in one word (fresh-eyes read of 2026.11.27-9: "No towers" beside it named another cause)
   return (s.state === 'raids' ? 'Raid in ' : 'Wave in ') + clock(s.timer); // a noun, like Raid in (clarity fix 8a: "Next in 0:43" named nothing)
 }
 /* The mark beside the word: swords for a fight, a clock for a countdown, a pause sign for a hold (red when the player
    must go there), a flag for a won outpost's raids. */
-export const stateMark = s => (!s ? null : s.state === 'fight' ? 'swords' : s.state === 'hold' ? 'pause' : s.state === 'raids' ? 'flag' : 'clock');
+export const stateMark = s => (!s ? null : s.state === 'fight' ? 'swords' : s.state === 'hold' ? (s.wall ? 'up' : 'pause') : s.state === 'raids' ? 'flag' : 'clock');
 /* Red: the town needs the player (needsYou in src/core/map.js: its waves hold after a loss or by the player with no
    goal saving there, or wait for a tower). A hold that saves for the next town is On hold in the plain color. */
 /* A place the player cannot open or build yet: one word wherever its lock shows, on its card and in the places list
@@ -43,11 +45,12 @@ const HOLD_WORDS = { waves: { hold: 'Hold waves', resume: 'Resume waves' }, raid
 export const holdWords = won => HOLD_WORDS[won ? 'raids' : 'waves'];
 export const stateNeeds = s => !!s && (s.state === 'hold' || s.state === 'wait') && !!s.needs;
 
-/* The thin bar under a label, 0 to 1: raiders beaten in a fight, or the time gone in a countdown of span seconds.
-   null for a hold or a wait, where the bar is empty. */
+/* The thin bar under a label, 0 to 1: raiders beaten in a fight, the time gone in a countdown of span seconds, or the
+   upgrades made at a town's wall. null for any other hold or a wait, where the bar is empty. */
 export function stateBar(s, span) {
   if (!s) return null;
   if (s.state === 'fight') return s.size > 0 ? Math.max(0, Math.min(1, 1 - s.left / s.size)) : 0;
+  if (s.state === 'hold' && s.wall) return s.wall[1] > 0 ? Math.max(0, Math.min(1, s.wall[0] / s.wall[1])) : 0;
   if (s.state === 'next' || s.state === 'raids') return span > 0 ? Math.max(0, Math.min(1, 1 - s.timer / span)) : 0;
   return null;
 }

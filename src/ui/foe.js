@@ -27,7 +27,8 @@ export const jamWords = s => 'Fires again in ' + secWords(s);
    seconds). */
 /* And how often it sends a pulse (clarity fix 8bd item 6: "Jams towers for 3 sec" did not say how often). */
 export const JAM_ROW = EFFECT_WORDS.jam + ' for ' + secWords(JAM.seconds) + ', every ' + secWords(JAM.every);
-const coins = n => { const r = Math.max(1, Math.round(n)); return 'Worth ' + fmt(r) + (r === 1 ? ' coin.' : ' coins.'); };
+// what beating it pays, said as what happens (Words theme 2 part 2b2: "Worth 195 coins" did not say to whom or when)
+const coins = n => { const r = Math.max(1, Math.round(n)); return 'You get ' + fmt(r) + (r === 1 ? ' coin' : ' coins') + ' when it falls.'; };
 
 /* What the card shows for one raider (pure, for the tests and the words check). store: what raiders ride for in this
    town ('vault' or 'stockpile'). */

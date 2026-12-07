@@ -1761,7 +1761,7 @@ async function run() {
         await page.evaluate(() => document.querySelector('#mapCard [data-contract]').click()); await sleep(600);
         const box = () => page.evaluate(() => { const n = document.getElementById('contractLeft'); if (!n) return null; const r = n.getBoundingClientRect(); return { text: n.textContent, w: Math.round(r.width), x: Math.round(r.left) }; });
         const r1 = await box(); await sleep(2200); const r2 = await box();
-        if (!r1 || !r2 || !/^1:[0-9][0-9] left$/.test(r1.text) || r1.text === r2.text || r1.w !== r2.w || r1.x !== r2.x) bad.push('the rush clock is missing, stuck or moves (' + JSON.stringify([r1, r2]) + ')');
+        if (!r1 || !r2 || !/^Must arrive in 1:[0-9][0-9]$/.test(r1.text) || r1.text === r2.text || r1.w !== r2.w || r1.x !== r2.x) bad.push('the rush clock is missing, stuck or moves (' + JSON.stringify([r1, r2]) + ')');
         // its own line under the contract's name, never beside it, where a long name wrapped round it on a phone
         // (Words theme 2 part 2a, 8bi item 5)
         const under = await page.evaluate(() => { const n = document.getElementById('contractLeft'), p = n && n.previousElementSibling; if (!p) return null; return { top: Math.round(n.getBoundingClientRect().top), nameBottom: Math.round(p.getBoundingClientRect().bottom) }; });

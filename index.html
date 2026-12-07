@@ -465,6 +465,15 @@ html.flat .tag { position: static; transform: none !important; }
   .card .row > .btn.small { min-height: 34px; }
   .card > p.uses { font-size: .82rem; line-height: 1.25; }
   .card > p > .more { display: none; } /* only how long, not which building: the red have in the price bar says what is short */
+  /* a tower card's note in the pinned bar says what to upgrade, with its building button, and leaves how long to the red
+     have (Words theme 2 part 2b2: below the fold in landscape, fork-sky-land) */
+  .card > .buybar > .buynotes { display: grid; gap: 2px; } .card > .buybar > .buynotes:empty { display: none; }
+  .buynotes > p { margin: 0; font-size: .78rem; line-height: 1.2; }
+  /* under the gray button, beside the price's rows, so the bar keeps its height (a taller bar cut the stats over it and
+     ran the note off the screen's foot, the first try of part 2b2) */
+  .card > .buybar:not(.pathbar):has(> .buynotes) { grid-template-rows: auto 1fr; }
+  .card > .buybar:not(.pathbar):has(> .buynotes) > .costrow { grid-row: 1 / span 2; align-self: center; }
+  .card > .buybar:not(.pathbar) > .costrow ~ .buynotes:not(.row) { grid-column: 2; grid-row: 2; align-self: start; }
   .pathnotes > p { font-size: .8rem; line-height: 1.2; } /* every short good keeps its line on a choice card: its buttons say nothing else */
   /* a building's switches side by side, each label free to take two lines, and the foreman's line small beside its
      switch, so a level-10 card fits over the pinned price (review of 2026.11.23-7: the foreman row sat under it at 860x400) */

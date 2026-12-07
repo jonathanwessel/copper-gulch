@@ -3,6 +3,16 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.07-5',
+    lines: [
+      'A rush contract you are working on says Must arrive in, so you can tell its deadline from the time it will take.',
+      'On the map, a town waiting for tower upgrades shows On hold with an up arrow. Its bar fills as you upgrade.',
+      'A tower damage list says Levels 2 to 6, so you see what all its levels added.',
+      'With the phone turned sideways, a tower card names the building to upgrade under its price. Tap the name to open it.',
+      'A raider card says how many coins you get when it falls.',
+    ],
+  },
+  {
     v: '2026.12.07-4',
     lines: [
       'When a tower card says which building to upgrade, tap the building name to open its card.',

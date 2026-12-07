@@ -33,9 +33,11 @@ export function lostToast(town, here = false, game = null, onMap = false) {
     + ' You dropped back to wave ' + l.back + '. Tap Resume waves when you are ready.';
   // which town and where to go, not what happened: the map card says that (review of 2026.11.20-15: one loss told three ways)
   // at its wall nothing calls the player there (no dot, no strip step), so the toast only says it
-  if (atWall(town)) return town.def.name + ' lost ' + (l.wave ? 'wave ' + l.wave : 'a wave') + ' again. Its waves are on hold.' + (onMap ? ' Tap ' + (town.def.short || town.def.name) + ' to see it.' : '');
+  // on the map, the label opens the card, which says what happened, in one step (Words theme 2 part 2b2: "Tap Thunder Mesa to see it" did
+  // not say whether it showed the town or the wave)
+  if (atWall(town)) return town.def.name + ' lost ' + (l.wave ? 'wave ' + l.wave : 'a wave') + ' again. Its waves are on hold.' + (onMap ? ' Tap ' + (town.def.short || town.def.name) + ' to see what happened.' : '');
   return town.def.name + ' lost ' + (l.wave ? 'wave ' + l.wave : 'a wave') + '.'
-    + (onMap ? ' Tap ' + (town.def.short || town.def.name) + ' to see it.' : ' Tap Map to go there.'); // one step: the map card says the rest (lostLine). Review of 2026.11.19-9: four steps in one toast
+    + (onMap ? ' Tap ' + (town.def.short || town.def.name) + ' to see what happened.' : ' Tap Map to go there.'); // one step: the map card says the rest (lostLine). Review of 2026.11.19-9: four steps in one toast
 }
 /* The card when the boss gets through in the town in play (boss waves are gates, owner rule 2026-11-17): what
    happened, and what to do. The waves are on hold until the player taps Resume waves or Call now. */

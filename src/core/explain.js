@@ -90,7 +90,8 @@ export const paysEach = (game, town, good) => explainPrice(game, town, good).val
 /* A tower's damage, shots and reach, each from its kind, its level, its path and the town's bonuses.
    Returns { dmg, rate, range, poison? }, each explained. */
 export function explainTower(town, t) {
-  const d = TOWERS[t.kind], L = t.level, p = t.path ? PATHS[t.kind][t.path] : null, lv = 'Level ' + L, k = t.fork && FORKS[t.kind] ? FORKS[t.kind][t.fork] : null;
+  // the level row names every level it adds, "Levels 2 to 6" (Words theme 2 part 2b2: "Level 6 +25" read as level 6 alone)
+  const d = TOWERS[t.kind], L = t.level, p = t.path ? PATHS[t.kind][t.path] : null, lv = L > 2 ? 'Levels 2 to ' + L : 'Level ' + L, k = t.fork && FORKS[t.kind] ? FORKS[t.kind][t.fork] : null;
   const part = (stat, base, levelMul, pathMul, unit, name, forkMul = 1) => {
     const rows = [{ label: name, base }];
     if (L > 1 && levelMul !== 1) rows.push({ label: lv, mul: levelMul });

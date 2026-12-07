@@ -134,7 +134,10 @@ export function capitalPanel(game, { changed = () => {}, toast = () => {}, influ
       setText(got, 'Sent ' + fmt(Math.floor(a.got)) + ' so far'); // the heading above names the amount and the good (review of 2026.11.20-4)
       const w = Math.round(100 * Math.min(1, a.got / a.need)) + '%'; if (fill.style.width !== w) fill.style.width = w;
       // a rush contract shows its clock, in a fixed-width box (the live-numbers rule)
-      if (a.kind === 'rush') setText(left, clock(a.left) + ' left');
+      // the offer's own words, "Must arrive in", so the clock reads as the deadline beside "Done in about 2 min" (Words
+      // theme 2 part 2b2: "9:59 left" beside it was two times with no word for which counts); past 9:59 it says the
+      // minutes, since the clock stops at 9:59 and read as frozen
+      if (a.kind === 'rush') setText(left, 'Must arrive in ' + (a.left > 599 ? Math.ceil(a.left / 60) + ' min' : clock(a.left)));
       setText(when, eta(game, a, true));
     });
   } else box.append(el('p', 'uses', 'No contract running.')); // a state, not a how-to in warning red (review of 2026.11.19-10)

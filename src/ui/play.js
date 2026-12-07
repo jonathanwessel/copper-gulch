@@ -662,13 +662,25 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     const sh = shortText(c);
     // on a choice card the note sits under the price, beside the two gray Choose buttons it explains, not at the card's
     // foot under the stats (review of 2026.11.24-2: the Choose buttons looked gray with no reason in view)
-    const lines = path ? el('div', 'pathnotes') : card;
+    // on a short landscape screen the note sits in the pinned bar under the price, as a pick's does, and says only what
+    // to upgrade, with its building button (Words theme 2 part 2b2: at the card's foot it lay below the fold, so a
+    // landscape player saw a gray Need more and no line and no building button, fork-sky-land)
+    const inBar = !path && shortLand();
+    const lines = path ? el('div', 'pathnotes') : inBar ? el('div', 'buynotes') : card;
     // under both sides, so a Choose row never ends at a phone card's foot under its shade while a note sits above it
     // (clarity fix 8bb2 item 2: Shockwave's row cut at the foot); still in view of the gray buttons it explains
-    if (path) bar.append(lines);
+    if (path || inBar) bar.append(lines);
     // the first sentence (how long) and the rest (which building to upgrade) apart: a short landscape screen shows only
     // the first, so the note stays whole over the pinned price (2026.11.21-10)
-    if (sh.length) for (const s of sh) { const p = el('p', soon(s) ? 'uses soon' : 'warn short'), k = s.indexOf('. ') + 1; if (k > 0) { const more = el('span', 'more'); more.append(...linked(s.slice(k))); p.append(...linked(s.slice(0, k)), more); } else p.append(...linked(s)); lines.append(p); }
+    // in the landscape bar, beside the red haves that say what is short, only the buildings to upgrade, each a button
+    // ("Upgrade the Rubber Farm"), so the bar keeps its height; with none to name, the first line as it is
+    const ups = inBar ? [...new Map(sh.flatMap(s => namedPlots(town, s)).map(h => [h.id, h])).values()] : [];
+    if (inBar && sh.length) {
+      const p = el('p', 'warn short');
+      if (ups.length) { p.append('Upgrade the '); ups.forEach((h, j) => { if (j) p.append(' and the '); p.append(...linked(h.name)); }); }
+      else p.append(...linked(sh[0]));
+      lines.append(p);
+    } else if (sh.length) for (const s of sh) { const p = el('p', soon(s) ? 'uses soon' : 'warn short'), k = s.indexOf('. ') + 1; if (k > 0) { const more = el('span', 'more'), first = el('span', 'first'); more.append(...linked(s.slice(k))); first.append(...linked(s.slice(0, k))); p.append(first, more); } else p.append(...linked(s)); lines.append(p); }
     // no line for goods kept for this buy (Words theme 2 part 1a: "Saving copper ore for this upgrade." was flagged a third
     // time, after "is kept for this upgrade, not sold"; the Goods sheet shows each good kept for towers, and a wait under
     // SOON seconds has no line since the have / need count rises as you watch)

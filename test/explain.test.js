@@ -66,8 +66,8 @@ test('tower damage, shots and reach come from the kind, its level, its path and 
     if (st.poison) assert.ok(near(product(ex.poison), st.poison), 'poison');
   }
   const lb = explainTower(t, { kind: 'crossbow', level: 7, path: 'b' });
-  assert.deepEqual(lb.dmg.rows.map(r => r.label), ['Level 1', 'Level 7', 'Longbow', 'Fort Town perk', 'Gunsmith research']);
-  assert.deepEqual(lb.range.rows.map(r => r.label), ['Level 1', 'Level 7', 'Longbow']);
+  assert.deepEqual(lb.dmg.rows.map(r => r.label), ['Level 1', 'Levels 2 to 7', 'Longbow', 'Fort Town perk', 'Gunsmith research']);
+  assert.deepEqual(lb.range.rows.map(r => r.label), ['Level 1', 'Levels 2 to 7', 'Longbow']);
   assert.deepEqual(explainTower(t, { kind: 'crossbow', level: 1 }).rate.rows.map(r => r.label), ['Level 1']);
 });
 

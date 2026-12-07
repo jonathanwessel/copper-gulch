@@ -12,7 +12,7 @@ import { goalNow, climbStep, RESUME_WALL, RESUME_LOST, WALL_WAIT, WALL_UPS, wall
 import { fall, atWall, setHold, buildTower, upgradeTower, fitsSpot } from '../src/core/defense.js';
 import { unlocked } from '../src/core/economy.js';
 import { needsYou, siteState, capitalCalls, capitalCall, mapCalls } from '../src/core/map.js';
-import { stateWord, stateNeeds } from '../src/ui/state.js';
+import { stateWord, stateNeeds, stateMark, stateBar } from '../src/ui/state.js';
 import { takeContract } from '../src/core/capital.js';
 import { migrate, SAVE_VERSION } from '../src/core/save.js';
 import { GOALS } from '../src/data/goals.js';
@@ -228,13 +228,16 @@ test('a town at its wall counts its upgrades on its map label, as the strip does
   for (const ups of [0, 3, WALL_UPS - 1]) {
     t.lost.ups = ups;
     const s = siteState(g, 'gulch'), w = stateWord(s);
-    assert.equal(w, 'Upgrades ' + ups + '/' + WALL_UPS);
-    assert.ok(w.length <= 12, 'fits the label word cell: ' + w);
+    // Words theme 2 part 2b2: "Upgrades 0/8" was flagged twice, so the up mark and the bar say it, and the word is On hold
+    assert.equal(w, 'On hold');
+    assert.equal(stateMark(s), 'up');
+    assert.equal(stateBar(s, 0), ups / WALL_UPS, 'the bar fills with the upgrades made');
     assert.deepEqual(s.wall, RESUME_WALL.meter({ town: t }), 'one count with the strip');
     assert.equal(stateNeeds(s), false, 'gray until it has waited (wallReady)');
   }
   t.lost.ups = WALL_UPS;
   assert.equal(stateWord(siteState(g, 'gulch')), 'On hold', 'the upgrades made, it waits for Resume waves');
+  assert.equal(stateMark(siteState(g, 'gulch')), 'pause', 'the up mark goes once the upgrades are made');
   assert.match(lostLine(t), /Back to wave \d+\. Tap Play Copper Gulch, then Resume waves\.$/);
   // a loss that is not a wall keeps a red On hold
   const g2 = empire('w-word2'); lose(g2, 31);

@@ -16,7 +16,7 @@ import { textIssues } from '../tools/audit.js';
 test('a damage breakdown starts at Level 1, the form of the level row under it', () => {
   const g = newGame('w2a1', 'gulch');
   const ex = explainTower(g.town, { kind: 'cannon', level: 7 });
-  assert.deepEqual(ex.dmg.rows.slice(0, 2).map(r => r.label), ['Level 1', 'Level 7']);
+  assert.deepEqual(ex.dmg.rows.slice(0, 2).map(r => r.label), ['Level 1', 'Levels 2 to 7']);
 });
 
 test('a slow buy names the maker of every slow good', () => {
