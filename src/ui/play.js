@@ -781,6 +781,7 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     }
   };
   let markAt = null; // the goal's tag's point this frame (frame), for the mark around it (placeMark)
+  let leadEl = null; // the button the goal's mark lies on, lit as the lead (Marks theme 3 item 3)
   let markTg = null, markBox = null, markW = 0, markH = 0, markSig = '', stripBox = null, stripH = -1, stripW = '', leftBox = null;
   // the top bar's pieces a tag must not sit under: each button of a row, each other block whole
   const barParts = col => [...col.children].flatMap(c => c.classList.contains('place') || c.classList.contains('hudrow') || c.classList.contains('side') ? [...c.children] : [c]);
@@ -877,6 +878,13 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     slideToGoal();
     if (markTg && markTg.el) { const n = typeof markTg.el === 'string' ? document.querySelector(markTg.el) : markTg.el; if (n && n.offsetParent !== null) { const b = n.getBoundingClientRect(); markBox = { x: b.left - 2, y: b.top - 2, w: b.width + 4, h: b.height + 4 }; } } // snug on the button, so it never covers the next one (review of 2026.11.20-6: the back button's frame sat on Map and its dot)
     else if (markTg && markTg.plot && tag[markTg.plot] && !tag[markTg.plot].hidden) { markW = tag[markTg.plot].offsetWidth + 10; markH = tag[markTg.plot].offsetHeight + 10; }
+    // the goal's button leads: while the mark lies on a button, every other lit button drops its gold and keeps its
+    // state and dot (Marks theme 3 item 3: Perks shone gold beside "Tap Map", read as the next tap)
+    {
+      const n = markBox && markTg && markTg.el ? (typeof markTg.el === 'string' ? document.querySelector(markTg.el) : markTg.el) : null;
+      if (leadEl !== n) { if (leadEl) leadEl.classList.remove('lead'); leadEl = n; if (n) n.classList.add('lead'); }
+      if (hud.classList.contains('leadbtn') !== !!n) hud.classList.toggle('leadbtn', !!n);
+    }
   }
   /* The goal's building or pad under the top bar: the map slides it into the open part once per goal, as a tip card's
      target does, so its tag and mark lie on it (clarity fix 8p: in landscape the Mesa's Oil Derrick sat under the goal

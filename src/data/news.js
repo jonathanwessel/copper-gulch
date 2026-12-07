@@ -3,6 +3,14 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.06-4',
+    lines: [
+      'The goal ring on a tower or pad is now white and dashed, so it no longer looks like a tapped tower.',
+      'When the goal names a button, other buttons stop glowing gold beside it.',
+      "A Jammer's green ring now shows its full reach right away.",
+    ],
+  },
+  {
     v: '2026.12.06-3',
     lines: [
       'New at the Capital, laws. Once Thunder Mesa beats wave 20, tap Map, then Capital, then Laws.',

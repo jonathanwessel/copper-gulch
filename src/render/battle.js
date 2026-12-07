@@ -229,7 +229,7 @@ export class Battle {
     if (this.fx.length > 110) return;
     const u = this.foes.get(e.foe), x = u ? u.obj.position.x : e.at[0], z = u ? u.obj.position.z : e.at[1];
     // two rings side by side read as one thick one on the sand (fresh-eyes read of part 2b: one thin pale ring was missed)
-    for (const d of [.3, .42]) { const r = this.add('jamring', { life: .7, ring: Math.max(.6, e.reach - d) }); r.mesh.position.set(x, .14, z); }
+    for (const d of [.3, .42]) { const r = this.add('jamring', { life: .8, snap: true, ring: Math.max(.6, e.reach - d) }); r.mesh.position.set(x, .14, z); }
     const a = new THREE.Vector3(x, .95, z);
     for (const spot of e.spots) {
       const tw = this.towers.get(spot); if (!tw || this.fx.length > 116) continue;
@@ -430,7 +430,13 @@ export class Battle {
           const k2 = Math.min(1, k + .03); _ra.lerpVectors(f.from, f.to, k2); _ra.y += Math.sin(k2 * Math.PI) * f.arc; if (k2 > k) f.mesh.lookAt(_ra);
           if ((f.puff += dt) > .07 && this.fx.length < 110) { f.puff = 0; const p = this.add('trail', { life: .45, grow: .12, op: .55 }, after); p.mesh.position.copy(f.mesh.position); }
         }
-      } else if (f.ring) { const s = .3 + k * f.ring; f.mesh.scale.set(s, 1, s); f.mesh.material.opacity = .7 * (1 - k); }
+      } else if (f.ring) {
+        // a Jammer's ring (snap) is out at its full reach in a fifth of its life and fades there, so a frame never shows
+        // it inside the towers it stopped (Marks theme 3 item 2: caught mid-grow at half its reach, a jammed Crossbow
+        // outside it read as out of reach yet jammed); a Frost Lens's ring still grows as it fades
+        const g = f.snap ? 1 - (1 - Math.min(1, k / .2)) ** 2 : k, s = .3 + g * f.ring;
+        f.mesh.scale.set(s, 1, s); f.mesh.material.opacity = f.snap ? .8 * (1 - Math.max(0, k - .2) / .8) : .7 * (1 - k);
+      }
       else if (f.seg) f.mesh.material.opacity = .95 * (1 - k * k);
       else if (f.mark) { const s = f.mark * (.35 + k * .65); f.mesh.scale.set(s, 1, s); f.mesh.material.opacity = .12 + .38 * k; }
       else if (f.grow) { const s = f.grow * (.4 + k * .6); f.mesh.scale.set(s, f.flat ? s * .5 : s, s); f.mesh.material.opacity = f.op * (1 - k); }

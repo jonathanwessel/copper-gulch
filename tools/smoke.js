@@ -2315,7 +2315,11 @@ async function run() {
         // no green ring lies round a jammed tower's base: the ground's green rings are the Jammer's alone (Marks theme 2,
         // 8bh item 6), sampled from the drawn effects for 1.2 s while the towers stay jammed
         out.towerRing = 0;
+        // the pulse's ring shows the jam's whole reach once it is past its first fifth, never a ring inside the towers it
+        // stopped (Marks theme 3 item 2: caught mid-grow at half its reach in radium-jam-phone), read off the drawn rings
+        const { JAM } = await import(new URL('src/data/foes.js', location.href).href); out.ringShort = [];
         for (let i = 0; i < 24; i++) {
+          for (const f of v.battle.fx) if (f.kind === 'jamring' && f.mesh.visible && f.age >= .2 && f.mesh.scale.x < (JAM.reach - .12) * .95) out.ringShort.push(+f.mesh.scale.x.toFixed(2));
           for (const f of v.battle.fx) if (f.kind === 'jamring' && f.mesh.visible) for (const s of out.spots) { const o = v.battle.towers.get(s); if (o && Math.hypot(f.mesh.position.x - o.obj.position.x, f.mesh.position.z - o.obj.position.z) < .3) out.towerRing++; }
           await wait(50);
         }
@@ -2355,6 +2359,7 @@ async function run() {
       else {
         if (!(r.ring >= 1)) bad.push(name + ': no green ring drawn for the pulse');
         if (!(r.crackle >= 2)) bad.push(name + ': no crackle on the jammed towers (' + r.crackle + ' sparks)');
+        if (r.ringShort && r.ringShort.length) bad.push(name + ': the pulse ring drawn inside its reach (' + r.ringShort.slice(0, 4).join(', ') + ')');
         if (r.towerRing) bad.push(name + ': a green ring lay round a jammed tower\'s base (' + r.towerRing + ' samples)');
         if (!(r.bubble >= 1) || !(r.bubbleOff < .05)) bad.push(name + ': a jammed tower wears no bubble round its head (' + r.bubble + ' drawn, ' + r.bubbleOff + ' off its tower)');
         if (!r.row || !/^Jammed Fires again in [1-3] sec$/.test(r.row)) bad.push(name + ': the jammed tower\'s card has no Jammed row ' + JSON.stringify(r.row));

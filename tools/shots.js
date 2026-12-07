@@ -658,10 +658,18 @@ const RADIUM = [
   ['radium-jam', async () => {
     const t = CG.game.town, j = t.waves.foes.find(x => x.kind === 'jammer' && x.hp > 0);
     CG.play.close(); if (!j) return;
-    // the first pulse picks the tower whose card opens; the second, a second later, is the ring in the picture
-    const hit = await new Promise(res => { const off = CG.game.bus.on('jam', e => { if (e.foe === j.id) { off(); res(e.spots); } }); j.jamCd = .3; setTimeout(() => res([]), 3000); });
-    if (hit.length) CG.play.openSpot(hit[hit.length - 1]);
-    j.jamCd = 1;
+    // the first pulse picks the tower whose card opens; once the view has slid, the Jammer stands where it sent that
+    // pulse and sends the next, the ring in the picture, so the open tower lies inside it (Marks theme 3 item 2: a ring
+    // sent a second later, after the Jammer walked on, left the jammed Crossbow outside it)
+    const pulse = cd => new Promise(res => { const off = CG.game.bus.on('jam', e => { if (e.foe === j.id) { off(); res(e); } }); j.jamCd = cd; setTimeout(() => { off(); res(null); }, 3000); });
+    const first = await pulse(.3); if (!first || !first.spots.length) { setTimeout(() => { throw new Error('the Jammer sent no pulse that stopped a tower'); }); return; }
+    // the stopped tower nearest the Jammer, so a step it walks before the next pulse leaves it well inside the reach
+    const sp = t.def.board.spots, d = i => Math.hypot(sp[i][0] - first.at[0], sp[i][1] - first.at[1]);
+    const s0 = j.s, spot = [...first.spots].sort((a, b) => d(a) - d(b))[0];
+    j.jamCd = 99; CG.play.openSpot(spot); await new Promise(r => setTimeout(r, 1200));
+    j.s = s0; const again = await pulse(.02);
+    if (!again || !again.spots.includes(spot)) setTimeout(() => { throw new Error('the pulse in the picture did not reach the open tower'); });
+    j.jamCd = 99;
   }],
   // the steam giant (Radium part 2c), Radium's boss from wave 20: its card the first time, the giant on the road in its
   // plates with its bar, then past half health with its plates off and steam from its stack
@@ -820,6 +828,23 @@ async function shotNow(pg, f, size) {
     return under ? id + ' under ' + (under.id || under.className) : '';
   });
   if (hid) errs.push(size + ': ' + path.basename(f) + ' the goal names ' + hid);
+  // the goal's ring on a pad is never the selection's gold (Marks theme 3 item 1: the goal's tower read as selected with
+  // no card open, ridge-towers-phone), and while the goal's mark lies on a button no other button of the top bar shines
+  // gold (item 3: Perks gold beside "Tap Map" in falls-built-phone). Read off the drawn colors and boxes alone
+  const loudOther = await pg.evaluate(() => {
+    const m = document.getElementById('goalMark'); if (!m || m.hidden) return '';
+    const rgb = c => (c.match(/[0-9.]+/g) || []).slice(0, 3).map(Number), gold = c => [[255, 211, 106], [240, 193, 74]].some(g => Math.hypot(...rgb(c).map((x, i) => x - g[i])) < 60);
+    const ms = getComputedStyle(m), mb = m.getBoundingClientRect();
+    if (mb.width && ms.borderTopLeftRadius.startsWith('50') && gold(ms.borderTopColor)) return 'the goal ring on its pad is the selection gold';
+    const btns = [...document.querySelectorAll('.hud .btn')].filter(n => n.offsetParent !== null && !n.hidden);
+    // the button the mark lies on: the mark is the button's box grown 2 px each side
+    const on = btns.find(n => { const b = n.getBoundingClientRect(); return Math.abs(b.left - 2 - mb.left) < 3 && Math.abs(b.top - 2 - mb.top) < 3 && Math.abs(b.width + 4 - mb.width) < 3; });
+    if (!on) return '';
+    // a switch the player pressed (Pause) keeps its look
+    const loud = btns.filter(n => n !== on && n.getAttribute('aria-pressed') !== 'true' && gold(getComputedStyle(n).backgroundColor));
+    return loud.length ? loud.map(n => '"' + n.textContent.trim().slice(0, 14) + '"').join(', ') + ' shine gold beside the goal on "' + on.textContent.trim().slice(0, 14) + '"' : '';
+  });
+  if (loudOther) errs.push(size + ': ' + path.basename(f) + ' ' + loudOther);
   // a building's pill never lies on the selected tower, its pad's rim up to its top (clarity fix 8be item 1: a "10" on
   // the selected Tesla Coil's foot, inside its ring, read as the coil's level in fork-tesla, fork-sky and fork-ground)
   const onSel = await pg.evaluate(() => {
@@ -986,7 +1011,7 @@ try {
     await q.goto(srv.url);
     for (let i = 0; i < 100 && !(await q.evaluate(() => !!(window.CG && CG.ready))); i++) await sleep(100);
     for (const [name, go] of OUTPOST) {
-      await q.evaluate(go); if (name === 'goal-call') for (let i = 0; i < 40 && await q.evaluate(() => document.getElementById('goalMark').hidden); i++) await sleep(100); await sleep(name === 'outpost' ? 3000 : name === 'goal-done' ? 450 : name === 'goal' ? 2000 : name === 'outpost-entry' ? 3500 : name === 'outpost-fight' ? 9000 : name === 'bandits' ? 150 : name === 'won' ? 2500 : 1500);
+      await q.evaluate(go); if (name === 'goal-call') for (let i = 0; i < 40 && await q.evaluate(() => document.getElementById('goalMark').hidden); i++) await sleep(100); await sleep(name === 'outpost' ? 3000 : name === 'goal-done' ? 450 : name === 'goal' ? 2000 : name === 'outpost-entry' ? 3500 : name === 'outpost-fight' ? 9000 : name === 'bandits' ? 150 :name === 'won' ? 2500 : 1500);
       if (process.env.SHOT_NAMES && !process.env.SHOT_NAMES.split(',').includes(name)) continue; // as in the Gulch run
       const f = path.join(dir, `${name}-${size}.png`); await shot(q, f, size);
       if (process.env.SHOT_PROBE) console.log(name, size, JSON.stringify(await q.evaluate(new Function('return (' + process.env.SHOT_PROBE + ')'))));
@@ -1040,7 +1065,7 @@ try {
       await r.goto(srv.url + '?coach=off#play');
       for (let i = 0; i < 100 && !(await r.evaluate(() => !!(window.CG && CG.ready))); i++) await sleep(100);
       for (const [name, go] of RADIUM) {
-        await r.evaluate(go); await sleep(name === 'radium' || name === 'radium-sight' ? 3000 : name.endsWith('-entry') ? 3500 : name.endsWith('-fight') ? 7000 : 1200);
+        await r.evaluate(go); await sleep(name === 'radium' || name === 'radium-sight' ? 3000 : name.endsWith('-entry') ? 3500 : name.endsWith('-fight') ? 7000 : name === 'radium-jam' ? 250 : 1200);
         if (process.env.SHOT_NAMES && !process.env.SHOT_NAMES.split(',').includes(name)) continue; // as in the Gulch run
         const f = path.join(dir, `${name}-${size}.png`); await shot(r, f, size);
         if (process.env.SHOT_PROBE) console.log(name, size, JSON.stringify(await r.evaluate(new Function('return (' + process.env.SHOT_PROBE + ')'))));
