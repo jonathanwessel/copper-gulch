@@ -11,6 +11,9 @@ import { RIDGE } from './towns/ridge.js';
      doneText: what the strip says once it is done, beside the green Done tag ("Sand Pit is level 4").
      towerLv: the goal counts tower levels. While it is on the strip the buildings' level pills step aside, since a pill of
        10 beside "Upgrade 5 towers to level 8. 0 / 5" read as a tower's level (Marks theme 2, 8ax item 1).
+     lv: the tower level such a goal asks for. While it is on the strip every tower shows its level in a small pill, the
+       ones at lv or above in green, so the towers it counts can be seen (Marks theme 4 item 4: "0 / 5" with one tower
+       ringed and no level on any tower).
      there: [town, building] for a goal done in another town (the bots read it).
      at(c).go: the place the goal sends the player to; the spotlight is on the back button when it goes there, else on Map. */
 const goTo = id => c => ({ el: c.back === id ? '#backBtn' : '#mapBtn', go: id });
@@ -54,10 +57,10 @@ export const GOALS = [
   { id: 'dc-stone2', town: 'drycreek', text: 'Tap the Stone Camp, then tap Upgrade', doneText: 'Stone Camp is level 2', done: c => c.lv('quarry') >= 2, ready: early(), at: () => ({ plot: 'quarry' }) },
   { id: 'dc-mine', town: 'drycreek', text: 'Tap the Copper Camp lot, then tap Build', doneText: 'Copper Camp built', done: c => c.lv('dmine') >= 1, ready: early(c => c.unlocked('dmine')), at: () => ({ plot: 'dmine' }) },
   { id: 'dc-three', town: 'drycreek', text: 'Build Crossbows on 3 stone pads', doneText: '3 Crossbows built', kind: 'crossbow', done: c => c.towers.length >= 3, count: c => [c.towers.length, 3], ready: early(), at: c => ({ spot: c.freeSpot() }) },
-  { id: 'dc-up', towerLv: true, town: 'drycreek', text: 'Tap a Crossbow, then tap Upgrade', doneText: 'Crossbow is level 2', done: c => c.topLevel() >= 2, ready: early(), at: c => ({ tower: c.lowTower() }) },
+  { id: 'dc-up', towerLv: true, lv: 2, town: 'drycreek', text: 'Tap a Crossbow, then tap Upgrade', doneText: 'Crossbow is level 2', done: c => c.topLevel() >= 2, ready: early(), at: c => ({ tower: c.lowTower() }) },
   { id: 'dc-call', town: 'drycreek', text: 'Tap Call now for bonus coins and an early wave', doneText: 'Wave called early', done: c => c.called(), ready: early(c => c.towers.length >= 3 && c.bestWave >= 2), at: () => ({ el: '#callWave' }) },
   { id: 'dc-mine5', town: 'drycreek', text: 'Tap the Copper Camp and upgrade it to level 5', doneText: 'Copper Camp is level 5', done: c => c.lv('dmine') >= 5, ready: early(c => c.lv('dmine') >= 1), at: () => ({ plot: 'dmine' }) },
-  { id: 'dc-path', towerLv: true, town: 'drycreek', text: 'Raise a Crossbow to level 5 and pick its upgrade', doneText: 'Crossbow upgrade picked', done: c => c.pathed(), ready: early(), at: c => ({ tower: c.topTower() }) },
+  { id: 'dc-path', towerLv: true, lv: 5, town: 'drycreek', text: 'Raise a Crossbow to level 5 and pick its upgrade', doneText: 'Crossbow upgrade picked', done: c => c.pathed(), ready: early(), at: c => ({ tower: c.topTower() }) },
   { id: 'dc-win', town: 'drycreek', text: 'Beat wave 10 to open Copper Gulch', doneText: 'Copper Gulch is open', done: c => c.won },
   { id: 'dc-go', town: 'drycreek', text: 'Tap Map, then tap Copper Gulch', doneText: 'You are in Copper Gulch', done: c => c.visited('gulch'), ready: c => c.won, at: goTo('gulch'), away: true },
   // Copper Gulch
@@ -72,7 +75,7 @@ export const GOALS = [
   { id: 'g-frost', town: 'gulch', text: 'Tap a stone pad and build a Frost Lens', doneText: 'Frost Lens built', kind: 'frost', done: c => c.built('frost'), ready: c => c.lv('saw') >= 1 && c.lv('pit') >= 1, at: c => ({ spot: c.freeSpot() }) },
   { id: 'g-mine5', town: 'gulch', text: 'Tap the Copper Mine and upgrade it to level 5', doneText: 'Copper Mine is level 5', done: c => c.lv('mine') >= 5, ready: c => c.lv('mine') >= 1, at: () => ({ plot: 'mine' }) },
   { id: 'g-smelter', town: 'gulch', text: 'Tap the Smelter lot, then tap Build', doneText: 'Smelter built', done: c => c.lv('smelter') >= 1, ready: c => c.unlocked('smelter'), at: () => ({ plot: 'smelter' }) },
-  { id: 'g-path', towerLv: true, town: 'gulch', text: 'Raise a tower to level 5 and pick its upgrade', doneText: 'Tower upgrade picked', done: c => c.pathed(), at: c => ({ tower: c.topTower() }) },
+  { id: 'g-path', towerLv: true, lv: 5, town: 'gulch', text: 'Raise a tower to level 5 and pick its upgrade', doneText: 'Tower upgrade picked', done: c => c.pathed(), at: c => ({ tower: c.topTower() }) },
   { id: 'g-wave10', town: 'gulch', text: 'Stop the war wagon at wave 10', doneText: 'War wagon stopped', done: c => c.bestWave >= 10 },
   { id: 'g-mortar', town: 'gulch', text: 'Tap a Mortar pit and build a Mortar', doneText: 'Mortar built', kind: 'mortar', done: c => c.built('mortar'), ready: c => c.open('mortar'), at: c => ({ spot: c.freePit() }) },
   // later goals: within (minutes from a new game) is how soon the careful bot must do them (tools/balance.js)
@@ -97,17 +100,17 @@ export const GOALS = [
   // the Ridge's climb (clarity fix 3b part 2): every Ridge goal was a building, so the newcomer met its wave-10 boss with
   // every tower at level 1 and lost it for 30 minutes, and the climbs to waves 30 and 52 had nothing on the strip but
   // the wave. Tower goals that show up as the best wave climbs.
-  { id: 'r-path', towerLv: true, town: 'ridge', text: 'Raise a tower to level 5 and pick its upgrade', doneText: 'Tower upgrade picked', done: c => c.pathed(), ready: c => c.bestWave >= 7, at: c => ({ tower: c.topTower() }), within: RIDGE_GOAL },
+  { id: 'r-path', towerLv: true, lv: 5, town: 'ridge', text: 'Raise a tower to level 5 and pick its upgrade', doneText: 'Tower upgrade picked', done: c => c.pathed(), ready: c => c.bestWave >= 7, at: c => ({ tower: c.topTower() }), within: RIDGE_GOAL },
   { id: 'r-pine', town: 'ridge', text: 'Tap Map, then tap Pine Hollow and beat wave 15', doneText: 'Pine Hollow won', done: c => c.wonIn('pinehollow'), ready: c => c.lv('furnace') >= 1 && c.founded('pinehollow'), at: goTo('pinehollow'), away: true, within: RIDGE_GOAL },
-  { id: 'r-up10', towerLv: true, town: 'ridge', text: 'Upgrade a tower to level 10', doneText: 'A tower is level 10', done: c => c.towers.filter(t => t.level >= 10).length >= 1, ready: c => c.bestWave >= 12, at: c => ({ tower: c.upTo(10) }), within: RIDGE_GOAL },
-  { id: 'r-five5', towerLv: true, town: 'ridge', text: 'Upgrade 5 towers to level 5', doneText: '5 towers are level 5', done: c => c.towers.filter(t => t.level >= 5).length >= 5, count: c => [c.towers.filter(t => t.level >= 5).length, 5], ready: c => c.bestWave >= 17, at: c => ({ tower: c.upTo(5) }), within: RIDGE_GOAL },
-  { id: 'r-five8', towerLv: true, town: 'ridge', text: 'Upgrade 5 towers to level 8', doneText: '5 towers are level 8', done: c => c.towers.filter(t => t.level >= 8).length >= 5, count: c => [c.towers.filter(t => t.level >= 8).length, 5], ready: c => c.bestWave >= 22, at: c => ({ tower: c.upTo(8) }), within: RIDGE_GOAL },
-  { id: 'r-three10', towerLv: true, town: 'ridge', text: 'Upgrade 3 towers to level 10', doneText: '3 towers are level 10', done: c => c.towers.filter(t => t.level >= 10).length >= 3, count: c => [c.towers.filter(t => t.level >= 10).length, 3], ready: c => c.bestWave >= 27, at: c => ({ tower: c.upTo(10) }), within: RIDGE_GOAL },
+  { id: 'r-up10', towerLv: true, lv: 10, town: 'ridge', text: 'Upgrade a tower to level 10', doneText: 'A tower is level 10', done: c => c.towers.filter(t => t.level >= 10).length >= 1, ready: c => c.bestWave >= 12, at: c => ({ tower: c.upTo(10) }), within: RIDGE_GOAL },
+  { id: 'r-five5', towerLv: true, lv: 5, town: 'ridge', text: 'Upgrade 5 towers to level 5', doneText: '5 towers are level 5', done: c => c.towers.filter(t => t.level >= 5).length >= 5, count: c => [c.towers.filter(t => t.level >= 5).length, 5], ready: c => c.bestWave >= 17, at: c => ({ tower: c.upTo(5) }), within: RIDGE_GOAL },
+  { id: 'r-five8', towerLv: true, lv: 8, town: 'ridge', text: 'Upgrade 5 towers to level 8', doneText: '5 towers are level 8', done: c => c.towers.filter(t => t.level >= 8).length >= 5, count: c => [c.towers.filter(t => t.level >= 8).length, 5], ready: c => c.bestWave >= 22, at: c => ({ tower: c.upTo(8) }), within: RIDGE_GOAL },
+  { id: 'r-three10', towerLv: true, lv: 10, town: 'ridge', text: 'Upgrade 3 towers to level 10', doneText: '3 towers are level 10', done: c => c.towers.filter(t => t.level >= 10).length >= 3, count: c => [c.towers.filter(t => t.level >= 10).length, 3], ready: c => c.bestWave >= 27, at: c => ({ tower: c.upTo(10) }), within: RIDGE_GOAL },
   // one tower at 15 for the last waves before the Capital (31 until clarity fix 3b part 2b: on seeds 4-5 the newcomer
   // climbed 27 to 30 for 11-12 minutes with nothing new, its upgrades spread over 23 towers, and one tower at 15 got
   // seed 2 past its wall at wave 29); past wave 30 the Capital leads the strip until it stands, so r-five10 comes after it
-  { id: 'r-up15', towerLv: true, town: 'ridge', text: 'Upgrade a tower to level 15', doneText: 'A tower is level 15', done: c => c.towers.filter(t => t.level >= 15).length >= 1, ready: c => c.bestWave >= 28, at: c => ({ tower: c.upTo(15) }), within: RIDGE_GOAL },
-  { id: 'r-five10', towerLv: true, town: 'ridge', text: 'Upgrade 5 towers to level 10', doneText: '5 towers are level 10', done: c => c.towers.filter(t => t.level >= 10).length >= 5, count: c => [c.towers.filter(t => t.level >= 10).length, 5], ready: c => c.bestWave >= 38, at: c => ({ tower: c.upTo(10) }), within: RIDGE_GOAL },
+  { id: 'r-up15', towerLv: true, lv: 15, town: 'ridge', text: 'Upgrade a tower to level 15', doneText: 'A tower is level 15', done: c => c.towers.filter(t => t.level >= 15).length >= 1, ready: c => c.bestWave >= 28, at: c => ({ tower: c.upTo(15) }), within: RIDGE_GOAL },
+  { id: 'r-five10', towerLv: true, lv: 10, town: 'ridge', text: 'Upgrade 5 towers to level 10', doneText: '5 towers are level 10', done: c => c.towers.filter(t => t.level >= 10).length >= 5, count: c => [c.towers.filter(t => t.level >= 10).length, 5], ready: c => c.bestWave >= 38, at: c => ({ tower: c.upTo(10) }), within: RIDGE_GOAL },
   // the Steel Mill had no goal (clarity fix 3b part 2): on seed 2 the newcomer never built one, so the Boiler Shop and every
   // later Ridge goal stayed shut and the strip read "Reach wave 30" for 40 minutes. A lot still shut asks for the level
   // that opens it (stepFor), so these two walk the furnace and the mill up a level at a time.

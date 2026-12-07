@@ -81,7 +81,7 @@ test('after Iron Ridge the strip leads to the Capital (the lower wave), then Sil
 
 test('every new strip line follows the writing rule', () => {
   const lines = ['Tap the Sawmill and upgrade it to level 10 to open the Toolsmith', 'Tap the Kiln lot, then tap Build',
-    'Reach wave 30 in Iron Ridge to build the Capital', 'Tap Map, Iron Ridge, then reach wave 30 there to build the Capital', 'Sign a charter in Perks for the deeds to open Silver Falls', 'Save coins to build the Capital', 'Tap Map, then tap the Capital to build it'];
+    'Reach wave 30 in Iron Ridge to build the Capital', 'Tap Map, Iron Ridge, then reach wave 30 there to build the Capital', 'Sign a charter in Perks for the deeds to open Silver Falls', 'Save coins to build the Capital', 'Tap Map, tap the Capital, then tap Build the Capital'];
   for (const s of lines) assert.deepEqual(textIssues(s), [], s);
 });
 

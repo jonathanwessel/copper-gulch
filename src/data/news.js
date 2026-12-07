@@ -3,6 +3,15 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.07-1',
+    lines: [
+      'The button the goal names is now filled white, so it stands out from the rest.',
+      'While a goal asks for tower levels, each tower shows its level. The ones that count turn green.',
+      "A jammed tower's card now says it fires no shots, and the Jammer's green ring stays as long as the jam.",
+      'While you save for a building at the Capital, the goal points at your coins instead of Map.',
+    ],
+  },
+  {
     v: '2026.12.06-4',
     lines: [
       'The goal ring on a tower or pad is now white and dashed, so it no longer looks like a tapped tower.',

@@ -16,7 +16,7 @@ import { isPitSpot, laneDefs, laneHides } from '../data/towns/index.js';
 import { polyDist } from './terrain.js';
 import { bridgeLift, DOCK } from './board.js';
 import { pointAt } from '../core/path.js';
-import { FOES } from '../data/foes.js';
+import { FOES, JAM } from '../data/foes.js';
 import { FIRE } from '../data/towers.js';
 import { disposeTree, MERGED } from './board.js';
 import { padFooting, blobMesh } from './dress.js';
@@ -229,7 +229,9 @@ export class Battle {
     if (this.fx.length > 110) return;
     const u = this.foes.get(e.foe), x = u ? u.obj.position.x : e.at[0], z = u ? u.obj.position.z : e.at[1];
     // two rings side by side read as one thick one on the sand (fresh-eyes read of part 2b: one thin pale ring was missed)
-    for (const d of [.3, .42]) { const r = this.add('jamring', { life: .8, snap: true, ring: Math.max(.6, e.reach - d) }); r.mesh.position.set(x, .14, z); }
+    // the rings stay where the pulse went off for as long as its jam lasts, so a tower still jammed always stands inside
+    // a ring (Marks theme 4 item 3: a Crossbow jammed by an earlier pulse wore its bubble outside the newest ring)
+    for (const d of [.3, .42]) { const r = this.add('jamring', { life: JAM.seconds, snap: true, ring: Math.max(.6, e.reach - d) }); r.mesh.position.set(x, .14, z); }
     const a = new THREE.Vector3(x, .95, z);
     for (const spot of e.spots) {
       const tw = this.towers.get(spot); if (!tw || this.fx.length > 116) continue;
@@ -434,8 +436,10 @@ export class Battle {
         // a Jammer's ring (snap) is out at its full reach in a fifth of its life and fades there, so a frame never shows
         // it inside the towers it stopped (Marks theme 3 item 2: caught mid-grow at half its reach, a jammed Crossbow
         // outside it read as out of reach yet jammed); a Frost Lens's ring still grows as it fades
-        const g = f.snap ? 1 - (1 - Math.min(1, k / .2)) ** 2 : k, s = .3 + g * f.ring;
-        f.mesh.scale.set(s, 1, s); f.mesh.material.opacity = f.snap ? .8 * (1 - Math.max(0, k - .2) / .8) : .7 * (1 - k);
+        // it grows in its first 0.16 sec whatever its life (it lives as long as the jam since Marks theme 4), then fades
+        // to a faint ring by the jam's end
+        const g = f.snap ? 1 - (1 - Math.min(1, f.age / .16)) ** 2 : k, s = .3 + g * f.ring;
+        f.mesh.scale.set(s, 1, s); f.mesh.material.opacity = f.snap ? .8 * (1 - .7 * Math.max(0, f.age - .16) / Math.max(.01, f.life - .16)) : .7 * (1 - k);
       }
       else if (f.seg) f.mesh.material.opacity = .95 * (1 - k * k);
       else if (f.mark) { const s = f.mark * (.35 + k * .65); f.mesh.scale.set(s, 1, s); f.mesh.material.opacity = .12 + .38 * k; }

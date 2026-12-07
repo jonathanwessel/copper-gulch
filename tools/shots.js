@@ -221,7 +221,7 @@ const OUTPOST = [
   ['goal-done', () => { CG.coach.dismiss(); const t = CG.game.town; t.coins = Math.max(t.coins, 200); t.goods.stone = Math.max(t.goods.stone || 0, 30); CG.play.openSpot(0); const b = document.querySelector('#card .build[data-kind="crossbow"]'); if (b) b.click(); CG.play.close(); }],
   ['goal', () => {}],
   // the Call now goal: three Crossbows up, two waves beaten, the wait half gone, so the button is lit and spotlit
-  ['goal-call', () => { const t = CG.game.town; t.coins = Math.max(t.coins, 500); t.goods.stone = Math.max(t.goods.stone || 0, 100); for (const s of [0, 1, 2]) if (!t.towers.some(x => x.spot === s)) { CG.play.openSpot(s); const b = document.querySelector('#card .build[data-kind="crossbow"]'); if (b) b.click(); } CG.play.close(); for (const id of ['dc-tower', 'dc-stone2', 'dc-mine', 'dc-three', 'dc-up']) CG.game.shared.goals.done[id] = true; t.bestWave = Math.max(t.bestWave, 2); t.wave = Math.max(t.wave, 3); Object.assign(t.waves, { phase: 'break', timer: 30, hold: false, queue: [], foes: [] }); setTimeout(() => { t.waves.timer = 30; }, 1400); }], // the timer is put back once the Done flash has gone; the shot waits for the ring (review of 2026.11.20-6: it was taken before the ring came)
+  ['goal-call', () => { const t = CG.game.town; t.coins = Math.max(t.coins, 500); t.goods.stone = Math.max(t.goods.stone || 0, 100); for (const s of [0, 1, 2]) if (!t.towers.some(x => x.spot === s)) { CG.play.openSpot(s); const b = document.querySelector('#card .build[data-kind="crossbow"]'); if (b) b.click(); } CG.play.close(); for (const id of ['dc-tower', 'dc-first', 'dc-stone2', 'dc-mine', 'dc-three', 'dc-up']) CG.game.shared.goals.done[id] = true; t.bestWave = Math.max(t.bestWave, 2); t.wave = Math.max(t.wave, 3); Object.assign(t.waves, { phase: 'break', timer: 30, hold: false, queue: [], foes: [] }); setTimeout(() => { t.waves.timer = 30; }, 1400); }], // the timer is put back once the Done flash has gone; the shot waits for the ring (review of 2026.11.20-6: it was taken before the ring came)
   ['outpost-entry', () => { const t = CG.game.town, r = CG.town.rig, B = t.def.board, v = { x: B.entrance.mouth[0], z: 2.6, yaw: 0, pitch: .5, dist: 10 }; Object.assign(r.t, v); Object.assign(r.c, v); Object.assign(t.waves, { phase: 'break', timer: 4.5, hold: false, queue: [], foes: [] }); }],
   ['outpost-fight', () => { CG.town.rig.reset(); const t = CG.game.town; t.coins = 5000; t.goods.stone = 500; t.buildings.quarry = 6; t.buildings.dmine = 3; for (const s of [0, 1, 2]) { CG.play.openSpot(s); const b = document.querySelector('#card .build[data-kind="crossbow"]'); if (b) b.click(); } CG.play.close(); document.getElementById('callWave').click(); }],
   // Dry Creek's boss: the bandit wagon at wave 10, close up as it comes down the road
@@ -842,9 +842,36 @@ async function shotNow(pg, f, size) {
     if (!on) return '';
     // a switch the player pressed (Pause) keeps its look
     const loud = btns.filter(n => n !== on && n.getAttribute('aria-pressed') !== 'true' && gold(getComputedStyle(n).backgroundColor));
+    // the goal's button is filled light, the brightest in the bar, unless it is a switch with its own look (Marks theme
+    // 4 item 1: a thin dashed outline on Call now lost to the red dot on Goods in goal-phone)
+    const lum = c => { const [r, g, b] = rgb(c); return .3 * r + .59 * g + .11 * b; }, onBg = getComputedStyle(on).backgroundColor;
+    if (!gold(onBg) && on.getAttribute('aria-pressed') !== 'true' && lum(onBg) < 200) return 'the goal\'s button "' + on.textContent.trim().slice(0, 14) + '" is not filled';
     return loud.length ? loud.map(n => '"' + n.textContent.trim().slice(0, 14) + '"').join(', ') + ' shine gold beside the goal on "' + on.textContent.trim().slice(0, 14) + '"' : '';
   });
   if (loudOther) errs.push(size + ': ' + path.basename(f) + ' ' + loudOther);
+  // while the strip asks for towers at a level, every tower in the open shows its level over its head (Marks theme 4
+  // item 4: "Upgrade 5 towers to level 8. 0 / 5" with no level on any tower in ridge-towers). Read off what the page
+  // hits just over each tower's top, from the view's own point (projectSpot), so a build with no pill reads red
+  const lvMiss = await pg.evaluate(() => {
+    const g = document.getElementById('goal'); if (!g || g.hidden || g.classList.contains('done') || !CG.town || !CG.town.projectSpot) return '';
+    // (the strip keeps a number on the line of its word with a no-break space, so the words are matched by \s)
+    if (!/towers?\s+to\s+level\s+[0-9]+/i.test(g.textContent) && !/Crossbow,\s+then\s+tap\s+Upgrade|to\s+level\s+5\s+and\s+pick/.test(g.textContent)) return '';
+    if (CG.play && CG.play.current()) return '';
+    const out = [];
+    // the bars' drawn parts (their columns take no touches, so a hit test sees through them): a tower under one is skipped
+    const parts = [...document.querySelectorAll('.hudleft > *, .hudleft .place > *, .hudleft .hudrow > *, .hudright > *, .hudright .side > *, #goodsStrip')]
+      .filter(n => !n.hidden && n.offsetParent !== null).map(n => n.getBoundingClientRect());
+    for (const tw of CG.game.town.towers) {
+      const p = CG.town.projectSpot(tw.spot); if (!p || p.x < 20 || p.x > innerWidth - 20 || p.y < 40 || p.y > innerHeight - 10) continue;
+      if (parts.some(b => p.x + 20 > b.left && p.x - 20 < b.right && p.y - 36 < b.bottom && p.y + 4 > b.top)) continue;
+      const n = document.elementFromPoint(p.x, p.y - 6); if (!n) continue;
+      const tag = n.closest('.tag');
+      if (!tag && (n.id === 'view' || n.closest('.tags'))) out.push('spot ' + tw.spot + ' level ' + tw.level + ' has no pill');
+      else if (tag && tag.textContent.trim() !== String(tw.level)) out.push('spot ' + tw.spot + ' level ' + tw.level + ' wears "' + tag.textContent.trim().slice(0, 12) + '"');
+    }
+    return out.slice(0, 3).join('; ');
+  });
+  if (lvMiss) errs.push(size + ': ' + path.basename(f) + ' tower levels: ' + lvMiss);
   // a building's pill never lies on the selected tower, its pad's rim up to its top (clarity fix 8be item 1: a "10" on
   // the selected Tesla Coil's foot, inside its ring, read as the coil's level in fork-tesla, fork-sky and fork-ground)
   const onSel = await pg.evaluate(() => {
@@ -1011,8 +1038,16 @@ try {
     await q.goto(srv.url);
     for (let i = 0; i < 100 && !(await q.evaluate(() => !!(window.CG && CG.ready))); i++) await sleep(100);
     for (const [name, go] of OUTPOST) {
-      await q.evaluate(go); if (name === 'goal-call') for (let i = 0; i < 40 && await q.evaluate(() => document.getElementById('goalMark').hidden); i++) await sleep(100); await sleep(name === 'outpost' ? 3000 : name === 'goal-done' ? 450 : name === 'goal' ? 2000 : name === 'outpost-entry' ? 3500 : name === 'outpost-fight' ? 9000 : name === 'bandits' ? 150 :name === 'won' ? 2500 : 1500);
+      // the call shot waits for its own step and its mark on Call now: the mark the goal shot left on the same button
+      // ended the wait at once, and the new step's mark could still be off when the picture was taken (fresh-eyes read
+      // of Marks theme 4: goal-call-phone with no mark in one of two runs)
+      const callMarked = () => { const m = document.getElementById('goalMark'), g = document.getElementById('goal'), b = document.getElementById('callWave'); if (!m || m.hidden || !g || g.hidden || g.classList.contains('done') || !/early\s+wave/.test(g.textContent) || !b) return false; const x = m.getBoundingClientRect(), y = b.getBoundingClientRect(); return Math.abs(x.left + 2 - y.left) < 3 && Math.abs(x.top + 2 - y.top) < 3; };
+      await q.evaluate(go); if (name === 'goal-call') for (let i = 0; i < 60 && !(await q.evaluate(callMarked)); i++) await sleep(100); await sleep(name === 'outpost' ? 3000 : name === 'goal-done' ? 450 : name === 'goal' ? 2000 : name === 'outpost-entry' ? 3500 : name === 'outpost-fight' ? 9000 : name === 'bandits' ? 150 :name === 'won' ? 2500 : 1500);
       if (process.env.SHOT_NAMES && !process.env.SHOT_NAMES.split(',').includes(name)) continue; // as in the Gulch run
+      // the call shot shows the call step, never an older step's Done line its own setup finished (Marks theme 4 item 2:
+      // "Done, Wave 1 called" beside "Wave 3 in 0:30", since the scene set wave 3 and left dc-first open)
+      if (name === 'goal-call') await q.evaluate(() => { const g = document.getElementById('goal'); if (!g || g.hidden || g.classList.contains('done') || !/Call now/.test(g.textContent)) window.__tipMiss = 'call step (' + (g ? g.textContent.trim().slice(0, 40) : 'none') + ')'; });
+      if (name === 'goal-call' && !(await q.evaluate(callMarked))) await q.evaluate(() => { window.__tipMiss = window.__tipMiss || 'goal mark on Call now'; });
       const f = path.join(dir, `${name}-${size}.png`); await shot(q, f, size);
       if (process.env.SHOT_PROBE) console.log(name, size, JSON.stringify(await q.evaluate(new Function('return (' + process.env.SHOT_PROBE + ')'))));
     }

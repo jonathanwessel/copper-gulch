@@ -366,6 +366,9 @@ export function firstInstitution(game) {
   // 2b: after the first contract the newcomer saved 10-12 minutes for 50K, its price then, with nothing new)
   const short = game.shared.purse.coins + 1e-9 < foundCost(game);
   if (cp && !cp.active && (!cp.filled || short) && cp.offers.length) return { id: 'next:contract', next: 'contract', text: 'Tap Map, then tap the Capital and take a contract', at: () => ({ el: '#mapBtn' }), done: () => false };
+  // while its coins are short the step is a save and its mark lies on the coins, as every other save's does; Map only
+  // once the building can be bought (Marks theme 4 item 5: Map marked while the step said 7 more minutes of saving)
+  if (short) return { id: 'next:institution', next: 'institution', text: 'Save coins for a building at the Capital', need: foundCost(game), at: () => ({ el: '#coins' }), done: () => false };
   return { id: 'next:institution', next: 'institution', text: 'Tap Map, then add a building to the Capital', need: foundCost(game), at: () => ({ el: '#mapBtn' }), done: () => false };
 }
 
@@ -579,7 +582,9 @@ export function nextStep(game) {
     return { id: 'next:' + s.id + ':nodes', next: s.id, inst, text: INST_WORDS.up(iname, verb, s.name), meter: g2 => [nodesHeld(g2, inst), n], post: ' upgrades', at: () => ({ el: '#mapBtn' }), done: () => false };
   }
   if (from.coins + 1e-9 < s.f.coins) return { id: 'next:' + s.id + ':coins', next: s.id, text: 'Save coins to ' + verb + ' ' + s.name, need: s.f.coins, at: () => ({ el: '#coins' }), done: () => false };
-  return { id: 'next:' + s.id + ':go', next: s.id, text: 'Tap Map, then tap ' + (s.id === 'capital' ? 'the Capital' : s.name) + (s.id === 'capital' ? ' to build it' : ' to start it'), at: () => ({ el: '#mapBtn' }), done: () => false };
+  // the Capital's step names its card's button, so it reads as a thing to build, not a place to visit (Marks theme 4
+  // item 6: "tap the Capital to build it" left a reader asking whether the Capital is what you build)
+  return { id: 'next:' + s.id + ':go', next: s.id, text: s.id === 'capital' ? 'Tap Map, tap the Capital, then tap Build the Capital' : 'Tap Map, then tap ' + s.name + ' to start it', at: () => ({ el: '#mapBtn' }), done: () => false };
 }
 
 /* Saving for a coin goal (clarity fix 2, PLAN.md M6a): a newcomer saw "136 / 500" for 20 minutes and spent every coin

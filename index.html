@@ -229,6 +229,11 @@ html.no3d body { background: var(--bg); }
 /* while the goal's mark lies on a button, that button is the loudest: every other lit button keeps its state and its
    dot but drops the gold (Marks theme 3 item 3: Perks shone gold beside "Tap Map", read as the next tap) */
 .hud.leadbtn .btn.on:not(.lead) { background: var(--panel-2); color: var(--ink); box-shadow: inset 2px 2px 0 var(--bevel), inset -2px -2px 0 #24170f, 2px 2px 0 var(--line); }
+/* the goal's button is filled in the mark's own white, so it is the brightest thing in the bar, louder than a red dot
+   beside it (Marks theme 4 item 1: a thin dashed outline lost to the dots on Goods and the back button). White, never
+   gold: gold is a switch that is on (review of 2026.11.23-8). A switch the goal names keeps its own look (Resume waves
+   is gold while waves are held) */
+.hud.leadbtn .btn.lead:not(.on):not([aria-pressed="true"]) { background: #fff8e6; color: #1d120c; box-shadow: inset 2px 2px 0 #ffffff, inset -2px -2px 0 #c9b893, 2px 2px 0 var(--line); }
 .goalmark.ontag::after { display: none; } /* on a tag the tag itself pulses: a ring round it read as an extra box (review of 2026.11.20-4) */
 .tag.goaltag { border-color: var(--gold); animation: goalTag 1.1s ease-in-out infinite; }
 @keyframes goalTag { 50% { border-color: #fff1b8; box-shadow: 0 0 0 2px rgba(255, 241, 184, .35), 2px 2px 0 rgba(22, 15, 11, .6); } } /* the border glows, the fill stays: a brown fill under dark text read as faded (review of 2026.11.20-6 shots) */
@@ -311,6 +316,8 @@ html.no3d body { background: var(--bg); }
 .tag.quiet.can .tl { color: var(--copper-hi); }
 .tag.quiet.can .tl::after { content: ""; display: inline-block; width: 6px; height: 5px; margin-left: 3px; background: currentColor; clip-path: polygon(50% 0, 100% 100%, 0 100%); vertical-align: 1px; }
 .tag.quiet.short .tl { box-shadow: inset 0 -2px 0 var(--bad); }
+/* a tower's level while a goal counts tower levels, green once it counts (Marks theme 4 item 4) */
+.tag.quiet.met .tl { color: #a8e69a; box-shadow: inset 0 -2px 0 var(--good); }
 .tag.goaltag { transition: opacity .2s; } .tag.goaltag.overfoe { opacity: .3; } /* the goal tag dims while raiders pass beside it, so it never reads as their label (clarity fix 8aa) */
 .tag.quiet { transition: opacity .15s; } .tag.quiet.overfoe { opacity: 0; } /* a raider under a level pill: the pill steps aside until it passes (review of 2026.11.20-5). On the tag, which has a layer of its own (will-change), so the fade is the compositor's work and paints nothing; on its text it cost 1.4-3.4 ms a frame in the Mesa (clarity fix 8aa) */
 html.flat .tags { position: absolute; inset: 64px 12px auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }

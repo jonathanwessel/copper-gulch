@@ -2318,7 +2318,11 @@ async function run() {
         // the pulse's ring shows the jam's whole reach once it is past its first fifth, never a ring inside the towers it
         // stopped (Marks theme 3 item 2: caught mid-grow at half its reach in radium-jam-phone), read off the drawn rings
         const { JAM } = await import(new URL('src/data/foes.js', location.href).href); out.ringShort = [];
+        // and a tower still jammed always stands inside a drawn ring (Marks theme 4 item 3: a Crossbow jammed by an
+        // earlier pulse wore its bubble outside the newest ring), from 0.2 sec on, read off the drawn rings
+        out.outside = 0;
         for (let i = 0; i < 24; i++) {
+          if (i >= 4) for (const sp of out.spots) { const tw = t.towers.find(x => x.spot === sp), o = v.battle.towers.get(sp); if (!tw || !o || D.jamLeft(tw) <= .1) continue; if (!v.battle.fx.some(f => f.kind === 'jamring' && f.mesh.visible && Math.hypot(f.mesh.position.x - o.obj.position.x, f.mesh.position.z - o.obj.position.z) <= f.mesh.scale.x + .05)) out.outside++; }
           for (const f of v.battle.fx) if (f.kind === 'jamring' && f.mesh.visible && f.age >= .2 && f.mesh.scale.x < (JAM.reach - .12) * .95) out.ringShort.push(+f.mesh.scale.x.toFixed(2));
           for (const f of v.battle.fx) if (f.kind === 'jamring' && f.mesh.visible) for (const s of out.spots) { const o = v.battle.towers.get(s); if (o && Math.hypot(f.mesh.position.x - o.obj.position.x, f.mesh.position.z - o.obj.position.z) < .3) out.towerRing++; }
           await wait(50);
@@ -2335,9 +2339,13 @@ async function run() {
           CG.play.openSpot(out.spots[0]); await wait(400);
           const rows = [...document.querySelectorAll('#card .statline, #card .statrow')].map(n => [...n.children].map(c => c.textContent).join(' '));
           out.row = rows.find(x => x.startsWith('Jammed')) || null; out.first = rows[0];
+          // no Shots row while jammed, the Jammed row takes its place (Marks theme 4 item 3: "Shots 239 a minute" under
+          // Jammed read as firing, and "None while jammed" said the jam twice)
+          out.shots = rows.find(x => x.startsWith('Shots')) || null;
           // the jam ends: the row goes (the card repaints with the tower's state)
           t.towers.forEach(x => { x.jamT = 0; }); t.waves.foes.forEach(f => { f.jamCd = 99; }); await wait(700);
           out.after = [...document.querySelectorAll('#card .statline, #card .statrow')].some(n => n.textContent.startsWith('Jammed'));
+          out.shotsAfter = [...document.querySelectorAll('#card .statline, #card .statrow')].map(n => [...n.children].map(c => c.textContent).join(' ')).find(x => x.startsWith('Shots')) || null;
           CG.play.close();
         }
         // a real tap on the frozen Jammer opens its card with its effect
@@ -2365,6 +2373,9 @@ async function run() {
         if (!r.row || !/^Jammed Fires again in [1-3] sec$/.test(r.row)) bad.push(name + ': the jammed tower\'s card has no Jammed row ' + JSON.stringify(r.row));
         if (r.first !== r.row) bad.push(name + ': the Jammed row is not the card\'s first ' + JSON.stringify(r.first));
         if (r.after) bad.push(name + ': the Jammed row stayed after the jam ended');
+        if (r.shots !== null) bad.push(name + ': a jammed tower shows a Shots row under Jammed ' + JSON.stringify(r.shots));
+        if (!/^Shots [0-9]+ a minute$/.test(r.shotsAfter || '')) bad.push(name + ': the Shots row after the jam ' + JSON.stringify(r.shotsAfter));
+        if (r.outside) bad.push(name + ': a jammed tower stood outside every drawn ring (' + r.outside + ' samples)');
       }
       if (r.headCast) bad.push(name + ': a Tesla Coil\'s head casts a shadow (' + r.headCast + ' parts)');
       if (!r.card || !r.card.open || r.card.name !== 'Jammer' || !r.card.fx.includes('Jams towers for 3 sec, every 6 sec') || r.card.jamLines !== 1) bad.push(name + ': a tap on the Jammer did not open its card with its effect ' + JSON.stringify(r.card));

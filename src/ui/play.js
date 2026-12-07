@@ -584,7 +584,10 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     if (st.sky) line('Aims at', 'Airships first');
     if (st.sharp) line('Aims at', 'The toughest raider');
     if (st.boss > 1) { const b = bossWords('{boss}'); line('Against ' + b, st.boss === 2 ? 'Twice the damage' : st.boss + ' times the damage'); }
-    line('Shots', shotsWord(st.rate), 'rate'); line('Range', reachWord(st.range, st.minRange), 'range');
+    // a jammed tower fires none: the Jammed row at the top takes the Shots row's place until it fires again (Marks theme
+    // 4 item 3: "Shots 239 a minute" under Jammed read as still firing, and "None while jammed" under it said the jam
+    // twice). One row in, one row out, so the card keeps its height
+    if (!(jamLeft(t) > 0)) line('Shots', shotsWord(st.rate), 'rate'); line('Range', reachWord(st.range, st.minRange), 'range');
     if (st.splash) line('Blast', blastWord(st.splash), 'splash');
     if (st.slow) line('Slows raiders', Math.round(st.slow * 100) + '%');
     if (st.fire) line('Burning ground', 'slows and hurts');
@@ -1058,6 +1061,29 @@ export function mountPlay(root, game, viewApi, shell = {}) {
       const tw = towerAt(town, i), txt = (isPit(town, i) ? 'Mortar pit ' : 'Spot ') + (i + 1) + ' · ' + (tw ? TOWERS[tw.kind].name + ' ' + tw.level : 'empty');
       t.hidden = false; if (t.textContent !== txt) t.textContent = txt;
     });
+    else {
+      // a goal that counts tower levels: every tower shows its level in a small quiet pill over its head, green once it
+      // counts, so the towers the goal's count means can be seen (Marks theme 4 item 4: "Upgrade 5 towers to level 8.
+      // 0 / 5" with one tower ringed and no level on any tower). Only while such a goal is on the strip (quiet labels)
+      const need = towerGoalUp() && goalCur.lv;
+      spotTags.forEach((t, i) => {
+        const tw = need ? towerAt(town, i) : null, p = tw && openId !== 'spot:' + i ? viewApi.projectSpot(i) : null;
+        if (!p || p.x < 0 || p.x > viewW) { if (!t.hidden) t.hidden = true; return; }
+        let tl = t.firstChild;
+        if (!tl || tl.nodeType !== 1) { t.textContent = ''; tl = el('span', 'tl'); t.append(tl); t.classList.add('quiet', 'lvpill'); }
+        const txt = String(tw.level), met = tw.level >= need;
+        if (tl.textContent !== txt) { tl.textContent = txt; if (t.offsetWidth) tagSize.set(t, [t.offsetWidth, t.offsetHeight]); }
+        if (t.classList.contains('met') !== met) t.classList.toggle('met', met);
+        const al = TOWERS[tw.kind].name + ', level ' + tw.level; if (t.title !== al) { t.title = al; t.setAttribute('aria-label', al); }
+        const [tw0, th] = tagSize.get(t) || [32, 32], l = p.x - tw0 / 2, r = p.x + tw0 / 2, tp = p.y - th;
+        // never under a top bar, the strip, a card or a sheet, as a building's pill
+        if (coverBoxes && coverBoxes.some(c => !c.n.hidden && l < c.r && r > c.l && tp < c.b && p.y > c.t)) { if (!t.hidden) t.hidden = true; return; }
+        if (t.hidden) t.hidden = false;
+        const tr = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -100%)`; if (tagTr.get(t) !== tr) { tagTr.set(t, tr); t.style.transform = tr; }
+        const over = !!(foes && foes.length && foes.some(f => Math.abs(f.x - p.x) < tw0 / 2 + 14 && f.y > tp - 14 && f.y < p.y + 18));
+        if (t.classList.contains('overfoe') !== over) t.classList.toggle('overfoe', over);
+      });
+    }
     // the To arms clock paints every frame, as its sheet's does, so the two never show different seconds (clarity fix
     // 8m: "Ready in 4:09" on the button beside "Ready again in 4:10" on the card, painted 0.2 and 0.25 s apart)
     if (!armsBtn.hidden) paintArms();
