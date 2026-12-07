@@ -1,0 +1,18 @@
+/* The Convention (GDD.md, The Convention; PLAN.md M7, the top layer part 2a). The next place after Radium Springs: once
+   Radium Springs stands and the empire holds `deeds` deeds, the player can call it. It starts the whole empire over in
+   Dry Creek and pays Legacy, which is kept for good.
+   deeds:    the deeds held that offer it (45: the active bot's Radium charter at its wave 113 makes them at 23.0-23.4 h,
+             after the game's last new thing at 21.4-22.3 h; 40 came at about 21 h, while Radium still had research to do)
+   town:     the town that must stand before it is offered
+   perDeeds: 1 Legacy for every this many deeds held at the call (4 at 45)
+   income:   each Legacy adds this share to the coins earned in every town, added up as deeds are (4 Legacy is 100%
+             more; stacked at first, 144% beside 4 x 25% read as a mistake in the fresh-eyes read of 2026.12.07-3)
+   start:    where the new life starts */
+export const CONVENTION = {
+  deeds: 45,
+  town: 'radium',
+  perDeeds: 10,
+  income: .25,
+  start: 'drycreek',
+  name: 'the Convention',
+};

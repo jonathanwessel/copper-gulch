@@ -14,6 +14,7 @@ import { stocksOpen, shareTowns, held, shareBonus, buyPrice, sellPrice, buyBlock
 import { STOCKS, NEWS } from '../data/stocks.js';
 import { LAWS } from '../data/laws.js';
 import { lawsShown, openLaws, lawPicked, pickLaw, pickBlock, nextLaw } from '../core/laws.js';
+import { conventionOffered } from '../core/convention.js';
 import { fmt, haveWords, priceOver } from './format.js';
 import { span, clock } from './sheets.js';
 
@@ -71,6 +72,8 @@ function confirmTap(b, ask, go) {
 }
 
 /* The card's body. sig() changes when a contract is taken, done or dropped (then the card builds a new one). */
+/* The Capital card's line once the Convention is offered. */
+export const CONVENTION_READY = 'The Convention is ready. Go to a town, tap Perks, then tap Call the Convention.';
 export function capitalPanel(game, { changed = () => {}, toast = () => {}, influence = false } = {}) {
   const c = capitalOf(game), box = el('div', 'capital');
   const inf = el('div', 'stat static'), infN = el('b');
@@ -88,6 +91,9 @@ export function capitalPanel(game, { changed = () => {}, toast = () => {}, influ
     b.addEventListener('click', () => { if (tab !== id) { tab = id; changed(); } });
     tabs.append(b); tabBtn[id] = b;
   }
+  // once the Convention is offered, one line above the tabs says where its call is (M7, the top layer part 2a3; on the
+  // Contracts tab under the tabs it read as a contract note, fresh-eyes read of 2026.12.07-3)
+  if (conventionOffered(game)) { const p = el('p', 'uses', CONVENTION_READY); p.id = 'capConvention'; p.style.marginBottom = '8px'; box.append(p); }
   box.append(tabs);
   // the label's gold dot on the tab that wants the player, from the label's own source (theme 3a: the dot was never
   // explained, since the card opened on a running contract while the Buildings tab had Influence to spend)

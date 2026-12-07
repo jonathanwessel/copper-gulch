@@ -6,7 +6,7 @@
 import { GOALS } from '../data/goals.js';
 
 import { LAWS } from '../data/laws.js';
-export const SAVE_VERSION = 37;
+export const SAVE_VERSION = 38;
 
 /* MIGRATIONS[n] turns a version-n save into version n+1. Version 0 is the bare game object with no wrapper. */
 export const MIGRATIONS = {
@@ -297,6 +297,15 @@ export const MIGRATIONS = {
       if (t && Math.max(t.bestWave || 0, t.record || 0) >= law.opens.wave && !l.seen.includes(law.id)) l.seen.push(law.id);
     }
     return { ...s, v: 37, game: g };
+  },
+  // v38: the Convention and its Legacy (M7, the top layer part 2a2, src/core/convention.js). No save before this version
+  // has called it, so it holds no Legacy; a save already past the offer is told it at its first step (offered false).
+  37: s => {
+    const g = s.game || {};
+    g.shared = g.shared || {};
+    const l = g.shared.legacy = g.shared.legacy || {};
+    l.held = l.held || 0; l.calls = l.calls || 0; l.offered = !!l.offered; l.last = l.last || null;
+    return { ...s, v: 38, game: g };
   },
 };
 

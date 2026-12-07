@@ -4,10 +4,11 @@
 // it, its map label has no red dot, and there the strip asks for upgrades first. Also: a goal held back by its locked
 // lot asks for the level that opens it, so the strip is never blank while a place still has goals (it was blank for
 // 6-9 minutes at a time once Silver Falls stood).
+import { CONVENTION } from '../src/data/convention.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame } from '../src/core/setup.js';
-import { goalNow, RESUME_WALL, RESUME_LOST, WALL_WAIT, WALL_UPS, wallCost, meterWords } from '../src/core/goals.js';
+import { goalNow, climbStep, RESUME_WALL, RESUME_LOST, WALL_WAIT, WALL_UPS, wallCost, meterWords } from '../src/core/goals.js';
 import { fall, atWall, setHold, buildTower, upgradeTower, fitsSpot } from '../src/core/defense.js';
 import { unlocked } from '../src/core/economy.js';
 import { needsYou, siteState, capitalCalls, capitalCall, mapCalls } from '../src/core/map.js';
@@ -130,13 +131,18 @@ test('with every goal done and no place left to open, the strip names the next m
   const g = empire('w7');
   for (const x of GOALS) g.shared.goals.done[x.id] = true;
   g.go('falls'); g.towns.falls.bestWave = 53;
-  const s = goalNow(g);
+  // with Radium Springs open, the Convention is the next place (M7 part 2a2), until the deeds for it are held
+  assert.equal(goalNow(g).id, 'next:convention:there');
+  g.shared.charter.deeds = CONVENTION.deeds;
+  assert.equal(goalNow(g).id, 'convention:call', 'then its call');
+  // the climb mark itself, the strip's last step (once Radium Springs stands the Convention's steps come before it)
+  const s = climbStep(g, g.town);
   assert.equal(s.text, 'Reach wave 60 in Silver Falls');
   assert.deepEqual(s.meter(g), [53, 60]);
   g.go('drycreek');
   // every place is open here, so the newest town is the last town in TOWN_ORDER (Thunder Mesa since 2026.11.26-5)
   const newest = TOWN_ORDER.filter(id => TOWNS[id].kind !== 'outpost').pop();
-  assert.equal(goalNow(g).text, 'Tap Map, then tap ' + TOWNS[newest].name, 'a won outpost sends you to the newest town');
+  assert.equal(climbStep(g, g.town).text, 'Tap Map, then tap ' + TOWNS[newest].name, 'a won outpost sends you to the newest town');
 });
 
 // a few Crossbows in a town, paid from a full purse

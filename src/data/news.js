@@ -3,6 +3,14 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.07-3',
+    lines: [
+      'Once Radium Springs stands, the goal leads to the Convention. It opens when you hold 45 deeds.',
+      'Call the Convention in Perks. You start over in Dry Creek with one outpost, and you get Legacy you keep forever.',
+      'Each Legacy gives you 25% more coins in every town.',
+    ],
+  },
+  {
     v: '2026.12.07-2',
     lines: [
       'While a goal asks for tower levels, a tower you can upgrade now shows a small up arrow by its level.',

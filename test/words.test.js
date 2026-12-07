@@ -40,7 +40,7 @@ test('the words on screen today', async () => {
   assert.deepEqual([1.5, 1.1, .9].map(moreWord), ['50% more', '10% more', '10% less']);
   assert.deepEqual([boomWords(1.6, '1:11'), boomWords(.6, '0:30')], ['Price up for 1:11 more', 'Price down for 0:30 more']);
   // clarity fix 9: the Perks sheet's two plain lines
-  assert.deepEqual(charterWords('Copper Gulch'), { keep: 'Copper Gulch starts over at wave 1 with no buildings, goods or research. You keep your coins, your deeds and your other towns.', deed: 'Each deed gives you 25% more coins in every town, forever.' });
+  assert.deepEqual(charterWords('Copper Gulch'), { keep: 'Copper Gulch starts over at wave 1 with no buildings, goods or research. You keep your coins, your deeds and your other towns.', deed: 'Each deed gives you 25% more coins in every town.' });
   for (const v of Object.values(charterWords('Iron Ridge'))) assert.deepEqual(textIssues(v), [], v);
   // the review of 2026.11.22-12: the tower that hits a raider hardest is a labeled row, a crashed price says it once
   assert.equal(BEST_LABEL, 'Weak to'); // clarity fix 8d: a fact about the raider, not a pick of towers

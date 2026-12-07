@@ -15,7 +15,7 @@
 // Prints a table per seed and "ok" or the misses.
 import { newGame } from '../src/core/setup.js';
 import { GOALS } from '../src/data/goals.js';
-import { goalNow, goalContext } from '../src/core/goals.js';
+import { goalNow, goalContext, WALL_UPS } from '../src/core/goals.js';
 import { build, cost, unlocked, missing, output, uses, buildingsOf, isOutpost, gridOf, onGrid, isGrid } from '../src/core/economy.js';
 import { price as marketPrice } from '../src/core/market.js';
 import { RUSH, rushOf, setHold, bestFactor, oldGround, buildTower, upgradeTower, towerCost, towerStats, canPay, towerAt, towerOpen, fitsSpot, roadOf, isPit, callEarly, bossWave, wavesOf, lanesOf, airWave, forkNext, forkOf, hurtFactor, foeStatus, bossKind } from '../src/core/defense.js';
@@ -27,6 +27,7 @@ import { itemsOf, researchBlock, researchCost, startResearch, researchLevel } fr
 import { RESEARCH as RESEARCH_DATA } from '../src/data/research.js';
 import { canHire, hireCost, hireForeman, setForeman, foremanWait, nextGain, wanted, importShort } from '../src/core/foremen.js';
 import { deedsFor, deedsHeld, signCharter, pickPerk, perkState } from '../src/core/charter.js';
+import { conventionOffered } from '../src/core/convention.js';
 import { PERKS } from '../src/data/perks.js';
 import { FOES, WAVE_TYPES } from '../src/data/foes.js';
 import { TOWNS, TOWN_ORDER, laneDefs } from '../src/data/towns/index.js';
@@ -948,8 +949,9 @@ export function capitalPick(g, out, now, others) {
     if (!r.savingNow && !r.wallSave && Math.round(t.t) % 60 === 0) tendTowns(g2, t, out.tended ||= []);
   };
 }
-export function empire(seed, strategy = 'active', { ridgeMinutes = RIDGE_MINUTES, gulchMinutes = GULCH_MINUTES, capital = false, falls = false, mesa = false, laws = null } = {}) {
-  const g = newGame('balance-' + seed), goals = {}, now = () => g.stats.steps * .25;
+export function empire(seed, strategy = 'active', { ridgeMinutes = RIDGE_MINUTES, gulchMinutes = GULCH_MINUTES, capital = false, falls = false, mesa = false, laws = null, game = null } = {}) {
+  // game: a game already started in Dry Creek (tools/conv-life.js: the second life after a Convention), else a new one
+  const g = game || newGame('balance-' + seed), goals = {}, now = () => g.stats.steps * .25;
   const off = g.bus.on('goal:done', e => { goals[e.id] = now(); });
   const out = { dc: null, gulch: null, found: null, ph: null, ridge: null, game: g, goals, imports: null, era: {}, strategy: laws || strategy }; // laws: the strategy whose law picks it makes (the shares-first player plays as active)
   // the Ridge era's firsts (ERA_FIRSTS, the Silver Falls floor box, 2026-11-24): when each first happens, in play time
@@ -1275,20 +1277,38 @@ export function toRadium(seed, g, strategy, out, now, { log = null, saveMinutes 
       const ids = itemsOf(x).filter(id => !researchBlock(x, id) && researchCost(x, id) <= g2.shared.purse.coins * .1).sort((a, b) => researchCost(x, a) - researchCost(x, b));
       if (ids.length) startResearch(g2, x, ids[0]);
     }
-    // convDeeds (the long-run bot, M7 part 2a1): once the deeds held and what Radium's charter pays make the
-    // Convention's count, sign that charter (the charter the strip asks for, as for a town's deeds) and stop at the offer
-    if (convDeeds && !out.conv && deedsHeld(g2) + deedsFor(t) >= convDeeds) {
+    // convDeeds (the long-run bot, M7 part 2a1): sign the charter the goal strip asks for toward the Convention (its
+    // real step since part 2a2, src/core/goals.js conventionStep, read through goalNow as a player reads the strip) and
+    // stop at the offer. convDeeds must be the game's own count (CONVENTION.deeds): the strip asks for no other.
+    const cs = convDeeds && !out.conv ? goalNow(g2, false) : null;
+    // a town held at its wall elsewhere comes first on the strip ("Tap Map, Silver Falls, then upgrade its towers"), as
+    // it does for a player: the late bot follows it once a minute, its WALL_UPS cheapest upgrades and Resume waves (seed
+    // 3 of part 2a2's first run sat under wall:falls from Radium's first hour and never saw the Convention's step)
+    if (late && cs && cs.id.startsWith('wall:') && Math.round(t.t) % 60 === 0) {
+      const x = g2.towns[cs.id.slice(5)];
+      for (let k = 0; x && k < WALL_UPS; k++) {
+        const ups = x.towers.map(y => ({ y, c: towerCost(x, y.kind, y.level).coins })).filter(u => u.c <= g2.shared.purse.coins * .5).sort((a, b) => a.c - b.c);
+        if (!ups.some(u => upgradeTower(g2, x, u.y.spot) || upgradeTower(g2, x, u.y.spot, 'a'))) break;
+      }
+      if (x && x.waves.hold) setHold(g2, x, false);
+      (out.walls ||= []).push([Math.round(now()), x && x.id]);
+    }
+    if (cs && cs.next === 'convention' && cs.charter && g2.towns[cs.charter]) {
+      const x = g2.towns[cs.charter];
       // research levels still to do in every town at the offer: the era's last new things (the late probe's only new
       // things after 15 h were Radium's research levels), so 0 means the offer came after the last of them
       const left = Object.values(g2.towns).reduce((n, x) => n + itemsOf(x).reduce((m, id) => m + Math.max(0, RESEARCH_DATA[id].max - researchLevel(x, id)), 0), 0);
-      const wave = t.bestWave, paid = signCharter(g2, t);
-      out.conv = { at: now(), wave, paid, left,deeds: deedsHeld(g2), coins: Math.round(g2.shared.purse.coins), all: Math.round(r.all || 0) };
+      const wave = x.bestWave, paid = signCharter(g2, x);
+      if (!conventionOffered(g2)) throw new Error('the strip asked for a charter that did not bring the Convention: ' + x.id + ' paid ' + paid);
+      out.conv = { at: now(), wave, paid, left, town: x.id, deeds: deedsHeld(g2), coins: Math.round(g2.shared.purse.coins), all: Math.round(r.all || 0) };
       out.convSnap = encode(g2, 0);
     }
     if (late && now() >= hour * 3600) {
       const fresh = out.rNew.length - lastNew; lastNew = out.rNew.length;
       const pays = Object.values(g2.towns).reduce((n, x) => n + deedsFor(x), 0);
-      const row = [hour, Math.round(g2.town.coins), Math.round(r.all || 0), t.bestWave, deedsHeld(g2), deedsFor(t), pays, fresh];
+      // the strip's step as a player reads it (M7 part 2a2: seed 3 never got the Convention's charter step)
+      const gl = goalNow(g2, false);
+      const row = [hour, Math.round(g2.town.coins), Math.round(r.all || 0), t.bestWave, deedsHeld(g2), deedsFor(t), pays, fresh, gl ? gl.id : '-'];
       (out.rLate ||= []).push(row); if (log) log(row, true); hour++;
     }
   } });

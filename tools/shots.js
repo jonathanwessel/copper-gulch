@@ -561,6 +561,48 @@ const MESA = [
   // the Perks sheet in Silver Falls with three of its shares held: its charter says they sell first
   ['shares-perks', async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); CG.mapui.close(); CG.flyTo('falls'); for (let i = 0; i < 150 && !(CG.town && !CG.map && CG.game.active === 'falls' && CG.town.frames > 3); i++) await wait(100); CG.coach.dismiss(); CG.coach.wake(false); const g = CG.game; g.shared.charter.offered = true; CG.play.openPerks(); await wait(400); const l = document.getElementById('charterShares'); if (!l || l.hidden || !/Signing sells your 3 shares in Silver Falls for/.test(l.textContent)) window.__tipMiss = 'the charter shares line'; }],
 ];
+// The Convention (M7, the top layer part 2a3), from a real game at its offer: the long-run bot's seed 1 just after it
+// signed Radium Springs' charter for its 45th deed (tools/radium-road.js --conv 45, .checks/conv-snap-1.json kept as
+// tools/fixtures/conv-offer.json). Its explainer, the strip's call step, the Perks sheet's Convention and its second tap,
+// the Capital card's line, then the call itself (the page reloads into Dry Creek) and the new life's Income with Legacy.
+// Each fails the shot when what it shows is missing.
+const CONV = [
+  ['conv-tip', async () => { const wait = ms => new Promise(r => setTimeout(r, ms));
+    const n = document.getElementById('newsOk'); if (n) n.click();
+    for (let i = 0; i < 150 && !(window.CG && CG.game && CG.town && CG.play && CG.town.frames > 3); i++) await wait(100);
+    const g = CG.game, { setHold } = await import('./src/core/defense.js'); for (const t of Object.values(g.towns)) if (t.waves && t.waves.hold) setHold(g, t, false);
+    for (const t of Object.values(g.towns)) if (t.lost) t.lost.away = false;
+    CG.coach.skipAll(); delete g.shared.seen.convention; g.cardAt = null; CG.coach.wake(); // the bot's game saw no card, so every other one is marked seen first
+    for (let i = 0; i < 80 && CG.coach.current !== 'convention'; i++) await wait(100);
+    if (CG.coach.current !== 'convention') window.__tipMiss = 'the Convention card'; }],
+  ['conv-strip', async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); CG.coach.dismiss(); CG.coach.wake(false); await wait(600);
+    const gl = document.getElementById('goal'); if (!gl || gl.hidden || !/Tap Perks, then tap Call\sthe\sConvention/.test(gl.textContent)) window.__tipMiss = 'the call step (' + (gl ? gl.textContent.trim().slice(0, 60) : 'none') + ')'; }],
+  ['conv-perks', async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); CG.play.openPerks(); await wait(500);
+    const sec = document.getElementById('conventionSec'), b = document.getElementById('callConvention'), rows = document.getElementById('legacyRows');
+    if (!sec || !b || b.textContent !== 'Call the Convention' || !rows || !/After\scalling\s*100% more coins/.test(rows.textContent) || !/Call now and get 4 Legacy/.test(sec.textContent) || !/At\s50\sdeeds/.test(sec.textContent)) { window.__tipMiss = 'the Convention section'; return; }
+    // the Call button whole inside the sheet as it shows (never under its edge)
+    const sh = document.getElementById('sheet').getBoundingClientRect(), q = b.getBoundingClientRect();
+    if (q.top < sh.top || q.bottom > sh.bottom || q.left < sh.left || q.right > sh.right) window.__tipMiss = 'Call the Convention off the sheet'; }],
+  ['conv-confirm', async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); const b = document.getElementById('callConvention'); b.click(); await wait(200);
+    if (b.textContent !== 'Tap again to call' || CG.game.shared.legacy.held) window.__tipMiss = 'the second tap'; }],
+  ['conv-capital', async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); CG.play.sheets.close(); CG.openMap(); for (let i = 0; i < 60 && !(CG.mapui && CG.map && CG.map.frames > 10); i++) await wait(100);
+    CG.mapui.openSite('capital'); await wait(800); const p = document.getElementById('capConvention'); if (!p || !/The Convention is ready/.test(p.textContent)) window.__tipMiss = 'the Capital line'; }],
+  // the call: two taps on a fresh sheet, after this scene returns (the page reloads into the new life)
+  ['conv-call', async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); CG.flyTo('radium'); for (let i = 0; i < 100 && !(!CG.map && CG.town && CG.game.active === 'radium' && CG.town.frames > 3); i++) await wait(100);
+    CG.coach.dismiss(); CG.play.openPerks(); await wait(400);
+    setTimeout(() => { const b = document.getElementById('callConvention'); if (!b) return; b.click(); setTimeout(() => b.click(), 150); }, 50); }],
+  ['conv-new', async () => { const wait = ms => new Promise(r => setTimeout(r, ms));
+    for (let i = 0; i < 150 && !(window.CG && CG.game && CG.town && CG.play && CG.town.frames > 3); i++) await wait(100);
+    const n = document.getElementById('newsOk'); if (n) n.click();
+    const g = CG.game, b = localStorage.getItem('cg-save-backup');
+    if (g.active !== 'drycreek' || (g.shared.legacy || {}).held !== 4 || !b || JSON.parse(b).game.shared.charter.deeds < 45) { window.__tipMiss = 'the new life (' + g.active + ', Legacy ' + (g.shared.legacy || {}).held + ', backup ' + !!b + ')'; return; }
+    // the new life's card (Your Legacy), then the Income it points at
+    CG.coach.skipAll(); delete g.shared.seen.legacy; g.cardAt = null; CG.coach.wake(); for (let i = 0; i < 60 && CG.coach.current !== 'legacy'; i++) await wait(100);
+    if (CG.coach.current !== 'legacy') { window.__tipMiss = 'the Legacy card'; return; } }],
+  ['conv-income', async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); const g = CG.game;
+    g.shared.purse.coins += 1; for (let i = 0; i < 40; i++) { g.step(); } CG.coach.dismiss(); CG.coach.wake(false); CG.play.openIncome(); await wait(600);
+    const sh = document.getElementById('sheet'); if (!sh || !/Legacy\s*100% more/.test(sh.textContent)) window.__tipMiss = 'Legacy on Income (' + (sh ? sh.textContent.replace(/\s+/g, ' ').slice(0, 120) : 'none') + ')'; }],
+];
 // Radium Springs (M6b, Radium Springs part 1a): its map card in sight, founding it, its fissure, its buildings at a few
 // levels, the Tube Works card with its import and its power line, and the map with it open. A real late empire: the
 // active bot's game an hour into Thunder Mesa (tools/fixtures/mesa-hour.json, tools/radium-probe.js on seed 1's
@@ -716,7 +758,7 @@ const RADIUM = [
   }],
 ];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const ONLY = process.argv[3]; // optional: only this run (gulch, outpost, ridge, falls, mesa or radium)
+const ONLY = process.argv[3]; // optional: only this run (gulch, outpost, ridge, falls, mesa, conv or radium)
 
 fs.mkdirSync(dir, { recursive: true });
 const srv = await start(0), b = await chromium.launch(), wrote = [], errs = [];
@@ -1098,6 +1140,22 @@ try {
       for (let i = 0; i < 100 && !(await r.evaluate(() => !!(window.CG && CG.ready))); i++) await sleep(100);
       for (const [name, go] of MESA) {
         await r.evaluate(go); await sleep(name === 'mesa' || name === 'mesa-sight' ? 3000 : name.endsWith('-entry') ? 3500 : name.endsWith('-fight') ? 7000 : 1200);
+        if (process.env.SHOT_NAMES && !process.env.SHOT_NAMES.split(',').includes(name)) continue; // as in the Gulch run
+        const f = path.join(dir, `${name}-${size}.png`); await shot(r, f, size);
+        if (process.env.SHOT_PROBE) console.log(name, size, JSON.stringify(await r.evaluate(new Function('return (' + process.env.SHOT_PROBE + ')'))));
+      }
+      await r.close();
+    }
+    if (!ONLY || ONLY === 'conv') {
+      const r = await watch(await b.newPage({ viewport: { width, height } }), size);
+      await r.goto(srv.url + 'version.json');
+      await r.evaluate(save => { localStorage.clear(); const s = JSON.parse(save); s.at = Date.now(); localStorage.setItem('cg-save', JSON.stringify(s)); }, fs.readFileSync(new URL('./fixtures/conv-offer.json', import.meta.url), 'utf8'));
+      await r.goto(srv.url + '?coach=off#play');
+      for (let i = 0; i < 100 && !(await r.evaluate(() => !!(window.CG && CG.ready))); i++) await sleep(100);
+      for (const [name, go] of CONV) {
+        await r.evaluate(go); await sleep(name === 'conv-call' ? 4000 : name === 'conv-capital' ? 1500 : 1200);
+        // the call reloads the page: wait for the new life to be up before its scene runs
+        if (name === 'conv-call') { for (let i = 0; i < 150; i++) { let up = false; try { up = await r.evaluate(() => !!(window.CG && CG.ready && CG.game && CG.game.active === 'drycreek')); } catch (e) { up = false; } if (up) break; await sleep(100); } continue; }
         if (process.env.SHOT_NAMES && !process.env.SHOT_NAMES.split(',').includes(name)) continue; // as in the Gulch run
         const f = path.join(dir, `${name}-${size}.png`); await shot(r, f, size);
         if (process.env.SHOT_PROBE) console.log(name, size, JSON.stringify(await r.evaluate(new Function('return (' + process.env.SHOT_PROBE + ')'))));

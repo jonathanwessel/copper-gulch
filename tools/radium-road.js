@@ -207,7 +207,7 @@ if (arg('seed') == null) {
     shares: !process.argv.includes('--noshares'),
     // --trace: what the strip shows in Radium Springs each minute, for the bot (held off) and for a player (held on)
     trace: process.argv.includes('--trace') ? (g2, t, r) => { const a = goalNow(g2, false), b = goalNow(g2, true), gb = goalBuilding(g2, t); console.log(`  radium ${Math.round((t.t - g2.towns.radium.t + t.t) / 60)}: coins ${k(t.coins)}, a minute ${k(r.all || 0)}, bot strip ${a ? a.text : '-'} | player strip ${b ? b.text : '-'} | goal building ${gb ? gb.town.id + ' ' + gb.id : '-'}, wave ${t.wave}${t.waves.hold ? ' held' : ''}`); } : null, maxMinutes: hours ? now() / 60 + hours * 60 : undefined, saveMinutes: arg('save') == null ? undefined : +arg('save'),
-    log: ([h, purse, all, best, uni, deeds, pays, fresh], late) => late ? console.log(`  ${h} h in Radium: purse ${k(purse)}, ${k(all)} a minute, Radium best wave ${best}, deeds held ${uni}, Radium's charter pays ${deeds}, every charter pays ${pays}, ${fresh} new`) : console.log(`  ${h} h: purse ${k(purse)}, ${k(all)} a minute, Mesa best wave ${best}, University ${uni}, deeds ${deeds}, the Mesa's charter pays ${pays}, ${fresh} new`),
+    log: ([h, purse, all, best, uni, deeds, pays, fresh, strip], late) => late ? console.log(`  ${h} h in Radium: purse ${k(purse)}, ${k(all)} a minute, Radium best wave ${best}, deeds held ${uni}, Radium's charter pays ${deeds}, every charter pays ${pays}, ${fresh} new, strip ${strip}`) : console.log(`  ${h} h: purse ${k(purse)}, ${k(all)} a minute, Mesa best wave ${best}, University ${uni}, deeds ${deeds}, the Mesa's charter pays ${pays}, ${fresh} new`),
   });
   const byHour = {};
   for (const [at, what] of out.rNew) (byHour[Math.floor(at / 3600)] ||= []).push(what);

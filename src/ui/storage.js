@@ -3,6 +3,7 @@
      slot 1: cg-save (the key the single autosave used before slots, so those saves stay slot 1)
      slot 2, 3: cg-save-2, cg-save-3
      cg-slot: the slot in play.
+     cg-save-backup: the game just before the Convention (backupSave).
    Every function takes the storage as an optional last argument, so the tests can pass a stand-in. */
 import { encode, decode } from '../core/save.js';
 
@@ -31,6 +32,16 @@ export function writeSave(game, n = activeSlot(), store = ls(), at = Date.now())
   try { store.setItem(slotKey(n), encode(game, at)); return true; } catch (e) { return false; }
 }
 export function clearSave(n = activeSlot(), store = ls()) { try { store.removeItem(slotKey(n)); } catch (e) { /* private mode */ } }
+
+/* The backup slot (M7, the top layer part 2a2): the game as it stood just before the Convention starts the empire over,
+   one copy, written over by the next call, so a call never loses the game it ended. It is never loaded by itself. */
+export const BACKUP_KEY = 'cg-save-backup';
+export function backupSave(game, store = ls(), at = Date.now()) {
+  try { store.setItem(BACKUP_KEY, encode(game, at)); return true; } catch (e) { return false; }
+}
+export function readBackup(store = ls()) {
+  try { const s = store && store.getItem(BACKUP_KEY); return s ? decode(s) : null; } catch (e) { return null; }
+}
 
 /* What a slot holds, for the slot list: { n, empty, damaged, town, wave, coins, at }. */
 export function slotSummary(n, store = ls()) {

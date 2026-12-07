@@ -18,7 +18,10 @@ import { capitalOpen, capitalNext as capitalAhead } from './capital.js';
 import { treeOf, foundCost, founded as instFounded } from './tree.js';
 import { TOWNS, TOWN_ORDER } from '../data/towns/index.js';
 import { stallOf, makerOf } from './stall.js';
-import { deedsFor, charterOffered } from './charter.js';
+import { deedsFor, deedParts, charterOffered } from './charter.js';
+import { DEEDS } from '../data/perks.js';
+import { CONVENTION } from '../data/convention.js';
+import { conventionOffered } from './convention.js';
 
 /* What a goal reads: a small view of one town. */
 export function goalContext(game, town) {
@@ -225,6 +228,10 @@ export function goalNow(game, held = true) {
   // a town that has waited at its wall long enough, with the coins for its upgrades (WALL_WAIT), not from an outpost still being won
   const trip = held && !(isOutpost(town) && !town.won) && wallStep(game, true);
   if (trip) return trip;
+  // the Convention's call, once offered, before the towers a charter asks back: the charter that brought it was signed
+  // for it (the conv snaps: Radium Springs, just signed, asked for its Tesla Coils back for hours with the call held)
+  const call = conventionOffered(game) && conventionStep(game, town);
+  if (call) return call;
   const again = rebuildStep(game, town);
   if (again) return again;
   const fed = feedStep(game, town);
@@ -245,7 +252,30 @@ export function goalNow(game, held = true) {
   // Not before the Capital: right after the Ridge the strip counts the Gulch's waves to it, as the bots were tuned on
   if (fill && !shut) return stepFor(game, town, fill);
   const nx = nextStep(game), outpost = nx && nx.next !== 'capital' && nx.next !== 'institution' && nx.next !== 'contract' ? playStep(game, true) : null;
-  return firstInstitution(game) || deadStep(game, town) || outpost || nx || playStep(game) || shut || wallStep(game) || climbStep(game, town);
+  return firstInstitution(game) || deadStep(game, town) || outpost || nx || playStep(game) || shut || wallStep(game) || conventionStep(game, town) || climbStep(game, town);
+}
+
+/* The Convention as the empire's next place (M7, the top layer part 2a2; GDD.md, The Convention): once Radium Springs
+   stands, with every goal done and nothing else to open, the strip leads to it with deeds as have / need, as it leads
+   to a town. While a charter would make up every deed still short, the step asks for it (charterStep, Radium Springs'
+   at about its wave 113); before that it counts Radium Springs' waves to the wave its charter pays the rest at, with
+   the coins the town earned so far (the wave falls by 5 as its coins pay one more deed). It comes after a town's own
+   locked lot and its wall, which the late game still has to do, and never in an outpost being won. Once the deeds are
+   held it asks for the call on Perks (M7 part 2a3), in Radium Springs or any town with a Perks button. */
+export function conventionStep(game, town) {
+  const home = game.towns[CONVENTION.town], need = CONVENTION.deeds, have = deedsOf(game);
+  if (!home || (town && isOutpost(town) && !town.won)) return null;
+  if (have >= need) {
+    if (town && !isOutpost(town)) return { id: 'convention:call', next: 'convention', text: 'Tap Perks, then tap Call the Convention', at: () => ({ el: '#perksBtn' }), done: () => false };
+    return { id: 'convention:there', next: 'convention', away: true, text: 'Tap Map, ' + TOWNS[CONVENTION.town].name + ', then call the Convention in Perks', at: () => ({ el: game.back === CONVENTION.town ? '#backBtn' : '#mapBtn', go: CONVENTION.town }), done: () => false };
+  }
+  const target = { id: 'convention', name: CONVENTION.name, f: { from: CONVENTION.town, deeds: need, convention: true } };
+  const ch = charterStep(game, target);
+  if (ch) return { ...ch, next: 'convention' };
+  const p = deedParts(home), wave = DEEDS.wave + (Math.max(1, need - have - p.coins) - 1) * DEEDS.waveStep;
+  const name = TOWNS[CONVENTION.town].name, best = g2 => (g2.towns[CONVENTION.town] || home).bestWave || 0;
+  if (game.active !== CONVENTION.town) return { id: 'next:convention:there', next: 'convention', away: true, text: 'Tap Map, ' + name + ', then reach wave ' + wave + ' there to call ' + CONVENTION.name, at: () => ({ el: game.back === CONVENTION.town ? '#backBtn' : '#mapBtn', go: CONVENTION.town }), done: () => false };
+  return { id: 'next:convention:wave', next: 'convention', text: 'Reach wave ' + wave + ' in ' + name + ' to call ' + CONVENTION.name, meter: g2 => [best(g2), wave], pre: 'wave ', meterTown: CONVENTION.town, done: () => false };
 }
 
 /* With every goal done and no place left to open (the end of the content so far), the town in play's next mark of ten
@@ -521,7 +551,9 @@ export function charterAsk(game, target) {
     if (!t || isOutpost(t)) continue;
     const n = deedsFor(t);
     if (n < 1) continue;
-    const free = !t.charters && !(target && target.f.from === id);
+    // toward the Convention only a charter that makes up every deed still short is asked for: a free one would reset a
+    // town the late game plays for a deed or two, and the strip would ask for each town in turn (M7 part 2a2)
+    const free = !t.charters && !(target && target.f.from === id) && !(target && target.f.convention);
     if (!free && !(short > 0 && n >= short)) continue;
     if (!pick || n > pick.n || (n === pick.n && id === game.active)) pick = { town: t, n };
   }

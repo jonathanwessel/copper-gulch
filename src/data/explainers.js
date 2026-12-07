@@ -274,7 +274,7 @@ export const EXPLAINERS = [
   {
     id: 'charter', covers: ['system:charter'],
     title: 'Your charter',
-    text: 'Tap Perks, then Sign the charter. Your town starts over at wave 1, but your coins stay. You get deeds you keep forever. Each deed gives you more coins.',
+    text: 'Tap Perks, then Sign the charter. Your town starts over at wave 1, but your coins stay. You get deeds that stay with you. Each deed gives you more coins.',
     when: h => h.offered && !h.outpost, at: () => ({ el: '#perksBtn' }),
   },
   {
@@ -416,6 +416,20 @@ export const EXPLAINERS = [
     title: 'Laws',
     text: 'Tap Map, then Capital, then Laws. Each law makes one thing better and one thing worse in every town. You cannot change a law once you pick it.',
     when: h => h.lawsCall && h.t > 3, at: () => ({ el: '#mapBtn' }),
+  },
+  // the Convention (M7, the top layer part 2a): once Radium Springs stands and the empire holds its deeds; its Call is on Perks
+  {
+    id: 'convention', covers: ['system:convention'],
+    title: 'The Convention',
+    text: 'Tap Perks, then tap Call the Convention. You start over in Dry Creek with no other towns, coins or deeds. You get Legacy you keep forever. Each Legacy gives you 25% more coins in every town.',
+    when: h => h.convention && !h.outpost && h.t > 3, at: () => ({ el: '#perksBtn' }),
+  },
+  // the new life's first card after a call (fresh-eyes read of 2026.12.07-3: Dry Creek with 21 coins and no word of what happened)
+  {
+    id: 'legacy', covers: ['legacy'],
+    title: 'Your Legacy',
+    text: 'You called the Convention. Your empire starts over here in Dry Creek. Your Legacy gives you more coins in every town. Tap your coins at the top to see it.',
+    when: h => h.legacy > 0 && h.t > 2, at: () => ({ el: '#coins' }),
   },
   {
     id: 'automation', covers: ['system:automation'],

@@ -12,7 +12,9 @@ import { goodStall, stallWords } from '../core/stall.js';
 import { explainBox, unitText } from './explain.js';
 import { encode } from '../core/save.js';
 import { loadGame } from '../core/setup.js';
-import { SLOTS, activeSlot, slotSummary, importText, clearSave } from './storage.js';
+import { SLOTS, activeSlot, slotSummary, importText, clearSave, backupSave } from './storage.js';
+import { conventionOffered, callConvention, legacyFor, legacyHeld, legacyMul, nextLegacyDeeds } from '../core/convention.js';
+import { CONVENTION } from '../data/convention.js';
 import { installButton } from './install.js';
 import { checkUpdates } from './update.js';
 import { GAME_VERSION } from '../version.js';
@@ -827,7 +829,7 @@ export const slotWords = (s, live) => (TOWN_NAMES[s.town] || 'Town') + ' · Wave
 /* The Charter's two plain lines on the Perks sheet (clarity fix 9): what signing takes and keeps, then what a deed does. */
 export const charterWords = name => ({
   keep: name + ' starts over at wave 1 with no buildings, goods or research. You keep your coins, your deeds and your other towns.',
-  deed: 'Each deed gives you ' + Math.round(DEEDS.income * 100) + '% more coins in every town, forever.',
+  deed: 'Each deed gives you ' + Math.round(DEEDS.income * 100) + '% more coins in every town.',
 });
 /* What a charter does to the town's shares (Market depth part 3a), only while the player holds some: they sell first,
    at today's price. */
@@ -835,12 +837,37 @@ export const charterShares = (game, town) => {
   const n = game.shared.stocks ? held(game, town.id) : 0;
   return n ? 'Signing sells your ' + n + (n === 1 ? ' share' : ' shares') + ' in ' + town.def.name + ' for ' + fmt(n * sellPrice(game, town)) + ' coins.' : '';
 };
+/* The Convention's plain lines on the Perks sheet (M7, the top layer part 2a3): what calling it starts over and keeps,
+   then what a Legacy does. */
+export const conventionWords = () => ({
+  reset: 'You start over in Dry Creek with one outpost. Your other towns, coins, deeds, perks, laws and shares are gone.',
+  keep: 'You keep your Legacy forever. Deeds come back as you sign charters again.',
+  legacy: 'Each Legacy gives you ' + Math.round(CONVENTION.income * 100) + '% more coins in every town.',
+});
+/* "144% more coins": what Legacy held gives, as one share more than the coins without it. */
+export const legacyMore = n => Math.round((legacyMul(n) - 1) * 100) + '% more coins';
 /* The Perks sheet. ctx: { game, town, leave } where leave('charter') saves and reloads into the new charter. */
 export function perksSheet(ctx) {
   const { game, town, leave } = ctx;
   const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
   return body => {
     const sec = (name, ...kids) => { const s = el('div', 'sec'); s.append(el('h3', null, name), ...kids); body.append(s); return s; };
+    // the Convention first, once it is offered (M7, the top layer part 2a3): what it starts over and keeps, what it pays
+    // now and at the next 10 deeds, and Call with a second tap (the save is backed up before the call)
+    if (conventionOffered(game)) {
+      const cw = conventionWords(), call = btn('Call the Convention', 'btn small primary', 'callConvention');
+      confirmTap(call, 'Tap again to call', () => { backupSave(game); if (callConvention(game) > 0) leave('convention'); });
+      const pay = legacyFor(game), have = legacyHeld(game);
+      const r = el('div', 'row signrow'); r.append(el('small', 'pairhead', 'Call now and get ' + pay + ' Legacy'), call);
+      const rows = el('div', 'explain why'); rows.id = 'legacyRows';
+      const add = (l, v) => { const x = el('div'); x.append(el('span', null, l), el('b', null, v)); rows.append(x); return x; };
+      if (have) add('You have', have + ' Legacy · ' + legacyMore(have));
+      // the Legacy count is beside the button, so on a first call the row says only what it gives (never one fact twice)
+      add('After calling', (have ? (pay + have) + ' Legacy · ' : '') + legacyMore(pay + have));
+      const nx = el('p', 'uses', 'At ' + nextLegacyDeeds(game) + ' deeds you get 1 more Legacy.'); nx.id = 'legacyNext';
+      const s = sec('Convention · All your towns', el('p', 'uses', cw.reset), el('p', 'uses', cw.keep), el('p', 'uses', cw.legacy), r, rows, nx);
+      s.id = 'conventionSec';
+    }
     // the charter (the perk pairs follow the deeds without a heading of their own: the sheet is called Perks)
     // short rows, not sentences (review of 2026.11.20-5: the deed lines were dense prose), and a button the size of the others
     const now = el('p', 'uses'), sign = btn('Sign the charter', 'btn small primary', 'signCharter');
