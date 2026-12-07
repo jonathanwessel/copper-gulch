@@ -12,6 +12,8 @@ import { capitalCalls } from '../core/map.js';
 import { treeOf, founded, nodesOf, nextNode, nodeCost, foundCost, foundBlock, nodeBlock, foundInstitution, buyNode, influenceFor, instShown } from '../core/tree.js';
 import { stocksOpen, shareTowns, held, shareBonus, buyPrice, sellPrice, buyBlock, buyShare, sellShares, newsNow } from '../core/stocks.js';
 import { STOCKS, NEWS } from '../data/stocks.js';
+import { LAWS } from '../data/laws.js';
+import { lawsShown, openLaws, lawPicked, pickLaw, pickBlock, nextLaw } from '../core/laws.js';
 import { fmt, haveWords, priceOver } from './format.js';
 import { span, clock } from './sheets.js';
 
@@ -77,9 +79,11 @@ export function capitalPanel(game, { changed = () => {}, toast = () => {}, influ
   const tabs = el('div', 'captabs'), tabBtn = {};
   // the Shares tab once the Stock Exchange stands (Market depth part 3a)
   if (tab === 'shares' && !stocksOpen(game)) tab = 'contracts';
-  const TABS = [['contracts', 'Contracts'], ['institutions', 'Buildings'], ...(stocksOpen(game) ? [['shares', 'Shares']] : [])];
+  // the Laws tab once the first pair of laws opens (M7, the top layer part 1)
+  if (tab === 'laws' && !lawsShown(game)) tab = 'contracts';
+  const TABS = [['contracts', 'Contracts'], ['institutions', 'Buildings'], ...(stocksOpen(game) ? [['shares', 'Shares']] : []), ...(lawsShown(game) ? [['laws', 'Laws']] : [])];
   for (const [id, label] of TABS) {
-    const b = el('button', 'btn small', label); b.id = { contracts: 'capTabContracts', institutions: 'capTabInst', shares: 'capTabShares' }[id];
+    const b = el('button', 'btn small', label); b.id = { contracts: 'capTabContracts', institutions: 'capTabInst', shares: 'capTabShares', laws: 'capTabLaws' }[id];
     b.setAttribute('aria-pressed', String(tab === id));
     b.addEventListener('click', () => { if (tab !== id) { tab = id; changed(); } });
     tabs.append(b); tabBtn[id] = b;
@@ -87,7 +91,7 @@ export function capitalPanel(game, { changed = () => {}, toast = () => {}, influ
   box.append(tabs);
   // the label's gold dot on the tab that wants the player, from the label's own source (theme 3a: the dot was never
   // explained, since the card opened on a running contract while the Buildings tab had Influence to spend)
-  const dots = () => { const k = capitalCalls(game); for (const [id, on] of [['contracts', k.contracts], ['institutions', k.buildings]]) { const b = tabBtn[id]; if (b.classList.contains('dot') !== on) b.classList.toggle('dot', on); b.classList.add('gold'); } };
+  const dots = () => { const k = capitalCalls(game); for (const [id, on] of [['contracts', k.contracts], ['institutions', k.buildings], ['laws', !!k.laws]]) { const b = tabBtn[id]; if (!b) continue; if (b.classList.contains('dot') !== on) b.classList.toggle('dot', on); b.classList.add('gold'); } };
   const live = [dots];
   const paint = () => { setText(infN, influenceWords(c.influence)); for (const f of live) f(); };
   const treeSig = () => treeOf(game).founded.join(',') + ':' + INSTITUTIONS.map(i => nodesOf(game, i.id)).join(',');
@@ -95,6 +99,11 @@ export function capitalPanel(game, { changed = () => {}, toast = () => {}, influ
     box.append(institutions(game, live, changed, toast));
     paint();
     return { el: box, paint, sig: () => 'i|' + treeSig() };
+  }
+  if (tab === 'laws') {
+    box.append(lawsList(game, live, changed, toast));
+    paint();
+    return { el: box, paint, sig: () => 'l|' + openLaws(game).map(l => l.id + (lawPicked(game, l.id) || '')).join(',') };
   }
   if (tab === 'shares') {
     box.append(sharesList(game, live, changed));
@@ -233,6 +242,47 @@ function sharesList(game, live, changed) {
     });
   }
   box.append(list);
+  return box;
+}
+
+/* The Laws tab (M7, the top layer part 1): each open pair under its name, its two sides with what each does, and Pick
+   (a second tap picks, since a pick stays). A picked pair shows its law with Picked, and the other side dimmed. Under
+   them, what opens the next pair and the best wave so far there. */
+export const nextLawWords = game => {
+  const n = nextLaw(game), t = n && game.towns[n.town];
+  if (!n) return '';
+  return 'Beat wave ' + n.wave + ' in ' + townName(n.town) + ' to open the next pair of laws.' + (t ? ' Your best there is wave ' + (t.bestWave || 0) + '.' : '');
+};
+/* The toast when a later pair of laws opens (the 'laws:open' event): the first pair has its tip card instead, so it
+   gets no toast (a card and a toast would say it twice). On the map the Capital is in view, so it starts there. */
+export const lawOpenToast = (e, onMap = false) => (e.pair === LAWS[0].id ? '' : 'A new law is open. ' + (onMap ? 'Tap Capital, then Laws.' : 'Tap Map, then Capital, then Laws.'));
+function lawsList(game, live, changed, toast) {
+  const box = el('div', 'laws'), list = el('div', 'goods research');
+  // where a law acts and that a pick is for good, the two facts the fresh eyes of 2026.12.06-3 missed on the tab
+  box.append(el('p', 'uses', 'Laws act in every town and outpost. You cannot change a law once you pick it.'));
+  for (const law of openLaws(game)) {
+    list.append(el('h3', '', law.name));
+    const picked = lawPicked(game, law.id);
+    for (const s of ['a', 'b']) {
+      const side = law[s], row = el('div', 'option'), txt = el('div');
+      row.dataset.law = law.id + ':' + s;
+      txt.append(el('b', '', side.name), el('span', '', side.about));
+      row.append(txt);
+      if (picked === s) { row.classList.add('running'); row.append(el('i', 'lbl picked', 'Picked')); }
+      else if (picked) row.classList.add('off');
+      else {
+        const b = el('button', 'btn small build', 'Pick'); b.dataset.lawPick = law.id + ':' + s;
+        // the first tap brings the other side into view, so both are seen before the pick (a landscape card scrolls)
+        confirmTap(b, () => { const o = list.querySelector('[data-law="' + law.id + ':' + (s === 'a' ? 'b' : 'a') + '"]'); if (o && o.scrollIntoView) o.scrollIntoView({ block: 'nearest' }); return 'Tap again'; }, () => { if (!pickBlock(game, law.id, s) && pickLaw(game, law.id, s)) { toast(side.name + ' is the law now.', 4000); changed(); } });
+        row.append(b);
+      }
+      list.append(row);
+    }
+  }
+  box.append(list);
+  const next = el('p', 'uses'); next.id = 'lawNext';
+  box.append(next);
+  live.push(() => { const w = nextLawWords(game); setText(next, w); next.hidden = !w; });
   return box;
 }
 

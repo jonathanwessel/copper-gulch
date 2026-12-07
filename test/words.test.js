@@ -301,3 +301,15 @@ test('an Airfield upgrade under way says what was sent, not what you have (one n
   assert.equal(upLine(g({ id: 'planes', level: 1, got: {} }), 'payload'), 'Level 1 after More planes');
   assert.equal(upLine(g(null), 'payload'), 'Level 1');
 });
+
+test('the laws words (M7, the top layer part 1)', async () => {
+  const { nextLawWords, lawOpenToast } = await import('../src/ui/capital.js');
+  const { LAWS } = await import('../src/data/laws.js');
+  assert.deepEqual(LAWS.map(l => [l.a.name, l.b.name]), [['Free Market', 'Planned Economy'], ['Militia', 'Standing Army'], ['Open Borders', 'Protectionism']]);
+  assert.equal(lawOpenToast({ pair: 'trade' }), '');
+  assert.equal(lawOpenToast({ pair: 'army' }), 'A new law is open. Tap Map, then Capital, then Laws.');
+  assert.equal(lawOpenToast({ pair: 'army' }, true), 'A new law is open. Tap Capital, then Laws.');
+  const g = { towns: { mesa: { bestWave: 14 } }, shared: { capital: { open: true }, laws: { picked: {}, seen: [] } } };
+  assert.equal(nextLawWords(g), 'Beat wave 20 in Thunder Mesa to open the next pair of laws. Your best there is wave 14.');
+  for (const l of LAWS) for (const s of ['a', 'b']) assert.deepEqual(textIssues(l[s].about), [], l[s].about);
+});

@@ -3,6 +3,14 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.06-3',
+    lines: [
+      'New at the Capital, laws. Once Thunder Mesa beats wave 20, tap Map, then Capital, then Laws.',
+      'Each law helps every town one way and costs it another. Pick one from each pair.',
+      'Another pair of laws opens at Thunder Mesa waves 30 and 40.',
+    ],
+  },
+  {
     v: '2026.12.06-2',
     lines: [
       'When raiders beat a town, its card on the map now says to upgrade a tower and try again.',

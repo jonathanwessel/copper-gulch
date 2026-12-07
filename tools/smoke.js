@@ -2629,6 +2629,26 @@ async function run() {
           await page.evaluate(() => document.querySelector('#mapCard [data-share-buy="gulch"]').click()); await sleep(300);
         }
       }
+      // laws (M7, the top layer part 1): Thunder Mesa at wave 60 opens every pair; the Laws tab has its dot, six rows with
+      // Pick, a first tap arms and a second picks, the pick is a named source on the stat, and the other side dims
+      const lw = await page.evaluate(async () => {
+        const b = document.getElementById('capTabLaws');
+        if (!b) return { tab: false };
+        const dot = b.classList.contains('dot');
+        b.click(); await new Promise(r => setTimeout(r, 500));
+        return { tab: true, dot, rows: document.querySelectorAll('#mapCard [data-law]').length, picks: document.querySelectorAll('#mapCard [data-law-pick]').length, text: document.getElementById('mapCard').textContent };
+      });
+      if (!lw.tab || !lw.dot || lw.rows !== 6 || lw.picks !== 6 || !/Laws act in every town and outpost\. You cannot change a law once you pick it\./.test(lw.text) || !/Free Market ?Goods sell for [0-9]+% more\. Towers, buildings and research cost [0-9]+% more\./.test(lw.text)) bad.push('the Laws tab is wrong ' + JSON.stringify({ ...lw, text: (lw.text || '').slice(0, 240) }));
+      else {
+        bad.push(...(await check(page)).map(b => 'laws: ' + b));
+        const p0 = await page.evaluate(() => CG.game.towns.gulch.mods.factor('price'));
+        await page.evaluate(() => document.querySelector('#mapCard [data-law-pick="trade:a"]').click()); await sleep(200);
+        const armed = await page.evaluate(() => ({ picked: CG.game.shared.laws.picked.trade || null, label: document.querySelector('#mapCard [data-law-pick="trade:a"]').textContent }));
+        await page.evaluate(() => document.querySelector('#mapCard [data-law-pick="trade:a"]').click()); await sleep(500);
+        const done = await page.evaluate(async () => ({ want: (await import('./src/data/laws.js')).LAW.trade.a.effects.find(e => e.stat === 'price').mul, picked: CG.game.shared.laws.picked.trade, f: CG.game.towns.gulch.mods.factor('price'), row: document.querySelector('#mapCard [data-law="trade:a"]').textContent, off: document.querySelector('#mapCard [data-law="trade:b"]').classList.contains('off'), picks: document.querySelectorAll('#mapCard [data-law-pick]').length }));
+        if (armed.picked || armed.label !== 'Tap again' || done.picked !== 'a' || Math.abs(done.f / p0 - done.want) > 1e-9 || !/Picked/.test(done.row) || !done.off || done.picks !== 4) bad.push('Pick did not work ' + JSON.stringify({ armed, done, p0 }));
+        bad.push(...(await check(page)).map(b => 'a law picked: ' + b));
+      }
       bad.push(...errs);
       console.log('shares ' + name, bad.length ? 'FAIL ' + bad.join('; ') : 'ok');
       failed += bad.length ? 1 : 0;

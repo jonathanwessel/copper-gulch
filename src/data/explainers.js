@@ -410,6 +410,13 @@ export const EXPLAINERS = [
     text: 'News moves the share price of one town for a few minutes. Good news makes it go up. Bad news makes it go down. Tap Map, then Capital, then Shares to see the prices.',
     when: h => h.shareNews && h.t > 3, at: () => ({ el: '#mapBtn' }),
   },
+  // laws (M7, the top layer part 1), after the news card so the news shot's wait for it is not taken by this one: the pairs open at Thunder Mesa's waves 20, 30 and 40
+  {
+    id: 'laws', covers: ['system:laws', 'laws:open'],
+    title: 'Laws',
+    text: 'Tap Map, then Capital, then Laws. Each law makes one thing better and one thing worse in every town. You cannot change a law once you pick it.',
+    when: h => h.lawsCall && h.t > 3, at: () => ({ el: '#mapBtn' }),
+  },
   {
     id: 'automation', covers: ['system:automation'],
     title: 'Automation',

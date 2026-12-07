@@ -240,10 +240,10 @@ test('a town at its wall counts its upgrades on its map label, as the strip does
 test('the Capital calls on the tab that wants the player, and its label dot is any of them', () => {
   const g = empire('w-cap');
   g.shared.capital.open = false;
-  assert.deepEqual(capitalCalls(g), { contracts: false, buildings: false }, 'not built: no tab calls');
+  assert.deepEqual(capitalCalls(g), { contracts: false, buildings: false, laws: false }, 'not built: no tab calls');
   g.shared.capital.open = true;
   const c = capitalCalls(g), cap = g.shared.capital;
-  assert.equal(capitalCall(g), c.contracts || c.buildings);
+  assert.equal(capitalCall(g), c.contracts || c.buildings || c.laws);
   assert.equal(c.contracts, !cap.active, 'no contract running: Contracts calls');
   if (!cap.active && cap.offers && cap.offers[0]) {
     takeContract(g, cap.offers[0].id);

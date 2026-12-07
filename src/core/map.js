@@ -6,6 +6,7 @@
      mapRoutes(game)       links { from, to, goods } that have carried goods
      FlowMeter             samples coins earned and goods moved, by simulated time, into rates per second
      wagonsFor(rate)       how many wagons a route shows and how fast they roll */
+import { lawsCall } from './laws.js';
 import { TOWNS, TOWN_ORDER } from '../data/towns/index.js';
 import { SITES, CAPITAL } from '../data/empire.js';
 import { BUILDINGS } from '../data/buildings.js';
@@ -52,8 +53,9 @@ export const mapCalls = game => nextTowns(game).some(n => n.ready) || canFoundCa
 /* What the built Capital waits on, by its card's tab: no contract running (Contracts) or a building or upgrade the
    Influence can pay for (Buildings). One source for the label's gold dot and the tabs' dots (theme 3a: the gold dot on
    the Capital's label was never explained, since its card opened on a running contract with nothing calling). */
-export const capitalCalls = game => { const open = capitalOpen(game); return { contracts: open && !game.shared.capital.active, buildings: open && treeCalls(game) }; };
-export const capitalCall = game => { const c = capitalCalls(game); return c.contracts || c.buildings; };
+// laws: a pair of laws open with no pick yet (M7, the top layer part 1), the Laws tab's dot
+export const capitalCalls = game => { const open = capitalOpen(game); return { contracts: open && !game.shared.capital.active, buildings: open && treeCalls(game), laws: open && lawsCall(game) }; };
+export const capitalCall = game => { const c = capitalCalls(game); return c.contracts || c.buildings || c.laws; };
 
 /* [{ id, at: [x, z], open, outpost, capital }] in the order towns open, the Capital's site first. */
 export function mapSites(game) {

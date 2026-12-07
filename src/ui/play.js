@@ -43,7 +43,7 @@ import { trimBy } from './cardfoot.js';
 import { foeCard, jamWords } from './foe.js';
 import { bossBar } from './boss.js';
 import { workerCard } from './worker.js';
-import { contractDone, contractMissed, capitalSheet, capitalReadyWords, newsToast } from './capital.js';
+import { contractDone, contractMissed, capitalSheet, capitalReadyWords, newsToast, lawOpenToast } from './capital.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 import { fmt, fmtDmg, fmtLive, sellsFor, perSecond, madeWords, oneOf, vaultCount, haveWords, modeState, darkGood } from './format.js';
@@ -680,6 +680,8 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     // toast said it a second time over the map)
     // news on a town's shares (Market depth part 3b)
     game.bus.on('shares:news', e => { if (!game.catching) toast(newsToast(e), 4000, { kind: 'news' }); }),
+    // a later pair of laws opens (M7, the top layer part 1); the first has its tip card
+    game.bus.on('laws:open', e => { const w = lawOpenToast(e); if (w && !game.catching) toast(w, 5000, { kind: 'tomap' }); }),
     game.bus.on('capital:ready', e => { if (!game.catching && (game.shared.goals || {}).off) toast(capitalReadyWords(e), 5000); }),
     game.bus.on('order:done', e => { if (!game.catching) toast(orderDone(e, e.town === town.id), 4000); }),
     game.bus.on('order:miss', e => { if (!game.catching && !e.gaveUp) toast(orderMissed(e, e.town === town.id), 5000); }),

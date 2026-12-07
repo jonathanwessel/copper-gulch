@@ -43,6 +43,8 @@ import { INSTITUTIONS } from '../src/data/institutions.js';
 import { encode, decode } from '../src/core/save.js';
 import { shareRecord, sharesTick, shareSummary, stocksSave, shareWait } from './shares.js';
 import { loadGame } from '../src/core/setup.js';
+import { LAWS } from '../src/data/laws.js';
+import { lawOpen, lawPicked, pickLaw } from '../src/core/laws.js';
 
 const ARMS_BOT = !process.argv.includes('--noarms');
 const ORDERS_BOT = !process.argv.includes('--noorders');
@@ -898,10 +900,36 @@ export function playFalls(seed, g, strategy, minutes, out) {
    Empire tree upgrade it has the Influence for, keeps the other towns' foremen off while it saves (others), and tends
    the towns it is not playing (tendTowns). Out of empire() so a run from a saved game (tools/mesa-probe.js) plays the
    same way; out.capital is when the Capital was founded, in play time. Fills out.took and out.tree. */
+/* Laws (M7, the top layer part 1): the side of each pair each strategy picks the first step the pair is open, set from
+   tools/law-probe.js. '-' picks nothing. CG_LAWS="trade=a,army=b" sets the picks of every strategy in this process (the
+   probe's A/B). out.strategy names the strategy (the active player's when a tool leaves it out). */
+// From tools/law-probe.js on the final numbers and 6 seeds (.checks/law-probe-9.txt, 2026-12-06): each strategy takes
+// the side whose median over the seeds founded Radium Springs sooner. Trade is close to even for most (within 5 minutes;
+// a run's luck is up to 17), Militia is the swarm's by 15 minutes, Protectionism the economy player's by 19
+export const LAW_SIDES = {
+  // the active player's Borders is within the luck line (Protectionism 7 minutes sooner, median), and Protectionism's
+  // smaller bounties put the Airfield's planes at 27% of the Mesa's first hour against their 25% line (the planes box
+  // in PLAN.md M7 looks at why that gate sits close), so it takes Open Borders, decided in the open
+  active: { trade: 'a', army: 'b', borders: 'a' },
+  minmax: { trade: 'b', army: 'b', borders: 'a' },
+  swarm: { trade: 'a', army: 'a', borders: 'b' },
+  economy: { trade: 'b', army: 'b', borders: 'b' },
+  defense: { trade: 'a', army: 'b', borders: 'a' },
+  shares: { trade: 'a', army: 'b', borders: 'b' },
+};
+// CG_LAW_NUDGE: Free Market's price a thousandth higher, a change too small to matter, so two runs differ by luck alone
+// (tools/law-probe.js --luck)
+if (process.env.CG_LAW_NUDGE) LAWS[0].a.effects[0].mul *= 1.001;
+const LAW_ENV = Object.fromEntries((process.env.CG_LAWS || '').split(',').filter(Boolean).map(kv => kv.split('=')));
+export function pickLaws(g, strategy = 'active') {
+  const sides = { ...(LAW_SIDES[strategy] || LAW_SIDES.active), ...LAW_ENV };
+  for (const l of LAWS) if (!lawPicked(g, l.id) && lawOpen(g, l.id) && (sides[l.id] === 'a' || sides[l.id] === 'b')) pickLaw(g, l.id, sides[l.id]);
+}
 export function capitalPick(g, out, now, others) {
   const c = capitalOf(g), took = out.took ||= {}, takenAt = {}, tr = out.tree ||= { founded: [], nodes: [] }, at = () => now() - out.capital;
   const nextInst = () => TREE_ORDER.find(id => !founded(g, id));
   return (g2, t, r) => {
+    pickLaws(g, out.strategy);
     const stuck = c.active && c.offers.length && now() - (takenAt[c.active.id] ??= now()) > STUCK * 60 * c.active.minutes;
     if ((!c.active || stuck) && c.offers.length) {
       const fits = o => o.kind !== 'rush' || capSpare(g, g.towns[o.town], o.good) * o.time >= RUSH_ROOM * o.need;
@@ -919,10 +947,10 @@ export function capitalPick(g, out, now, others) {
     if (!r.savingNow && !r.wallSave && Math.round(t.t) % 60 === 0) tendTowns(g2, t, out.tended ||= []);
   };
 }
-export function empire(seed, strategy = 'active', { ridgeMinutes = RIDGE_MINUTES, gulchMinutes = GULCH_MINUTES, capital = false, falls = false, mesa = false } = {}) {
+export function empire(seed, strategy = 'active', { ridgeMinutes = RIDGE_MINUTES, gulchMinutes = GULCH_MINUTES, capital = false, falls = false, mesa = false, laws = null } = {}) {
   const g = newGame('balance-' + seed), goals = {}, now = () => g.stats.steps * .25;
   const off = g.bus.on('goal:done', e => { goals[e.id] = now(); });
-  const out = { dc: null, gulch: null, found: null, ph: null, ridge: null, game: g, goals, imports: null, era: {} };
+  const out = { dc: null, gulch: null, found: null, ph: null, ridge: null, game: g, goals, imports: null, era: {}, strategy: laws || strategy }; // laws: the strategy whose law picks it makes (the shares-first player plays as active)
   // the Ridge era's firsts (ERA_FIRSTS, the Silver Falls floor box, 2026-11-24): when each first happens, in play time
   if (falls) {
     const era = out.era;

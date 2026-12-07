@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { capitalPick, toRadium, RADIUM_PLAY, RADIUM_AT, SB_MAX } from './balance.js';
 import { SHARE_MOST, asStrategy } from './shares.js';
 import { loadGame } from '../src/core/setup.js';
+import { applyAllLaws } from '../src/core/laws.js';
 import { decode } from '../src/core/save.js';
 import { TOWNS } from '../src/data/towns/index.js';
 import { GOALS } from '../src/data/goals.js';
@@ -127,13 +128,16 @@ if (arg('seed') == null) {
   const snapFile = arg('from') || path.join('.checks', 'radium-snap-' + SEED + '.json');
   if (!fs.existsSync(snapFile)) { console.log(`seed ${SEED}: no ${snapFile} (run node tools/mesa-road.js first)`); process.exit(1); }
   const g = loadGame(decode(fs.readFileSync(snapFile, 'utf8')).game);
+  // CG_LAWS (tools/law-probe.js): the snap's own picks are cleared, so the laws it names are picked from here on (a
+  // snap kept after laws shipped holds the strategy's picks, and a pick stays)
+  if (process.env.CG_LAWS && g.shared.laws) { g.shared.laws.picked = {}; applyAllLaws(g); }
   const F = TOWNS.radium.found;
   for (const x of ['wave', 'coins', 'deeds']) if (arg(x) != null) F[x] = +arg(x);
   // --price rocketworks=2000000,radioworks=500000: try other building prices in this process only
   for (const kv of (arg('price') || '').split(',').filter(Boolean)) { const [id, v] = kv.split('='); BUILDINGS[id].cost = +v; }
   // --tune grounddmg=1.6: tools/balance.js tune(), in this process only (the fork gate's seen-red run)
   for (const kv of (arg('tune') || '').split(',').filter(Boolean)) { const [key, v] = kv.split('='); tune(key, +v); }
-  const now = () => g.stats.steps * .25, out = { capital: now() }, goals = {}, firsts = {};
+  const now = () => g.stats.steps * .25, out = { capital: now(), strategy: STRATEGY }, goals = {}, firsts = {};
   // the Tesla Coil's fork, judged once when the Mesa's first coil reaches FORK_LEVEL - 1 (FORK_SEEDS)
   let fork = null;
   const forkLook = () => {

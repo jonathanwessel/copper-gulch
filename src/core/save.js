@@ -5,7 +5,8 @@
 
 import { GOALS } from '../data/goals.js';
 
-export const SAVE_VERSION = 36;
+import { LAWS } from '../data/laws.js';
+export const SAVE_VERSION = 37;
 
 /* MIGRATIONS[n] turns a version-n save into version n+1. Version 0 is the bare game object with no wrapper. */
 export const MIGRATIONS = {
@@ -281,6 +282,21 @@ export const MIGRATIONS = {
     for (const f of ['held', 'rate', 'best', 'seen']) k[f] = k[f] || {};
     k.news = k.news || null;
     return { ...s, v: 36, game: g };
+  },
+  // v37: laws (M7, the top layer part 1, src/core/laws.js). No save before this version has picked one. A pair whose
+  // town and wave the save is already past opens at once and counts as told (seen), so an updated game gets every choice
+  // it is past with the Laws card once, not a toast for each pair at its first step.
+  36: s => {
+    const g = s.game || {};
+    g.shared = g.shared || {};
+    const l = g.shared.laws = g.shared.laws || {};
+    l.picked = l.picked || {}; l.seen = l.seen || [];
+    const towns = g.towns || {};
+    for (const law of LAWS) {
+      const t = towns[law.opens.town];
+      if (t && Math.max(t.bestWave || 0, t.record || 0) >= law.opens.wave && !l.seen.includes(law.id)) l.seen.push(law.id);
+    }
+    return { ...s, v: 37, game: g };
   },
 };
 

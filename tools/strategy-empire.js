@@ -25,7 +25,7 @@ if (argv.includes('--one')) {
   const { asStrategy } = await import('./shares.js'), [strat, first] = asStrategy(who);
   // on to Thunder Mesa too unless --nomesa (PLAN.md M6b, part 1c)
   const toMesa = !argv.includes('--nomesa');
-  const e = empire(seed, strat, { capital: true, falls: true, mesa: toMesa }), g = e.game, rt = g.towns.ridge;
+  const e = empire(seed, strat, { capital: true, falls: true, mesa: toMesa, laws: who }), g = e.game, rt = g.towns.ridge;
   // and on to Radium Springs from the Mesa's hour unless --noradium (Radium Springs part 1c): the active player's road
   // (toRadium) played the strategy's own way, stopped at RADIUM_STOP hours of play so a strategy that never gets there
   // costs a bounded run

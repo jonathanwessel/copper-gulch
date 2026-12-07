@@ -13,7 +13,7 @@ import { heart } from './heart.js';
 import { lostLine, lostToast, retryLine, retryStat } from './lost.js';
 import { capitalOpen, capitalOf, foundCapital } from '../core/capital.js';
 import { CAPITAL_DEF, CAPITAL_ABOUT } from '../data/capital.js';
-import { capitalPanel, contractDone, contractMissed, influenceWords, newsToast } from './capital.js';
+import { capitalPanel, contractDone, contractMissed, influenceWords, newsToast, lawOpenToast } from './capital.js';
 import { treeCalls, influence, nodeCost, founded as instFounded } from '../core/tree.js';
 import { charterAsk } from '../core/goals.js';
 import { retryState } from '../core/automation.js';
@@ -691,6 +691,8 @@ export function mountMap(root, game, view, shell) {
   const offMiss = game.bus.on('contract:miss', e => { if (!game.catching && shell.toast) shell.toast(contractMissed(e), 5000); });
   // news on a town's shares (Market depth part 3b)
   const offNews = game.bus.on('shares:news', e => { if (!game.catching && shell.toast) shell.toast(newsToast(e), 4000); });
+  // a later pair of laws opens (M7, the top layer part 1)
+  const offLaw = game.bus.on('laws:open', e => { const w = lawOpenToast(e, true); if (w && !game.catching && shell.toast) shell.toast(w, 5000); });
   const ui = el('section', 'play mapui'); ui.id = 'map-ui';
   const hud = el('header', 'hud');
   const title = el('div', 'townname', 'Map');
@@ -1187,6 +1189,6 @@ export function mountMap(root, game, view, shell) {
       }
       if (openId && acc === 0) { paintCard(); foot.tick(openId); } // with the badges, so a card and its label read the same rate (review of 2026.11.19-5: 2.5 beside +1.9/s)
     },
-    destroy() { offLost(); offDone(); offMiss(); offNews(); ui.remove(); },
+    destroy() { offLost(); offDone(); offMiss(); offNews(); offLaw(); ui.remove(); },
   };
 }
