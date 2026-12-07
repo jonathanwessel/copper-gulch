@@ -23,7 +23,8 @@ import { pointAt, dist } from '../src/core/path.js';
 import { BUILDINGS } from '../src/data/buildings.js';
 import { GOODS } from '../src/data/goods.js';
 import { TOWERS, PATHS, PATH_LEVEL, POISON_SECONDS, FORKS, FORK_LEVEL, EATS_ARMOR, HURT, BARRAGE, PUSH, SKY, GROUND } from '../src/data/towers.js';
-import { itemsOf, researchBlock, researchCost, startResearch } from '../src/core/research.js';
+import { itemsOf, researchBlock, researchCost, startResearch, researchLevel } from '../src/core/research.js';
+import { RESEARCH as RESEARCH_DATA } from '../src/data/research.js';
 import { canHire, hireCost, hireForeman, setForeman, foremanWait, nextGain, wanted, importShort } from '../src/core/foremen.js';
 import { deedsFor, deedsHeld, signCharter, pickPerk, perkState } from '../src/core/charter.js';
 import { PERKS } from '../src/data/perks.js';
@@ -1182,7 +1183,7 @@ export const RADIUM_SAVE_MINUTES = 30, RADIUM_MAX = 80 * 60, RADIUM_PLAY = 60;
    tools/radium-road.js: the active player founds it at 13.6-14.4 h on this build, after its Mesa charter at 13.0-13.8 h,
    and the Mesa era's last new thing comes at 18.7-19.5 h with nothing new from 20 h on (radium-road --block). */
 export const RADIUM_AT = [12, 17];
-export function toRadium(seed, g, strategy, out, now, { log = null, saveMinutes = RADIUM_SAVE_MINUTES, maxMinutes = RADIUM_MAX, block = false, playMinutes = RADIUM_PLAY, trace = null, shares = true, sharesFirst = false, late = false } = {}) {
+export function toRadium(seed, g, strategy, out, now, { log = null, saveMinutes = RADIUM_SAVE_MINUTES, maxMinutes = RADIUM_MAX, block = false, playMinutes = RADIUM_PLAY, trace = null, shares = true, sharesFirst = false, late = false, convDeeds = 0 } = {}) {
   // the active player parks the Radium save in shares (tools/shares.js, Market depth part 3c1); shares: false plays as before.
   // sharesFirst: the shares-first player (part 3c2a), who founds the Stock Exchange as soon as it is in sight and buys shares
   // with the coins no save waits for
@@ -1257,7 +1258,7 @@ export function toRadium(seed, g, strategy, out, now, { log = null, saveMinutes 
   // While the town saves for the strip's building (r.goalSave), the helpers that spend the purse wait too, as they do
   // for a town's save (PLAN.md, rule 60): the Rocket Works' 1.5M was never saved on 5 of 6 seeds, since tending the
   // other towns, the Airfield's upgrades and the imports spent it as it came (2026-11-30 trace).
-  out.radium = play(seed, playMinutes, strategy, null, { game: g, sign: false, goals: true, wait, tick: (g2, t, r) => {
+  out.radium = play(seed, playMinutes, strategy, null, { game: g, sign: false, goals: true, wait, until: convDeeds ? () => !!out.conv : null, tick: (g2, t, r) => {
     const rr = r.goalSave || r.shareSave ? Object.assign(Object.create(r), { savingNow: true, noInst: true }) : r;
     out.pick(g2, t, rr); fallsTick(t, imp);
     if (Math.round(t.t) % 60 === 0) { if (!r.goalSave) tendImports(g2, t, imp); allAt[Math.round((t.t - from) / 60)] = r.all || 0; if (trace) trace(g2, t, r); }
@@ -1265,6 +1266,25 @@ export function toRadium(seed, g, strategy, out, now, { log = null, saveMinutes 
     // in Radium Springs the shares are only counted: the parking is for the town's own save (part 3c1); the shares-first
     // player still buys with the coins no save waits for (part 3c2a; a goal save, r.goalSave, waits)
     shareTick(g2, t, Object.assign(Object.create(rr), { savingNow: false, goalSave: !!r.goalSave }));
+    // the long-run bot (late) also keeps every other town's lab busy once a minute, as a player with the purse of the
+    // late game does (the first Convention run found 43-49 research levels left in the Gulch, the Falls and the Mesa,
+    // open and cheap, since the bot researched only in the town in play): the cheapest level that can start, at most a
+    // tenth of the purse, never while the strip's building saves
+    if (late && !r.goalSave && Math.round(t.t) % 60 === 0) for (const x of Object.values(g2.towns)) {
+      if (x === t || x.lab) continue;
+      const ids = itemsOf(x).filter(id => !researchBlock(x, id) && researchCost(x, id) <= g2.shared.purse.coins * .1).sort((a, b) => researchCost(x, a) - researchCost(x, b));
+      if (ids.length) startResearch(g2, x, ids[0]);
+    }
+    // convDeeds (the long-run bot, M7 part 2a1): once the deeds held and what Radium's charter pays make the
+    // Convention's count, sign that charter (the charter the strip asks for, as for a town's deeds) and stop at the offer
+    if (convDeeds && !out.conv && deedsHeld(g2) + deedsFor(t) >= convDeeds) {
+      // research levels still to do in every town at the offer: the era's last new things (the late probe's only new
+      // things after 15 h were Radium's research levels), so 0 means the offer came after the last of them
+      const left = Object.values(g2.towns).reduce((n, x) => n + itemsOf(x).reduce((m, id) => m + Math.max(0, RESEARCH_DATA[id].max - researchLevel(x, id)), 0), 0);
+      const wave = t.bestWave, paid = signCharter(g2, t);
+      out.conv = { at: now(), wave, paid, left,deeds: deedsHeld(g2), coins: Math.round(g2.shared.purse.coins), all: Math.round(r.all || 0) };
+      out.convSnap = encode(g2, 0);
+    }
     if (late && now() >= hour * 3600) {
       const fresh = out.rNew.length - lastNew; lastNew = out.rNew.length;
       const pays = Object.values(g2.towns).reduce((n, x) => n + deedsFor(x), 0);

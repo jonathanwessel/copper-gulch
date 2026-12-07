@@ -52,6 +52,9 @@ const RADIUM_GOALS = GOALS.filter(x => (x.town === 'radium' || x.town === 'glowr
    the 4 finishes somewhere, and at least FORK_SEEDS seeds must have a coil reach it (a run with none judged is red, not
    quiet). */
 export const FORK_SEEDS = 4;
+/* The first Convention's window in hours of play (GDD.md, Pacing targets, decided 2026-12-07): where the new things end
+   (the last at 21-22 h on every seed of the late probe), not the 80-120 h written before the eras were built. */
+export const CONV_AT = [22, 30];
 
 if (arg('seed') == null) {
   const me = fileURLToPath(import.meta.url), t0 = Date.now(), pass = process.argv.slice(2);
@@ -116,6 +119,20 @@ if (arg('seed') == null) {
     if (!n) misses.push(`${p.name} with ${k.name} is the best pick on no Mesa pad on any seed`);
     // a finish best on FORK_CLOSE pads a seed or fewer is a close line, as a side is
     else if (n <= FORK_CLOSE * judged.length) close.push(`${p.name} with ${k.name} is the best pick on ${n} Mesa pads over ${judged.length} seeds`);
+  }
+  // the long-run bot (M7 part 2a1): the Convention offered inside CONV_AT on every seed, with the last new thing
+  if (arg('conv') != null) {
+    console.log('the Convention (seed | offered | deeds held | Radium wave at its charter | last new thing):');
+    for (const { seed, r } of runs) {
+      if (!r) continue;
+      const h = r.conv ? r.conv.at / 3600 : null;
+      console.log(`  ${seed} | ${h == null ? 'never' : h.toFixed(2) + ' h'} | ${r.conv ? r.conv.deeds : '-'} | ${r.conv ? r.conv.wave : '-'} | ${r.newLast ? (r.newLast[0] / 3600).toFixed(2) + ' h ' + r.newLast[1] : 'none'}`);
+      if (h == null || h < CONV_AT[0] || h > CONV_AT[1]) misses.push(`seed ${seed}: the Convention offered at ${h == null ? 'never' : h.toFixed(2) + ' h'} (want ${CONV_AT[0]}-${CONV_AT[1]} h)`);
+      else if (h < CONV_AT[0] * 1.05 || h > CONV_AT[1] * .95) close.push(`seed ${seed}: the Convention offered at ${h.toFixed(2)} h`);
+      // what the window's floor guards: the offer never comes while the era still has a new thing to show (the run stops
+      // at the offer, so this reads the research levels left in every town then, the era's last new things)
+      if (h != null && r.conv.left > 0) misses.push(`seed ${seed}: the Convention offered at ${h.toFixed(2)} h with ${r.conv.left} research levels still to do`);
+    }
   }
   for (const c of close) console.log('close ' + c);
   console.log((misses.length ? 'FAIL ' + misses.join('; ') : 'ok Radium Springs founded at ' + RADIUM_AT.join('-') + ' h on every seed, after the Airship Works, the Airfield and the Mesa charter, wave 10 at 7-9 min') + ` (${((Date.now() - t0) / 60000).toFixed(1)} min)`);
@@ -183,7 +200,9 @@ if (arg('seed') == null) {
   toRadium(SEED, g, STRAT, out, now, {
     block, sharesFirst: FIRST, playMinutes: +arg('play', RADIUM_PLAY),
     // --late: keep counting new things after the founding, and print a row each hour of Radium Springs (the Convention probe)
-    late: process.argv.includes('--late'),
+    late: process.argv.includes('--late') || arg('conv') != null,
+    // --conv N: the long-run bot (M7 part 2a1) signs Radium's charter once it makes N deeds held and stops at the offer
+    convDeeds: arg('conv') == null ? 0 : +arg('conv'),
     // --noshares: the player never founds the Stock Exchange or buys a share (the A/B of part 3c1)
     shares: !process.argv.includes('--noshares'),
     // --trace: what the strip shows in Radium Springs each minute, for the bot (held off) and for a player (held on)
@@ -209,5 +228,10 @@ if (arg('seed') == null) {
   if (out.gc) console.log(`  Glowrock won in ${out.gc.won == null ? 'never' : (out.gc.won / 60).toFixed(1) + ' min'}, breaches ${out.gc.breaches.join(',') || 'none'}, towers ${g.towns.glowrock.towers.map(t => t.kind[0] + t.level).join(' ')}`);
   console.log(fork ? `  the Tesla Coil's fork judged at ${(fork.at / 3600).toFixed(2)} h, Mesa wave ${fork.wave}: ${Object.entries(fork.won).map(([k, n]) => FORKS.tesla[k].name + ' ' + n).join(', ')}` : `  no Mesa Tesla Coil reached ${FORK_LEVEL - 1} before the end`);
     if (out.shareSum) { const x = out.shareSum; console.log(`  shares: Stock Exchange ${x.founded == null ? 'never founded' : 'founded at ' + (x.founded / 3600).toFixed(2) + ' h'}, ${x.buys} bought (${Object.entries(x.towns).map(([id, n]) => id + ' ' + n).join(', ') || 'none'}) from ${x.first == null ? '-' : (x.first / 3600).toFixed(2) + ' h'}, sold at ${x.sold == null ? '-' : (x.sold / 3600).toFixed(2) + ' h'}, most parked ${k(x.park)}, trades net ${k(x.net)}, the shares added ${k(x.added)} to income, ${(x.part * 100).toFixed(1)}% of the empire's ${k(x.earned)}`); }
-  console.log('result ' + JSON.stringify({ seed: SEED, fork, shares: out.shareSum || null, gc: out.gc ? out.gc.won : null, mesa: mesaAt, found, held: out.rHeld || 0, price: out.rPriceMin ?? null, w10: out.radium ? out.radium.w10 : null, air, jam, early: out.radium ? out.radium.breaches.filter(w => w <= 3) : [], log: out.rLog, lastNew, goals, firsts }));
+  // the long-run bot's game at the Convention's offer, kept for the Convention's own parts (2a2, 2a3)
+  if (out.convSnap) fs.writeFileSync(path.join('.checks', 'conv-snap-' + SEED + '.json'), out.convSnap);
+  if (out.conv) console.log(`  the Convention offered at ${(out.conv.at / 3600).toFixed(2)} h: Radium's charter at its wave ${out.conv.wave} paid ${out.conv.paid}, ${out.conv.deeds} deeds held, purse ${k(out.conv.coins)}, ${k(out.conv.all)} a minute`);
+  // the last new thing other than the bot's own charter (the Convention's charter is the offer, not a new thing)
+  const newLast = out.rNew.filter(([, w]) => !w.startsWith('charter ')).slice(-1)[0] || null;
+  console.log('result ' + JSON.stringify({ seed: SEED, conv: out.conv || null, newLast, fork,shares: out.shareSum || null, gc: out.gc ? out.gc.won : null, mesa: mesaAt, found, held: out.rHeld || 0, price: out.rPriceMin ?? null, w10: out.radium ? out.radium.w10 : null, air, jam, early: out.radium ? out.radium.breaches.filter(w => w <= 3) : [], log: out.rLog, lastNew, goals, firsts }));
 }
