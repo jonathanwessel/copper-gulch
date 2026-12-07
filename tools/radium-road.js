@@ -182,17 +182,20 @@ if (arg('seed') == null) {
   const hours = +arg('hours', 0), block = process.argv.includes('--block');
   toRadium(SEED, g, STRAT, out, now, {
     block, sharesFirst: FIRST, playMinutes: +arg('play', RADIUM_PLAY),
+    // --late: keep counting new things after the founding, and print a row each hour of Radium Springs (the Convention probe)
+    late: process.argv.includes('--late'),
     // --noshares: the player never founds the Stock Exchange or buys a share (the A/B of part 3c1)
     shares: !process.argv.includes('--noshares'),
     // --trace: what the strip shows in Radium Springs each minute, for the bot (held off) and for a player (held on)
     trace: process.argv.includes('--trace') ? (g2, t, r) => { const a = goalNow(g2, false), b = goalNow(g2, true), gb = goalBuilding(g2, t); console.log(`  radium ${Math.round((t.t - g2.towns.radium.t + t.t) / 60)}: coins ${k(t.coins)}, a minute ${k(r.all || 0)}, bot strip ${a ? a.text : '-'} | player strip ${b ? b.text : '-'} | goal building ${gb ? gb.town.id + ' ' + gb.id : '-'}, wave ${t.wave}${t.waves.hold ? ' held' : ''}`); } : null, maxMinutes: hours ? now() / 60 + hours * 60 : undefined, saveMinutes: arg('save') == null ? undefined : +arg('save'),
-    log: ([h, purse, all, best, uni, deeds, pays, fresh]) => console.log(`  ${h} h: purse ${k(purse)}, ${k(all)} a minute, Mesa best wave ${best}, University ${uni}, deeds ${deeds}, the Mesa's charter pays ${pays}, ${fresh} new`),
+    log: ([h, purse, all, best, uni, deeds, pays, fresh], late) => late ? console.log(`  ${h} h in Radium: purse ${k(purse)}, ${k(all)} a minute, Radium best wave ${best}, deeds held ${uni}, Radium's charter pays ${deeds}, every charter pays ${pays}, ${fresh} new`) : console.log(`  ${h} h: purse ${k(purse)}, ${k(all)} a minute, Mesa best wave ${best}, University ${uni}, deeds ${deeds}, the Mesa's charter pays ${pays}, ${fresh} new`),
   });
   const byHour = {};
   for (const [at, what] of out.rNew) (byHour[Math.floor(at / 3600)] ||= []).push(what);
   for (const [hh, list] of Object.entries(byHour)) console.log(`  new in hour ${hh}: ${list.join(', ')}`);
   const found = out.radiumFound;
   const lastNew = out.rNew.filter(([at]) => found == null || at <= found).slice(-1)[0] || null;
+  if (out.rLate) console.log('late ' + JSON.stringify({ seed: SEED, rows: out.rLate, nNew: out.rNew.length }));
   console.log(`seed ${SEED} ${STRATEGY}: Radium Springs founded at ${found == null ? 'never' : (found / 3600).toFixed(2) + ' h'}, held ${Math.round((out.rHeld || 0) / 60)} min to save (the price is ${out.rPriceMin == null ? '?' : out.rPriceMin.toFixed(0)} min of the median income while it saved), Radium wave 10 at ${out.radium && out.radium.w10 != null ? (out.radium.w10 / 60).toFixed(1) + ' min' : 'never'} after ${+arg('play', RADIUM_PLAY)} min there, took ${((Date.now() - t0) / 60000).toFixed(1)} min`);
   if (firsts['charter mesa'] != null) console.log(`  signed the Mesa's charter at ${(firsts['charter mesa'] / 3600).toFixed(2)} h${out.rSigned ? ', wave ' + out.rSigned.wave + ', ' + out.rSigned.deeds + ' deeds' : ''}`);
   if (out.radium) {
