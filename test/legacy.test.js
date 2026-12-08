@@ -189,3 +189,35 @@ test('each Legacy line carries its own number, and the Capital card says Capital
   pickLegacy(h, 'statehouse', 'a');
   assert.equal(plansWords(h), 'Capital Plans makes every upgrade cost ' + Math.round(state.a.nodeOff * 100) + '% less Influence.');
 });
+
+test('a Legacy side shows a worked example before a pick, from the rule it changes (Words theme 5)', async () => {
+  const { legacyExample, LEGACY_PICK_NOTE } = await import('../src/ui/sheets.js');
+  const { foundExample } = await import('../src/core/legacy.js');
+  // a new life in Dry Creek: the next town not yet founded is Iron Ridge, paid for by Copper Gulch
+  const g = life(4, 'lg10');
+  const ex = foundExample(g, 'trails', 'a');
+  assert.deepEqual(ex, { town: TOWNS.ridge.name, from: TOWNS.gulch.name, wave: TOWNS.ridge.found.wave - 10, base: TOWNS.ridge.found.wave });
+  assert.equal(legacyExample(g, 'trails', 'a'), 'Start Iron Ridge after wave 10 in Copper Gulch, not wave 20.');
+  assert.equal(foundExample(g, 'trails', 'b'), null, 'Land Claims changes no wave');
+  assert.equal(foundExample(g, 'statehouse', 'a'), null);
+  // Land Claims names the deeds row's total, which the row shows once it is picked
+  const before = legacyDeedsMore(4, legacyPickDeeds(g));
+  const line = legacyExample(g, 'trails', 'b');
+  const h = life(4, 'lg11'); pickLegacy(h, 'trails', 'b');
+  assert.equal(line, 'With your 4 Legacy, deeds from waves go from ' + before + ' to ' + legacyDeedsMore(4, legacyPickDeeds(h)) + '.');
+  assert.equal(line, 'With your 4 Legacy, deeds from waves go from 100% more to 200% more.');
+  assert.equal(legacyExample(g, 'statehouse', 'a'), '');
+  // one source: the example is what foundRule says once the side is picked
+  const k = newGame('lg12', 'gulch'); k.shared.legacy.held = 4; k.addTown('ridge');
+  const e2 = foundExample(k, 'trails', 'a');
+  assert.equal(e2.town, TOWNS.falls.name, 'the next town not yet founded');
+  pickLegacy(k, 'trails', 'a');
+  assert.equal(foundRule(k, 'falls').wave, e2.wave);
+  assert.equal(TOWNS.falls.found.wave, e2.base);
+  assert.equal(legacyExample(k, 'trails', 'a'), 'Start Silver Falls after wave ' + e2.wave + ' in Iron Ridge, not wave ' + e2.base + '.', 'still shown once picked');
+  // every town founded: no example
+  const all = newGame('lg13', 'gulch'); all.shared.legacy.held = 4;
+  for (const id of Object.keys(TOWNS)) if (!all.towns[id]) all.addTown(id);
+  assert.equal(foundExample(all, 'trails', 'a'), null);
+  assert.ok(!/[;:]/.test(LEGACY_PICK_NOTE) && /costs no Legacy/.test(LEGACY_PICK_NOTE) && /next Convention/.test(LEGACY_PICK_NOTE));
+});

@@ -8,7 +8,7 @@
    card, the goal strip and canFound all show the same wave and deeds.
    Events: 'legacy:pick' { id, side }. */
 import { LEGACY_PERKS, LEGACY_PERK } from '../data/legacy.js';
-import { TOWNS } from '../data/towns/index.js';
+import { TOWNS, TOWN_ORDER } from '../data/towns/index.js';
 import { capitalOpen, capitalOf } from './capital.js';
 
 
@@ -56,12 +56,13 @@ export const legacyDeedsPick = game => { for (const p of LEGACY_PERKS) { const x
 
 /* What founding a town takes in this life: its data's found rule, with the Legacy picks on it. null for a town that is
    never founded (an outpost, Dry Creek). Every reader of a town's founding wave or deeds goes through here. */
-export function foundRule(game, id) {
+// picks: the picks to read in place of this life's ({ pairId: side }), so foundExample asks what a side would do
+export function foundRule(game, id, picks = null) {
   const f = TOWNS[id] && TOWNS[id].found;
   if (!f) return null;
   let out = f;
   for (const p of LEGACY_PERKS) {
-    const x = picked(game, p.id);
+    const s = picks ? picks[p.id] : legacyPick(game, p.id), x = s ? p[s] : null;
     if (!x || !x.found) continue;
     out = { ...out };
     if (x.found.wave) {
@@ -71,6 +72,22 @@ export function foundRule(game, id) {
     if (x.found.deeds && out.deeds) out.deeds = Math.ceil(out.deeds * x.found.deeds);
   }
   return out;
+}
+
+/* A worked example of a side that changes a founding wave (Old Trails, Words theme 5: its one line read two ways in four
+   wordings, so the pick shows what it does to a real town). The next town in order not yet founded, with the wave it
+   needs in the town that pays for it with this side picked and without, both from foundRule (one source):
+   { town, from, wave, base }. null when the side changes no wave or every town is founded. */
+export function foundExample(game, pairId, side) {
+  const p = LEGACY_PERK[pairId], x = p && p[side];
+  if (!x || !x.found || !x.found.wave) return null;
+  const mine = (L(game) && L(game).picks) || {};
+  for (const id of TOWN_ORDER) {
+    if (!TOWNS[id] || !TOWNS[id].found || (game.towns && game.towns[id])) continue;
+    const without = foundRule(game, id, { ...mine, [pairId]: null }), withIt = foundRule(game, id, { ...mine, [pairId]: side });
+    return { town: TOWNS[id].name, from: TOWNS[withIt.from].name, wave: withIt.wave, base: without.wave };
+  }
+  return null;
 }
 
 /* The Capital's Influence (Old Favors, once a life). Safe to run every step: it does only what is still missing.

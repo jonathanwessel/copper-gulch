@@ -544,6 +544,7 @@ html.flat .tag { position: static; transform: none !important; }
 .option span.worse { color: var(--bad); }
 .option.running { border-color: var(--gold); }
 .option.off { opacity: .55; }
+.option span.example { color: var(--ink); font-size: .8rem; font-style: italic; } /* a Legacy side's worked example under its line (Words theme 5) */
 .option small.picked { flex: none; color: var(--gold); font-weight: 700; padding: 0 6px; }
 .lbl { display: inline-block; margin-right: 6px; padding: 0 5px; font-style: normal; font-size: .7rem; font-weight: 700; letter-spacing: .04em; color: #1d120c; background: var(--copper); vertical-align: 1px; } /* a small label chip before a line (Now, Next) */
 .perks .pair { display: grid; gap: 4px; }
@@ -552,7 +553,8 @@ html.flat .tag { position: static; transform: none !important; }
 .toast {
   position: fixed; left: 50%; top: max(64px, calc(env(safe-area-inset-top) + 56px)); transform: translateX(-50%); z-index: 30;
   width: max-content; max-width: calc(100% - 32px); padding: 8px 12px; background: var(--line); color: var(--ink); border: 2px solid var(--copper);
-  box-shadow: 3px 3px 0 rgba(22, 15, 11, .6); animation: riseX .3s both; transition: opacity .2s; pointer-events: none;
+  box-shadow: 3px 3px 0 rgba(22, 15, 11, .6); animation: fade .3s both; transition: opacity .2s; pointer-events: none;
+/* a toast fades in where it is placed: rising 12 px into its place it covered the thing just under its slot for a moment (smoke, 2026.12.08-4: the Perks sheet's top, once the Legacy section grew) */
 }
 .toast.out { opacity: 0; }
 .toast, p { text-wrap: pretty; } /* no lone last word on a line (review of 2026.11.23-9: Kegs. and Influence. alone) */

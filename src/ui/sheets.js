@@ -28,8 +28,8 @@ import { deedParts, nextDeed, signCharter, pickPerk, perkState, charterOffered }
 import { isOutpost } from '../core/economy.js';
 import { TOWNS } from '../data/towns/index.js';
 import { canFound, foundTown, nextTowns, deedsOf, nodesHeld, foundRule } from '../core/empire.js';
-import { LEGACY_PERKS } from '../data/legacy.js';
-import { legacyState, pickLegacy, legacyDeedsPick, legacyPickDeeds } from '../core/legacy.js';
+import { LEGACY_PERKS, LEGACY_PERK } from '../data/legacy.js';
+import { legacyState, pickLegacy, legacyDeedsPick, legacyPickDeeds, foundExample } from '../core/legacy.js';
 import { capitalNext, canFoundCapital } from '../core/capital.js';
 import { held, sellPrice } from '../core/stocks.js';
 import { LOCKED_WORD } from './state.js';
@@ -863,6 +863,24 @@ export const LEGACY_DEEDS_ROW = 'Deeds from waves';
 export const legacyAfterLabel = have => have ? 'After calling' : 'Legacy after calling';
 // extra: the share a picked side adds (Land Claims), so the row shows the total after a pick
 export const legacyDeedsMore = (n, extra = 0) => Math.round((legacyDeedMul(n) * (1 + extra) - 1) * 100) + '% more';
+/* A Legacy side's worked example under its line, before it is picked (Words theme 5: Old Trails' line read two ways in
+   four wordings, and Land Claims' 50% did not say whether the deeds row would read 150% or 200%). Old Trails names the
+   next town not yet founded (foundExample, from foundRule), Land Claims the deeds row's total from the row's own words.
+   Empty when there is nothing to show. */
+export function legacyExample(game, pairId, side) {
+  const x = LEGACY_PERK[pairId] && LEGACY_PERK[pairId][side];
+  if (!x) return '';
+  const f = foundExample(game, pairId, side);
+  if (f) return 'Start ' + f.town + ' after wave ' + f.wave + ' in ' + f.from + ', not wave ' + f.base + '.';
+  const have = legacyHeld(game), now = legacyPickDeeds(game);
+  // names the Legacy it works with, so 50% beside "100% to 200%" reads as one fact (fresh-eyes read of this box's shots:
+  // "With 4 Legacy" was missing and the two numbers looked like they did not match)
+  if (x.deeds && have > 0) return 'With your ' + have + ' Legacy, ' + LEGACY_DEEDS_ROW.toLowerCase() + ' go from ' + legacyDeedsMore(have, now) + ' to ' + legacyDeedsMore(have, now + x.deeds) + '.';
+  return '';
+}
+/* The Legacy section's one line on what picking does (Words theme 5: "Pick one" said neither whether a pick spends
+   Legacy nor whether it can be changed; "Your pick stays" then read as locked or only saved). */
+export const LEGACY_PICK_NOTE = 'Picking costs no Legacy. You cannot change a pick until your next Convention.';
 /* The Perks sheet. ctx: { game, town, leave } where leave('charter') saves and reloads into the new charter. */
 export function perksSheet(ctx) {
   const { game, town, leave } = ctx;
@@ -979,7 +997,8 @@ function legacySection(game, sec) {
   const box = el('div', 'goods perks'), rows = el('div', 'explain why'), line = el('div'), l = el('span', null, 'You have'), v = el('b');
   const dline = el('div'), dv = el('b');
   line.append(l, v); dline.append(el('span', null, LEGACY_DEEDS_ROW), dv); rows.append(line, dline);
-  const s = sec('Legacy · All your towns', rows, box); s.id = 'legacySec';
+  const note = el('p', 'uses', LEGACY_PICK_NOTE); note.id = 'legacyNote';
+  const s = sec('Legacy · All your towns', rows, note, box); s.id = 'legacySec';
   let sig = '';
   const paint = () => {
     const have = legacyHeld(game), t = have + ' Legacy · ' + legacyMore(have);
@@ -989,7 +1008,8 @@ function legacySection(game, sec) {
     // the Convention's section above says the Legacy held once it is offered again (never one fact twice on a card)
     const dup = conventionOffered(game);
     if (rows.hidden !== dup) rows.hidden = dup;
-    const now = have + JSON.stringify((game.shared.legacy && game.shared.legacy.picks) || {});
+    // the towns founded too: Old Trails' example names the next town not yet founded
+    const now = have + JSON.stringify((game.shared.legacy && game.shared.legacy.picks) || {}) + Object.keys(game.towns || {}).join();
     if (now === sig) return;
     sig = now; box.replaceChildren();
     for (const pair of LEGACY_PERKS) {
@@ -999,6 +1019,10 @@ function legacySection(game, sec) {
       for (const side of ['a', 'b']) {
         const x = pair[side], row = el('div', 'option'), txt = el('div');
         txt.append(el('b', null, x.name), el('span', null, x.about)); row.append(txt);
+        // its worked example, and still once picked unless a row above says the same (Land Claims' deeds row): after a pick
+        // Old Trails' line alone read clumsy (fresh-eyes read of this box's shots)
+        const ex = st === 'open' || st === 'locked' || (st === side && !x.deeds) ? legacyExample(game, pair.id, side) : '';
+        if (ex) { const e = el('span', 'example', ex); e.dataset.example = pair.id + ':' + side; txt.append(e); }
         if (st === 'open') {
           const go = btn('Pick', 'btn small build'); go.dataset.legacyPick = pair.id + ':' + side;
           confirmTap(go, 'Tap again', () => { if (pickLegacy(game, pair.id, side)) paint(); });

@@ -636,6 +636,10 @@ const CONV = [
     CG.coach.dismiss(); CG.coach.wake(false); CG.play.openPerks(); await wait(500);
     const sec = document.getElementById('legacySec'), sh = document.getElementById('sheet');
     if (!sec || document.getElementById('signCharter') || !/You\shave\s*4 Legacy/.test(sec.textContent) || (sec.textContent.match(/Pick one/g) || []).length !== 2) { window.__tipMiss = 'the Legacy section (' + (sec ? sec.textContent.replace(/\s+/g, ' ').slice(0, 160) : 'none') + ')'; return; }
+    // Words theme 5: Old Trails' worked example names the next town (Iron Ridge in a new life) and Land Claims the deeds
+    // row's total, and one line says a pick costs no Legacy and stays (printed when found, rule 31)
+    const ex = document.querySelector('[data-example="trails:a"]'), ey = document.querySelector('[data-example="trails:b"]'), note = document.getElementById('legacyNote');
+    if (!ex || !/Start\sIron\sRidge\safter\swave\s10\sin\sCopper\sGulch,\snot\swave\s20/.test(ex.textContent) || !ey || !/from\s100%\smore\sto\s200%\smore/.test(ey.textContent) || !note || !/costs\sno\sLegacy/.test(note.textContent)) { window.__tipMiss = 'the worked examples (' + (ex ? ex.textContent : 'none') + ' / ' + (ey ? ey.textContent : 'none') + ' / ' + (note ? note.textContent : 'no note') + ')'; return; }
     const b = document.querySelector('[data-legacy-pick="trails:a"]'), q = b && b.getBoundingClientRect(), s = sh.getBoundingClientRect();
     if (!q || q.top < s.top || q.bottom > s.bottom || q.left < s.left || q.right > s.right) window.__tipMiss = 'the first Pick is not whole inside the sheet'; }],
   ['conv-legacy-confirm', async () => { const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -646,7 +650,7 @@ const CONV = [
   ['conv-legacy-picked', async () => { const wait = ms => new Promise(r => setTimeout(r, ms));
     document.querySelector('[data-legacy-pick="trails:a"]').click(); await wait(500);
     const sec = document.getElementById('legacySec'), pair = sec && sec.querySelector('[data-legacy="trails"]');
-    if ((CG.game.shared.legacy.picks || {}).trails !== 'a' || !pair || !/Your perk\s*Old Trails/.test(pair.textContent) || /Land Claims/.test(pair.textContent) || (sec.textContent.match(/Pick one/g) || []).length !== 1) window.__tipMiss = 'the pick (' + (sec ? sec.textContent.replace(/\s+/g, ' ').slice(0, 160) : 'none') + ')'; }],
+    if ((CG.game.shared.legacy.picks || {}).trails !== 'a' || !pair || !/Your perk\s*Old Trails/.test(pair.textContent) || /Land Claims/.test(pair.textContent) || !pair.querySelector('[data-example="trails:a"]') || (sec.textContent.match(/Pick one/g) || []).length !== 1) window.__tipMiss = 'the pick (' + (sec ? sec.textContent.replace(/\s+/g, ' ').slice(0, 160) : 'none') + ')'; }],
   // the Legacy's deeds (M7 part 3b): in the new life the Gulch at wave 38 (its best 38 too, rule 28), its charter
   // offered, and the Perks sheet's Charter section with 3 deeds from waves (one every 2.5 waves past 33 with 4 Legacy)
   // and its Legacy line under the deed rows, scrolled into the sheet's view as a player would

@@ -3,6 +3,14 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.08-4',
+    lines: [
+      'On the Perks sheet, Old Trails now shows which town it opens sooner, and at which wave.',
+      'Land Claims now shows your deeds from waves before and after you pick it.',
+      'The Legacy perks now say that picking costs no Legacy, and that you cannot change a pick until your next Convention.',
+    ],
+  },
+  {
     v: '2026.12.08-3',
     lines: [
       'Capital Plans, a pick after the Convention, now makes every Capital upgrade cost 35% less Influence.',
