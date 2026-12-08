@@ -54,13 +54,14 @@ export function missing(town, id) {
 }
 export const unlocked = (town, id) => missing(town, id).length === 0;
 
-/* Buy one level. Returns true when bought. */
-export function build(game, town, id) {
+/* Buy one level. Returns true when bought. by: who bought it, 'foreman' or none for the player (the board stays quiet
+   for a foreman, Juice part 1). */
+export function build(game, town, id, by) {
   if (!BUILDINGS[id] || !unlocked(town, id)) return false;
   const c = cost(town, id);
   if (!town.spend(c)) return false;
   const level = town.buildings[id] = town.level(id) + 1;
-  game.bus.emit('build', { town: town.id, id, level, cost: c });
+  game.bus.emit('build', by ? { town: town.id, id, level, cost: c, by } : { town: town.id, id, level, cost: c });
   if (MILESTONES.includes(level)) game.bus.emit('milestone', { town: town.id, id, level });
   return true;
 }

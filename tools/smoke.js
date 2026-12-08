@@ -267,6 +267,52 @@ async function run() {
       });
       if (!buy.ok || !buy.card) bad.push('the card did not buy a level');
       if (buy.ownTag) bad.push('the building whose card is open still shows its tag over the card');
+      // Juice part 1: a first build bought through its card's Build button goes up in a scaffold, the scaffold comes
+      // down, and nothing is left behind (no scaffold, no effect running, the model at its own size, the still parts
+      // merged again); a foreman's buy shows nothing
+      const rise = await page.evaluate(async () => {
+        const wait = ms => new Promise(r => setTimeout(r, ms)), t = CG.game.town, v = CG.town, B = v.board;
+        const { unlocked, missing, build: buy } = await import('./src/core/economy.js');
+        t.coins = 1e6; for (const k of Object.keys(t.goods)) t.goods[k] = Math.max(t.goods[k], 500);
+        // a lot that can be built: raise the needs of the first one that has none open yet, and let their effects end
+        const lots = () => Object.keys(t.def.board.plots).filter(p => t.level(p) === 0);
+        let id;
+        for (let n = 0; n < 40 && !(id = lots().find(p => unlocked(t, p))); n++) for (const p of lots()) { const m = missing(t, p).find(m => unlocked(t, m.id)); if (m) { buy(CG.game, t, m.id); break; } }
+        if (!id) return { err: 'no lot to build' };
+        await wait(1500);
+        // a player closes the What's new card first, where it is still up (land: it covered the lot's card)
+        const ok = document.getElementById('newsOk'); if (ok && ok.getClientRects().length) { ok.click(); await wait(300); }
+        CG.play.close(); CG.play.open(id);
+        // the button is on screen and on top where the tap lands (a check taps only what a player can tap), once the
+        // card has settled (up to a second); else it names what is there
+        let b = null, at = null;
+        for (let i = 0; i < 10; i++) { await wait(100); b = document.getElementById('buy'); const r = b && b.getBoundingClientRect(); at = r && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (at === b) break; }
+        if (!b || at !== b) return { err: 'the Build button of ' + id + ' is not on top (' + (at ? (at.id || at.className || at.tagName) + ' ' + (at.textContent || '').replace(/\s+/g, ' ').slice(0, 60) : 'nothing') + ')' };
+        b.click();
+        const seen = { scaf: 0, kinds: [], lowest: 9 }, t0 = performance.now();
+        while (performance.now() - t0 < 2500) {
+          const s = v.riseState(), m = B.bld[id];
+          seen.scaf = Math.max(seen.scaf, s.scaffolds);
+          for (const k of s.kinds) if (!seen.kinds.includes(k)) seen.kinds.push(k);
+          if (m && s.active) seen.lowest = Math.min(seen.lowest, m.obj.scale.y / m.obj.scale.x);
+          await wait(40);
+        }
+        const end = v.riseState(), m = B.bld[id];
+        // merged again: its still parts stop drawing on their own (a rising building draws every one of them)
+        const merged = !B.mergeDirty && (!B.mergeOn || m.still.some(o => !o.visible));
+        // a foreman's buy of the same building: nothing starts
+        const { build } = await import('./src/core/economy.js');
+        const before = t.level(id); build(CG.game, t, id, 'foreman'); await wait(300);
+        const q = v.riseState();
+        CG.play.close();
+        return { id, level: t.level(id), seen, end, size: +(m.obj.scale.y / m.obj.scale.x).toFixed(3), merged, foreman: { bought: t.level(id) === before + 1, ...q } };
+      });
+      if (rise.err) bad.push('rise: ' + rise.err);
+      else {
+        if (!rise.seen.scaf || !rise.seen.kinds.includes('new') || !(rise.seen.lowest < .5)) bad.push('a first build did not go up in a scaffold (' + JSON.stringify(rise) + ')');
+        if (rise.end.active || rise.end.scaffolds || rise.end.marks || rise.size !== 1 || !rise.merged) bad.push('a build left something behind (' + JSON.stringify(rise) + ')');
+        if (!rise.foreman.bought || rise.foreman.active || rise.foreman.scaffolds || rise.foreman.marks) bad.push("a foreman's buy was not quiet (" + JSON.stringify(rise.foreman) + ')');
+      }
       // a tower: build a crossbow on a spot through its card, then call the wave
       const tower = await page.evaluate(async () => {
         const t = CG.game.town; t.coins = 500; t.goods.timber = 50; CG.play.openSpot(3); await new Promise(r => setTimeout(r, 100));

@@ -3,6 +3,14 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.08-7',
+    lines: [
+      'A new building now goes up inside a wooden scaffold, and the scaffold comes down in a puff of dust.',
+      'A building that gets a new look pops, and every other level puffs a little dust.',
+      'Buildings your foremen buy go up quietly.',
+    ],
+  },
+  {
     v: '2026.12.08-6',
     lines: [
       'On the Perks sheet, Capital Plans now shows what the first Capital upgrade costs with it, and what all 30 cost together.',

@@ -102,7 +102,7 @@ export function foremanWait(game, town, id) {
    worth buying. */
 export function foremenWork(game, town) {
   const ids = buildingsOf(town).filter(id => foremanOn(town, id) && unlocked(town, id)).sort((a, b) => cost(town, a) - cost(town, b));
-  for (const id of ids) if (cost(town, id) <= town.coins * SHARE + 1e-9 && !foremanWait(game, town, id)) build(game, town, id);
+  for (const id of ids) if (cost(town, id) <= town.coins * SHARE + 1e-9 && !foremanWait(game, town, id)) build(game, town, id, 'foreman');
 }
 
 export const foremen = {

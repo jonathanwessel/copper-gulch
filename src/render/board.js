@@ -7,6 +7,7 @@ import { makeGround, makeMesas, polyDist, fbm, sstep, lerp } from './terrain.js'
 import { rng, mergeStatic, mergeMeshes, relMatrix, Kit, MAT } from './kit.js';
 import { makeBuilding, makeVault, makeStockpile, PROPS } from '../assets/models/gulch.js';
 import { BUILDINGS } from '../data/buildings.js';
+import { Rise } from './rise.js';
 import { unlocked } from '../core/economy.js';
 import { Entrance } from './entrance.js';
 import { isPitSpot } from '../data/towns/index.js';
@@ -58,6 +59,10 @@ export class Board {
     this.bld = {}; this.pickables = [];
     // every building's still parts, merged into one mesh per material (Perf headroom part 3b): see mergeBuildings
     this.built = new THREE.Group(); this.built.name = 'buildings'; this.group.add(this.built);
+    // builds rise in scaffolding (Juice part 1): a rising building draws its own meshes until it settles
+    this.rise = new Rise(this.group);
+    // a ring of n dust puffs of radius r on the ground at x, z, from the smoke's pool
+    this.dust = (x, z, n, r) => { if (this.lod === 'low') return; for (let i = 0; i < n && this.puffs.length < MAXPUFF; i++) { const a = i / n * 6.283; this.puffs.push({ p: new THREE.Vector3(x + Math.cos(a) * r, .06, z + Math.sin(a) * r), age: 0, drift: a, life: .8, out: [Math.cos(a), Math.sin(a)] }); } };
     this.mergeOn = true; this.mergeDirty = true; this.merges = 0;
     const B = this.def, look = B.look, RIV = B.river ? riverWater(B) : null;
     const riverD = (x, z) => RIV ? polyDist(x, z, RIV).d : Infinity, RW = B.river ? B.river.width || 1.1 : 0;
@@ -171,20 +176,20 @@ export class Board {
     this.mergeDirty = false; this.merges++;
     for (const m of this.built.children.slice()) { this.built.remove(m); m.geometry.dispose(); }
     const list = [];
-    for (const b of Object.values(this.bld)) for (const o of b.still) if (MERGED.has(o.material)) list.push([o, relMatrix(o, this.group)]);
+    for (const [id, b] of Object.entries(this.bld)) if (!this.rise.active.has(id)) for (const o of b.still) if (MERGED.has(o.material)) list.push([o, relMatrix(o, this.group)]);
     if (list.length) for (const m of mergeMeshes(list).children.slice()) { m.receiveShadow = true; this.built.add(m); }
     this.setMerged(this.mergeOn);
   }
   /* Draw the merged mesh (true) or each building's own still meshes (false). */
   setMerged(on) {
     this.mergeOn = !!on; this.built.visible = this.mergeOn;
-    for (const b of Object.values(this.bld)) for (const o of b.still) o.visible = !this.mergeOn || !MERGED.has(o.material);
+    for (const [id, b] of Object.entries(this.bld)) { const own = !this.mergeOn || this.rise.active.has(id); for (const o of b.still) o.visible = own || !MERGED.has(o.material); }
   }
   place(id) {
     const level = this.town.level(id), key = level > 0 ? 'b' + tierOf(level) : unlocked(this.town, id) ? 'lot' : 'lock';
     const cur = this.bld[id];
-    if (cur && cur.key === key) { cur.level = level; return; }
-    if (cur) { this.group.remove(cur.obj); this.pickables = this.pickables.filter(o => o.userData.plot !== id); disposeTree(cur.obj); }
+    if (cur && cur.key === key) { cur.level = level; this.rise.start(id, cur, false, this.dust); return; }
+    if (cur) { this.rise.stop(id); this.group.remove(cur.obj); this.pickables = this.pickables.filter(o => o.userData.plot !== id); disposeTree(cur.obj); }
     const b = level > 0 ? makeBuilding(BUILDINGS[id].model, tierOf(level)) : makeBuilding('_lot');
     const [x, z] = this.def.plots[id];
     // every model stays on its plot, clear of the pads beside it (review of 2026.11.21-2: the Logging Camp reached 1.09)
@@ -200,6 +205,7 @@ export class Board {
     // its still meshes, drawn in the board's merged mesh (mergeBuildings)
     const still = []; b.obj.traverse(o => { if (o.isMesh && !moving.has(o)) still.push(o); });
     this.bld[id] = { ...b, key, level, born: cur ? 0 : 1, still };
+    if (key !== 'lot' && key !== 'lock') this.rise.start(id, this.bld[id], true, this.dust);
     this.mergeDirty = true;
   }
   /* What the camera frames at home: the town's frame from its data, or else every plot that is built or can be built. */
@@ -247,6 +253,8 @@ export class Board {
     this.militia.update(dt, t);
     for (const e of this.entrances) e.update(dt, view);
     if (view) this.rim.update(view.yaw, dt);
+    // a building that settled draws in the merged mesh again
+    if (this.rise.rising && this.rise.update(dt, this.dust).length) this.mergeBuildings();
     for (const [id, b] of Object.entries(this.bld)) {
       const on = b.level > 0 && working(id);
       for (const m of b.movers) {
@@ -266,15 +274,17 @@ export class Board {
     }
     // smoke: rises, swells, drifts, and shrinks away
     const m = _m, q = _q, sc = _sc, pos = _pos;
-    this.puffs = this.puffs.filter(p => (p.age += dt) < 3.2);
+    this.puffs = this.puffs.filter(p => (p.age += dt) < (p.life || 3.2));
     this.puffs.forEach((p, i) => {
+      // dust from a build rolls out along the ground and thins (Juice part 1)
+      if (p.out) { const a = p.age / p.life; pos.set(p.p.x + p.out[0] * a * .45, p.p.y + a * .2, p.p.z + p.out[1] * a * .45); sc.setScalar((1 + a * 1.4) * (1 - a)); m.compose(pos, q, sc); this.smoke.setMatrixAt(i, m); return; }
       const a = p.age / 3.2, s = (.7 + a * 1.6) * (a > .6 ? (1 - a) / .4 : 1);
       pos.set(p.p.x + Math.sin(p.drift + a * 3) * .15 + a * .35, p.p.y + p.age * .42, p.p.z + Math.cos(p.drift) * .1);
       sc.setScalar(s); m.compose(pos, q, sc); this.smoke.setMatrixAt(i, m);
     });
     this.smoke.count = this.puffs.length; this.smoke.instanceMatrix.needsUpdate = true;
   }
-  dispose() { disposeTree(this.group); }
+  dispose() { this.rise.dispose(); disposeTree(this.group); }
 }
 
 const GREEN = new THREE.Color('#7f9150');

@@ -180,6 +180,13 @@ try {
   // the fixed fight: the wave stepped to AT game seconds, (gameAt in the output proves the clock held while the case was built)
   if (FIXED) await p.evaluate(AT => { const g = CG.game; for (let k = 0; k < AT * 4; k++) Object.getPrototypeOf(g).advance.call(g, .25); }, AT);
   if (EVAL) await p.evaluate(EVAL);
+  // --rise: a build goes up in its scaffold every 1.2 s through the measure (Juice part 1: the frame with a build going
+  // up), each one placed as a real first build is (the merged mesh made again as it starts and as it settles)
+  if (process.argv.includes('--rise')) await p.evaluate(() => {
+    const B = CG.town.board, ids = Object.keys(B.bld).filter(i => B.bld[i].level > 0); let n = 0;
+    window.__rises = 0;
+    setInterval(() => { const id = ids[n++ % ids.length]; B.rise.mark(id, 1); if (B.rise.start(id, B.bld[id], true, B.dust)) { B.mergeBuildings(); window.__rises++; } }, 1200);
+  });
   await sleep(2500);
   startTier = await p.evaluate(() => (CG.town || CG.map).view.tier);
   await p.cdp('Emulation.setCPUThrottlingRate', { rate: THROTTLE });
@@ -243,6 +250,8 @@ try {
     await p.cdp('Tracing.start', { traceConfig: { includedCategories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'blink', 'cc', 'gpu', 'v8'] }, transferMode: 'ReportEvents' });
   }
   out = await measure();
+  // --rise: how many builds went up while it measured (a case with none measured nothing)
+  if (process.argv.includes('--rise')) out.rises = await p.evaluate(() => window.__rises);
   if (TRACE) {
     await new Promise(r => { traceDone = r; p.cdp('Tracing.end'); });
     const main = new Set(traced.filter(e => e.ph === 'M' && e.name === 'thread_name' && e.args && e.args.name === 'CrRendererMain').map(e => e.pid + ':' + e.tid));
@@ -312,9 +321,10 @@ const CALLS = +arg('calls', 0), manyCalls = CALLS && out.calls >= CALLS; // --ca
 
 // a fixed fight whose clock ran while the case was built starts later than AT plus the call's own step: a broken case
 const loose = FIXED && out.gameAt > AT + 1 ? `the clock ran while the case was built (game time ${out.gameAt} s at the measure, not ${AT})` : null;
-const ok = out && !loose && !errs.length && out.median <= LIMIT && !slowScript && !manyCalls && out.tier === startTier && !jerky;
+const fewRises = process.argv.includes('--rise') && !(out.rises >= 3);
+const ok = out && !fewRises && !loose && !errs.length && out.median <= LIMIT && !slowScript && !manyCalls && out.tier === startTier && !jerky;
 console.log(JSON.stringify({ ...out, median: +out.median.toFixed(1), script: +out.script.toFixed(1), p90: +out.p90.toFixed(1), fps: +out.fps.toFixed(1), dpr: DPR, throttle: THROTTLE }));
-console.log(ok ? 'ok' : loose ? 'FAIL ' + loose : errs.length ? 'FAIL the page threw: ' + errs[0].split('\n').filter((l, i) => !i || /ERROR/.test(l)).slice(0, 6).join(' | ') : manyCalls ? `FAIL ${out.calls} draw calls, not fewer than ${CALLS}` : slowScript ? `FAIL the script part of a frame is ${out.script.toFixed(1)} ms, over ${SCRIPT} ms` : jerky ? 'FAIL not smooth: ' + jerky : out.tier !== startTier ? `FAIL frames were slow enough to step down from ${startTier} to ${out.tier}` : `FAIL median frame ${out.median.toFixed(1)} ms is over ${LIMIT} ms`);
+console.log(ok ? 'ok' : fewRises ? 'FAIL only ' + out.rises + ' builds went up while it measured' : loose ? 'FAIL ' + loose : errs.length ? 'FAIL the page threw: ' + errs[0].split('\n').filter((l, i) => !i || /ERROR/.test(l)).slice(0, 6).join(' | ') : manyCalls ? `FAIL ${out.calls} draw calls, not fewer than ${CALLS}` : slowScript ? `FAIL the script part of a frame is ${out.script.toFixed(1)} ms, over ${SCRIPT} ms` : jerky ? 'FAIL not smooth: ' + jerky : out.tier !== startTier ? `FAIL frames were slow enough to step down from ${startTier} to ${out.tier}` : `FAIL median frame ${out.median.toFixed(1)} ms is over ${LIMIT} ms`);
 // gates within 10% of their limit print "close", like the bots' gate margins (2026.11.21-3: the Silver Falls script
 // part sat at 9.5 ms against 10 and read 8.9-10.8 run to run, so a change that cost nothing seemed to break it)
 for (const [name, v, lim] of [['frame', out.median, LIMIT], ['script', out.script, SCRIPT], ['draw calls', out.calls, CALLS]]) if (lim && v <= lim && v > lim * .9) console.log(`close ${name} ${+v.toFixed(1)} against ${lim}`);

@@ -23,6 +23,8 @@ export function startTownView(canvas, game, { onTap = () => {}, onFrame = () => 
   if (!v) return null;
   const step = autoStep(v, q);
   const town = game.town, board = new Board(town);
+  // builds rise in scaffolding (Juice part 1): the board hears this town's builds before it places their models
+  const offBuild = game.bus.on('build', e => { if (e.town === town.id) board.rise.mark(e.id, e.level, e.by); });
   v.scene.add(board.group);
   const battle = new Battle(board, game), selection = new Selection(board, battle);
   // the Airfield's planes, drawn while they patrol this place (src/render/air.js); its model shows built or surveyed
@@ -122,7 +124,9 @@ export function startTownView(canvas, game, { onTap = () => {}, onFrame = () => 
     planesDrawn: () => ({ visible: planes.group.visible, shown: planes.list.filter(p => p.visible).length, shadows: planes.shadows.count, at: planes.list.map(p => project(v.cam, canvas, _a.copy(p.position), size)), wing: planes.list.filter(p => p.visible).map(p => { const a = project(v.cam, canvas, _a.copy(p.position).add(_wl.set(planes.wing / 2, 0, 0)), size), b = project(v.cam, canvas, _a.copy(p.position).add(_wl.set(-planes.wing / 2, 0, 0)), size); return a && b ? Math.round(Math.hypot(a.x - b.x, a.y - b.y)) : 0; }) }),
     projectSpot: i => { const [x, z] = town.def.board.spots[i], tw = town.towers.find(t => t.spot === i); return project(v.cam, canvas, new THREE.Vector3(x, tw ? 1.25 : .3, z), size); },
     /* Stop drawing and free the GPU memory; lose: also let go of the GPU context (the canvas is being replaced). */
-    stop(lose = false) { cancelAnimationFrame(raf); planes.dispose(); selection.dispose(); battle.dispose(); board.dispose(); v.dispose(); if (lose) v.renderer.forceContextLoss(); },
+    /* Builds going up now (smoke): effects running, scaffolds standing, builds not yet placed. */
+    riseState: () => board.rise.state(),
+    stop(lose = false) { offBuild(); cancelAnimationFrame(raf); planes.dispose(); selection.dispose(); battle.dispose(); board.dispose(); v.dispose(); if (lose) v.renderer.forceContextLoss(); },
   };
   function frame(now) {
     raf = requestAnimationFrame(frame);
@@ -153,7 +157,7 @@ export function startTownView(canvas, game, { onTap = () => {}, onFrame = () => 
     selection.update(t);
     let gates = ''; for (const e of board.entrances) gates += e.obj.scale.y + ',';
     const key = v.tier + '|' + lastLevels + '|' + lastTowers + '|' + gates, since = frames - shadowAt;
-    if (key !== shadowKey || since >= 60 || (battle.shadowMoved && since >= 3)) { shadows.needsUpdate = true; shadowAt = frames; shadowKey = key; shadowDraws++; }
+    if (key !== shadowKey || since >= 60 || ((battle.shadowMoved || board.rise.rising) && since >= 3)) { shadows.needsUpdate = true; shadowAt = frames; shadowKey = key; shadowDraws++; }
     v.render(); frames++;
     onFrame(dt);
   }
