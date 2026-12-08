@@ -12,6 +12,7 @@ import { ARMS } from './arms.js';
 import { GOODS } from './goods.js';
 import { BUILDINGS } from './buildings.js';
 import { BOOM } from '../core/market.js';
+import { DEEDS } from './perks.js';
 import { FOES, STAGE_AHEAD, JAM } from './foes.js';
 /* What a boss's card shows, the card its bar opens (src/ui/foe.js: health, armor, what it is weak to). */
 export const BOSS_CARD = 'Tap its bar at the top to see how hurt it is, its armor and what it is weak to.';
@@ -430,6 +431,17 @@ export const EXPLAINERS = [
     title: 'Your Legacy',
     text: 'Your empire starts over here in Dry Creek. Your Legacy gives you more deeds from waves, and more coins in every town. Tap your coins at the top to see how many more.',
     when: h => h.legacy > 0 && h.t > 2, at: () => ({ el: '#coins' }),
+  },
+  // the old-save bonus (M7): a new game on a device that played the old game starts with a few deeds (src/core/pioneer.js);
+  // the coins' breakdown shows them as Deeds
+  {
+    id: 'pioneer', covers: ['pioneer'],
+    title: 'A head start',
+    // the share in all, as the coins' breakdown shows it ("Deeds 50% more"), and the row's name to look for (fresh-eyes
+    // read of 2026.12.08-5: "to see them" read as the deeds or the coins, and "2 deeds" against "50% more" took a sum)
+    text: 'You played the old Copper Gulch before, so this game starts with deeds. They give you more coins in every town. Tap your coins at the top and look for Deeds.',
+    say: h => 'You played the old Copper Gulch before, so this game starts with ' + h.pioneer + (h.pioneer === 1 ? ' deed. It gives' : ' deeds. Together they give') + ' you ' + Math.round(DEEDS.income * h.pioneer * 100) + '% more coins in every town. Tap your coins at the top and look for Deeds.',
+    when: h => h.pioneer > 0 && h.t > 2, at: () => ({ el: '#coins' }),
   },
   // Legacy perks (M7, the top layer part 2b): after the Your Legacy card, while a pair waits for a pick
   {

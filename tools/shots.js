@@ -208,6 +208,25 @@ const SCREENS = [
   ['wall-strip', () => { const b = document.getElementById('lostOk'); if (b) b.click(); }],
 ];
 // a new game, which starts in Dry Creek Outpost (cards on, so the win card can be shown)
+/* The old-save bonus (M7): a new game on a device with the old game's save (200K lifetime coins, so 2 deeds) shows its
+   card, then the coins' breakdown the card points at. The run checks the grant was real: 2 deeds, the device marked. */
+const PIONEER_SHOTS = [
+  ['pioneer', async () => { const wait = ms => new Promise(r => setTimeout(r, ms));
+    const n = document.getElementById('newsOk'); if (n) n.click();
+    localStorage.clear(); localStorage.setItem('copper-gulch-save-v1', JSON.stringify({ v: 13, stats: { coins: 2e5 } }));
+    document.getElementById('play').click();
+    for (let i = 0; i < 100 && !(window.CG && CG.coach && CG.town && CG.town.frames > 3); i++) await wait(100);
+    const g = CG.game;
+    if (g.shared.charter.deeds !== 2 || localStorage.getItem('cg-pioneer') !== '2') { window.__tipMiss = 'the grant (deeds ' + g.shared.charter.deeds + ', mark ' + localStorage.getItem('cg-pioneer') + ')'; return; }
+    // its card at its own time (t over 2), after the welcome
+    CG.coach.skipAll(); delete g.shared.seen.pioneer; g.cardAt = null; for (let i = 0; i < 20; i++) g.step(); CG.coach.wake();
+    for (let i = 0; i < 60 && CG.coach.current !== 'pioneer'; i++) await wait(100);
+    if (CG.coach.current !== 'pioneer') window.__tipMiss = 'the head start card'; }],
+  // no coin added by hand (fresh-eyes read of 2026.12.08-5: the pill moved beside "No coins in the last minute")
+  ['pioneer-income', async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); const g = CG.game;
+    for (let i = 0; i < 40; i++) g.step(); CG.coach.dismiss(); CG.coach.wake(false); CG.play.openIncome(); await wait(600);
+    const sh = document.getElementById('sheet'); if (!sh || !/Deeds\s*50% more/.test(sh.textContent)) window.__tipMiss = 'Deeds on Income (' + (sh ? sh.textContent.replace(/\s+/g, ' ').slice(0, 120) : 'none') + ')'; }],
+];
 const OUTPOST = [
   ['outpost', async () => {
     const n = document.getElementById('newsOk'); if (n) n.click();
@@ -850,7 +869,7 @@ const RADIUM = [
   }],
 ];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const ONLY = process.argv[3]; // optional: only this run (gulch, outpost, ridge, falls, mesa, conv or radium)
+const ONLY = process.argv[3]; // optional: only this run (gulch, outpost, pioneer, ridge, falls, mesa, conv or radium)
 
 fs.mkdirSync(dir, { recursive: true });
 const srv = await start(0), b = await chromium.launch(), wrote = [], errs = [];
@@ -1203,6 +1222,17 @@ try {
       if (process.env.SHOT_PROBE) console.log(name, size, JSON.stringify(await q.evaluate(new Function('return (' + process.env.SHOT_PROBE + ')'))));
     }
     await q.close();
+    }
+    if (!ONLY || ONLY === 'pioneer') {
+      const q = await watch(await b.newPage({ viewport: { width, height } }), size);
+      await q.goto(srv.url);
+      for (let i = 0; i < 100 && !(await q.evaluate(() => !!(window.CG && CG.ready))); i++) await sleep(100);
+      for (const [name, go] of PIONEER_SHOTS) {
+        await q.evaluate(go); await sleep(1200);
+        if (process.env.SHOT_NAMES && !process.env.SHOT_NAMES.split(',').includes(name)) continue; // as in the Gulch run
+        const f = path.join(dir, `${name}-${size}.png`); await shot(q, f, size);
+      }
+      await q.close();
     }
     if (!ONLY || ONLY === 'ridge') {
       const r = await watch(await b.newPage({ viewport: { width, height } }), size);

@@ -1,5 +1,5 @@
 /* The Convention (GDD.md, The Convention; PLAN.md M7, the top layer part 2a2). Pure: no DOM, no three.js, no Math.random.
-   Once Radium Springs stands and the empire holds CONVENTION.deeds deeds, the Convention is offered. Calling it pays
+   Once Radium Springs stands past its wave CONVENTION.wave and the empire holds CONVENTION.deeds deeds, the Convention is offered. Calling it pays
    1 Legacy for every CONVENTION.perDeeds deeds held and starts the whole empire over in Dry Creek, in place (the
    interface and the bus keep their reference to the game).
    It resets: every town and outpost, the Capital and its contracts, Influence, the Empire tree, laws, shares, the
@@ -24,7 +24,7 @@ export const legacyFor = game => conventionOffered(game) ? Math.floor(deedsNow(g
 /* The deeds that pay the next Legacy after the ones held now. */
 export const nextLegacyDeeds = game => (Math.floor(deedsNow(game) / CONVENTION.perDeeds) + 1) * CONVENTION.perDeeds;
 /* The Convention can be called: its town stands and the empire holds enough deeds. */
-export const conventionOffered = game => !!game.towns[CONVENTION.town] && deedsNow(game) >= CONVENTION.deeds;
+export const conventionOffered = game => { const t = game.towns[CONVENTION.town]; return !!t && Math.max(t.bestWave || 0, t.record || 0) >= CONVENTION.wave && deedsNow(game) >= CONVENTION.deeds; };
 /* The coins multiplier Legacy gives every town. */
 export const legacyMul = held => 1 + CONVENTION.income * Math.max(0, held || 0);
 

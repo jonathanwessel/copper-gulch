@@ -23,6 +23,7 @@ import { CONVENTION } from '../src/data/convention.js';
 import { deedsHeld } from '../src/core/charter.js';
 import { DEEDS } from '../src/data/perks.js';
 import { empire, toRadium } from './balance.js';
+import { GOALS } from '../src/data/goals.js';
 
 const argv = process.argv, arg = (k, d) => { const i = argv.indexOf('--' + k); return i > 0 ? argv[i + 1] : d; };
 /* The M7 target (PLAN.md): a second life reaches the first life's peak in under this share of the first life's time.
@@ -34,6 +35,9 @@ export const PEAK_SHARE = .5;
    time to the offer measures the bot, not the game (part 3a: "play:gulch" held the 5x and 11x coin probes for hours). */
 export const UNFOLLOWED_MAX = 30;
 const h = x => x == null ? 'never' : (x / 3600).toFixed(2) + ' h';
+/* The M7 target's "a bot completes every mission": the game's missions are the goal strip's goals (src/data/goals.js,
+   the old game's Missions sheet became the strip; decided 2026-12-08). The ids of the goals a game has not done. */
+export const missionsLeft = g => GOALS.filter(x => !(g.shared.goals && g.shared.goals.done[x.id])).map(x => x.id);
 
 if (arg('seed') == null) {
   const me = fileURLToPath(import.meta.url), t0 = Date.now(), seeds = +arg('seeds', 6), sides = arg('sides', 'aa,bb').split(','), tag = arg('tag', 'p3');
@@ -58,9 +62,13 @@ if (arg('seed') == null) {
     const share = r.conv == null ? null : r.conv / r.first;
     console.log(`  ${s} | ${sd} | ${r.legacy} | ${h(r.first)} | ${h(r.ridge)} | ${h(r.capital)} | ${h(r.falls)} | ${h(r.mesa)} | ${h(r.radium)} | ${h(r.conv)} | ${share == null ? '-' : (share * 100).toFixed(0) + '%'}`);
     for (const [id, n] of Object.entries(r.unfollowed || {})) if (n > UNFOLLOWED_MAX) misses.push(`seed ${s} ${sd}: the late bot sat ${n} min under the strip's "${id}", a step it does not follow`);
+    // every mission done by each offer: the first life's (the snap) and, once it is offered again, the second life's
+    const m1 = r.left1 || [], m2 = r.conv == null ? [] : (r.left2 || []);
+    console.log(`     missions left: first life ${m1.length ? m1.join(' ') : 'none'}, second life ${r.conv == null ? '-' : m2.length ? m2.join(' ') : 'none'}`);
+    if (m1.length || m2.length) misses.push(`seed ${s} ${sd}: missions left undone (${[...m1, ...m2].join(' ')})`);
     if (share == null || share >= PEAK_SHARE) misses.push(`seed ${s} ${sd}: offered again at ${h(r.conv)}, ${share == null ? 'never' : (share * 100).toFixed(0) + '%'} of the first life's ${h(r.first)} (want under ${PEAK_SHARE * 100}%)`);
   }
-  console.log((misses.length ? 'FAIL ' + misses.join('; ') : `ok the second life reached the first life's peak in under ${PEAK_SHARE * 100}% of its time on every run`) + ` (${((Date.now() - t0) / 60000).toFixed(1)} min)`);
+  console.log((misses.length ? 'FAIL ' + misses.join('; ') : `ok the second life reached the first life's peak in under ${PEAK_SHARE * 100}% of its time on every run, every mission done in both lives`) + ` (${((Date.now() - t0) / 60000).toFixed(1)} min)`);
   process.exitCode = misses.length ? 1 : 0;
 } else {
   const SEED = +arg('seed'), SIDES = arg('sides', 'aa'), WHO = arg('who', 'active'), t0 = Date.now();
@@ -78,6 +86,8 @@ if (arg('seed') == null) {
   if (process.env.CG_PLANS) LEGACY_PERKS[1].a.nodeOff = +process.env.CG_PLANS;
   const g = loadGame(decode(fs.readFileSync(file, 'utf8')).game);
   // the first life's time to its peak: the snap is the game at the offer, so its clock is that time
+  // the missions (the goal strip's goals) the first life left undone by its offer; the Convention starts them over
+  const left1 = missionsLeft(g);
   const first = g.stats.steps * .25, paid = callConvention(g);
   if (paid < 1) { console.log(`seed ${SEED}: the snap is not at the offer`); process.exit(1); }
   // --wavestep X: the waves per deed past the first in the new life, in this process only (a probe of a deed-side Legacy)
@@ -108,6 +118,6 @@ if (arg('seed') == null) {
       log: (row, late) => console.log(`  ${row[0]} h${late ? ' in Radium' : ''}: purse ${row[1]}, ${row[2]} a minute, best ${row[3]}, ${row.slice(4).join(' ')}`),
     });
   }
-  const r = { seed: SEED, who: WHO, sides: SIDES, legacy: legacyHeld(g), first, played: e.played || null, ridge: e.found ?? null, capital: e.capital ?? null, falls: e.fallsFound ?? null, mesa: e.mesaFound ?? null, radium: e.radiumFound ?? null, conv: e.conv ? e.conv.at : null, deeds: deedsHeld(g), unfollowed: e.unfollowed || null, minutes: +((Date.now() - t0) / 60000).toFixed(1) };
+  const r = { seed: SEED, who: WHO, sides: SIDES, legacy: legacyHeld(g), first, played: e.played || null, ridge: e.found ?? null, capital: e.capital ?? null, falls: e.fallsFound ?? null, mesa: e.mesaFound ?? null, radium: e.radiumFound ?? null, conv: e.conv ? e.conv.at : null, deeds: deedsHeld(g), unfollowed: e.unfollowed || null, minutes: +((Date.now() - t0) / 60000).toFixed(1), left1, left2: missionsLeft(g) };
   console.log('result ' + JSON.stringify(r));
 }

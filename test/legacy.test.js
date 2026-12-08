@@ -20,6 +20,7 @@ import { NODE_COST, INSTITUTIONS } from '../src/data/institutions.js';
 import { LEGACY_PERKS, LEGACY_PERK } from '../src/data/legacy.js';
 import { TOWNS } from '../src/data/towns/index.js';
 import { CAPITAL_DEF } from '../src/data/capital.js';
+import { CONVENTION } from '../src/data/convention.js';
 
 /* A new life with `held` Legacy, in Dry Creek. */
 function life(held = 4, seed = 'lg') {
@@ -117,7 +118,7 @@ test('Capital Plans takes a share off every Capital upgrade for the life, read b
   assert.equal(nodePrice(o, 0), NODE_COST[0]);
   assert.equal(nodePrice(newGame('lg3c'), 4), NODE_COST[4]);
   // a Convention clears it with the picks
-  g.addTown('radium'); g.shared.charter.deeds = 45;
+  g.addTown('radium'); g.towns.radium.bestWave = CONVENTION.wave; g.shared.charter.deeds = 45;
   assert.ok(callConvention(g) > 0);
   assert.equal(nodePrice(g, 0), NODE_COST[0]);
 });
@@ -145,19 +146,19 @@ test('a Convention clears the picks, and the save keeps them', () => {
   assert.equal(legacyPick(back, 'trails'), 'a');
   assert.equal(legacyPick(back, 'statehouse'), 'b');
   // a call, from a game at the offer
-  back.addTown('radium'); back.shared.charter.deeds = 45;
+  back.addTown('radium'); back.towns.radium.bestWave = CONVENTION.wave; back.shared.charter.deeds = 45;
   assert.ok(callConvention(back) > 0);
   assert.equal(legacyPick(back, 'trails'), null);
   assert.equal(legacyToPick(back), LEGACY_PERKS.length, 'every pair open again in the new life');
 });
 
 test('a v38 save loads with no picks, and a new life in it can pick', () => {
-  assert.equal(SAVE_VERSION, 39);
+  assert.ok(SAVE_VERSION >= 39);
   const g = life(5, 'lg6');
   const s = JSON.parse(encode(g, 0));
   s.v = 38; delete s.game.shared.legacy.picks; delete s.game.shared.legacy.favors;
   const m = migrate(s);
-  assert.equal(m.v, 39);
+  assert.equal(m.v, SAVE_VERSION);
   assert.deepEqual(m.game.shared.legacy.picks, {});
   const back = loadGame(m.game);
   assert.equal(legacyToPick(back), LEGACY_PERKS.length);

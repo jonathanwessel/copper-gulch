@@ -6,7 +6,7 @@
 import { GOALS } from '../data/goals.js';
 
 import { LAWS } from '../data/laws.js';
-export const SAVE_VERSION = 39;
+export const SAVE_VERSION = 40;
 
 /* MIGRATIONS[n] turns a version-n save into version n+1. Version 0 is the bare game object with no wrapper. */
 export const MIGRATIONS = {
@@ -315,6 +315,14 @@ export const MIGRATIONS = {
     const l = g.shared.legacy = g.shared.legacy || { held: 0, calls: 0, offered: false, last: null };
     l.picks = l.picks || {}; l.favors = !!l.favors;
     return { ...s, v: 39, game: g };
+  },
+  // v40: the old-save bonus (M7, src/core/pioneer.js). No save before this version has had it; the interface gives it
+  // once per device, to the game that loads first after the release (src/main.js).
+  39: s => {
+    const g = s.game || {};
+    g.shared = g.shared || {};
+    g.shared.pioneer = { deeds: 0, ...(g.shared.pioneer || {}) };
+    return { ...s, v: 40, game: g };
   },
 };
 

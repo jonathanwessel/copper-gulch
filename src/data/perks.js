@@ -11,6 +11,10 @@ export const DEEDS = {
   income: .25,               // each deed adds 25% to the coins earned in every town
 };
 
+/* The old-save bonus (src/core/pioneer.js): deeds for the old game's lifetime coins, 1 at `from` and 1 more each
+   tenfold, at most `most`. Set from tools/gift-probe.js (see PLAN.md, Old-save bonus). */
+export const PIONEER = { from: 1e4, most: 3 };
+
 export const PERKS = [
   {
     id: 'trade', need: 1,

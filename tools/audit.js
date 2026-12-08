@@ -69,6 +69,9 @@ export function audit() {
       else if (!key.startsWith('cg-')) problems.push(f + ': storage key "' + key + '" is not cg-*');
     }
     if (/localStorage\[|localStorage\.[a-z]+\s*=/.test(s)) problems.push(f + ': storage used without setItem/getItem');
+    // the old-save bonus (M7) names the old key once, as OLD_KEY in src/ui/storage.js, and only ever reads it
+    if (/src[\\/]/.test(f) && s.includes('copper-gulch-save-v1') && !/src[\\/]ui[\\/]storage\.js$/.test(f)) problems.push(f + ': names the old game\'s save key outside src/ui/storage.js');
+    if (/(setItem|removeItem)\(\s*OLD_KEY/.test(s)) problems.push(f + ': writes the old game\'s save key');
   }
 
   // 4. American spelling, in the game and the docs
@@ -192,7 +195,7 @@ export function parseRules() {
 
 /* Every feature teaches itself (owner rule): the features are worked out from the game, so a new system, tower kind
    or goods tier fails the audit until an explainer covers it. The named mechanics are the ones already in play. */
-export const MECHANICS = ['foecard', 'workercard', 'bossbar', 'river', 'power', 'upgrade', 'milestone', 'starved', 'vault', 'breach', 'call', 'pause', 'hold', 'goods', 'menu', 'slots', 'export', 'pit', 'camera', 'reserve', 'perks', 'deeds', 'stockpile', 'back', 'outpost:won', 'outpost:draw', 'dots', 'explain', 'best', 'oldground', 'route', 'found', 'strip', 'map', 'away', 'lost', 'capital:sight', 'contract', 'contract:rush', 'contract:big', 'institution', 'retry', 'stock', 'auto-research', 'crowd', 'boom', 'freight', 'airup', 'autopatrol', 'shares:news'];
+export const MECHANICS = ['foecard', 'workercard', 'bossbar', 'river', 'power', 'upgrade', 'milestone', 'starved', 'vault', 'breach', 'call', 'pause', 'hold', 'goods', 'menu', 'slots', 'export', 'pit', 'camera', 'reserve', 'perks', 'deeds', 'stockpile', 'back', 'outpost:won', 'outpost:draw', 'dots', 'explain', 'best', 'oldground', 'route', 'found', 'strip', 'map', 'away', 'lost', 'capital:sight', 'contract', 'contract:rush', 'contract:big', 'institution', 'retry', 'stock', 'auto-research', 'crowd', 'boom', 'freight', 'airup', 'autopatrol', 'shares:news', 'pioneer'];
 export function requiredFeatures() {
   const f = new Set(MECHANICS);
   for (const s of SYSTEMS) f.add('system:' + s.id);

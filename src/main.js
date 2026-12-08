@@ -4,8 +4,9 @@ import { GAME_VERSION, GAME_NEWS } from './version.js';
 import { APP, checkUpdates, initUpdates } from './ui/update.js';
 import { mountTitle } from './ui/title.js';
 import { INSTALL, installState, initInstall } from './ui/install.js';
-import { readSave, writeSave, activeSlot, setActiveSlot, slotSummary, writeText } from './ui/storage.js';
+import { readSave, writeSave, activeSlot, setActiveSlot, slotSummary, writeText, readOldCoins, markPioneer } from './ui/storage.js';
 import { newGame, loadGame } from './core/setup.js';
+import { grantPioneer } from './core/pioneer.js';
 import { showNews } from './ui/news.js';
 import { createAudio, soundsFor } from './audio/audio.js';
 import { moodOf } from './audio/tunes.js';
@@ -53,6 +54,9 @@ async function startGame() {
     const secs = (Date.now() - (saved.at || Date.now())) / 1000;
     if (secs > 30) away = catchUp(secs);
   } else game = newGame('cg-' + Date.now().toString(36), START); // a new game starts in Dry Creek Outpost
+  // the old-save bonus (M7): the first game this device plays, new or already going, gets deeds for the old game's coins
+  const gift = grantPioneer(game, readOldCoins());
+  if (gift) markPioneer(gift);
   CG.game = game;
   soundsFor(game, audio);
   const meter = CG.meter = new FlowMeter(); // coins and goods a second, for the map's badges and wagons

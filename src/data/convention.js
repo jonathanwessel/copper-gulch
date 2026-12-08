@@ -11,6 +11,10 @@
 export const CONVENTION = {
   deeds: 45,
   town: 'radium',
+  // wave: the town's best wave that must stand too, its first boss (the steam giant at 20). The M7 target's mission reader
+  // (tools/second-life.js, 2026.12.08-5) found the second life with Land Claims offered the call 20 minutes into Radium
+  // Springs, before its boss, on 5 of 6 seeds, so the call skipped that town's new things
+  wave: 20,
   perDeeds: 10,
   income: .25,
   // waveDeeds: each Legacy adds this share to the deeds a town's waves pay (4 Legacy, a wave deed every 2.5 waves in place

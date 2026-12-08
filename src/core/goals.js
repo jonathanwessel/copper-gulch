@@ -264,14 +264,18 @@ export function goalNow(game, held = true) {
 export function conventionStep(game, town) {
   const home = game.towns[CONVENTION.town], need = CONVENTION.deeds, have = deedsOf(game);
   if (!home || (town && isOutpost(town) && !town.won)) return null;
-  if (have >= need) {
+  // the offer also waits for Radium Springs' first boss wave (CONVENTION.wave, by its best or its record before a
+  // charter, as conventionOffered reads it): until then no call and no charter step, only its waves (2026.12.08-5: a
+  // Ridge charter that made up the 45 deeds brought no offer with Radium Springs at wave 12)
+  const short = Math.max(home.bestWave || 0, home.record || 0) < CONVENTION.wave;
+  if (have >= need && !short) {
     if (town && !isOutpost(town)) return { id: 'convention:call', next: 'convention', text: 'Tap Perks, then tap Call the Convention', at: () => ({ el: '#perksBtn' }), done: () => false };
     return { id: 'convention:there', next: 'convention', away: true, text: 'Tap Map, ' + TOWNS[CONVENTION.town].name + ', then call the Convention in Perks', at: () => ({ el: game.back === CONVENTION.town ? '#backBtn' : '#mapBtn', go: CONVENTION.town }), done: () => false };
   }
   const target = { id: 'convention', name: CONVENTION.name, f: { from: CONVENTION.town, deeds: need, convention: true } };
-  const ch = charterStep(game, target);
+  const ch = !short && charterStep(game, target);
   if (ch) return { ...ch, next: 'convention' };
-  const p = deedParts(home), wave = deedWave(home, need - have - p.coins);
+  const p = deedParts(home), owed = need - have - p.coins, wave = !short ? deedWave(home, owed) : Math.max(CONVENTION.wave, owed > 0 ? deedWave(home, owed) : 0);
   const name = TOWNS[CONVENTION.town].name, best = g2 => (g2.towns[CONVENTION.town] || home).bestWave || 0;
   if (game.active !== CONVENTION.town) return { id: 'next:convention:there', next: 'convention', away: true, text: 'Tap Map, ' + name + ', then reach wave ' + wave + ' there to call ' + CONVENTION.name, at: () => ({ el: game.back === CONVENTION.town ? '#backBtn' : '#mapBtn', go: CONVENTION.town }), done: () => false };
   return { id: 'next:convention:wave', next: 'convention', text: 'Reach wave ' + wave + ' in ' + name + ' to call ' + CONVENTION.name, meter: g2 => [best(g2), wave], pre: 'wave ', meterTown: CONVENTION.town, done: () => false };

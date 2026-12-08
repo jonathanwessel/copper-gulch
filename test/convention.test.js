@@ -25,7 +25,7 @@ function late(deeds = 47, seed = 'cv') {
   for (const id of ['drycreek', 'ridge', 'pine', 'falls', 'sandy', 'mesa', 'tarseep', 'radium']) g.addTown(id);
   g.towns.ridge.bestWave = CAPITAL_DEF.found.wave; g.shared.purse.coins = 1e9;
   foundCapital(g);
-  g.towns.mesa.bestWave = 45;
+  g.towns.mesa.bestWave = 45; g.towns.radium.bestWave = CONVENTION.wave; // past its first boss, as the offer asks
   for (const t of Object.values(g.towns)) if (t.waves) t.waves.hold = true;
   for (let i = 0; i < 8; i++) g.step();
   g.shared.charter.deeds = deeds; g.shared.charter.offered = true; g.shared.charter.signed = 4;
@@ -54,6 +54,13 @@ test('offered only once Radium Springs stands and the empire holds 45 deeds, tol
   assert.equal(nextLegacyDeeds(g), 50);
   const h = newGame('cv2', 'gulch'); h.shared.charter.deeds = 99;
   assert.equal(conventionOffered(h), false, 'no Radium Springs, no offer');
+  // and not before Radium Springs' first boss: the call skipped it on 5 of 6 second lives (2026.12.08-5)
+  g.towns.radium.bestWave = CONVENTION.wave - 1;
+  assert.equal(conventionOffered(g), false, 'Radium Springs short of its boss wave, no offer');
+  assert.equal(legacyFor(g), 0);
+  // its charter starts its waves over but keeps its record, so the charter the strip asks for keeps the offer
+  g.towns.radium.bestWave = 0; g.towns.radium.record = CONVENTION.wave + 40;
+  assert.equal(conventionOffered(g), true, 'a signed Radium Springs keeps the offer');
 });
 
 test('a call starts the empire over in place and keeps Legacy, the explainers seen, the stats and the clock', () => {
@@ -114,6 +121,7 @@ test('a second call stacks its Legacy and counts its life on the first seed', ()
   const g = late(47, 'cv3');
   callConvention(g);
   for (const id of ['gulch', 'ridge', 'radium']) g.addTown(id);
+  g.towns.radium.bestWave = CONVENTION.wave;
   g.shared.charter.deeds = 61;
   assert.equal(callConvention(g), 6);
   assert.equal(legacyHeld(g), 10); assert.equal(g.shared.legacy.calls, 2);
@@ -135,6 +143,25 @@ test('a save from v37 loads with no Legacy, and one past the offer is told it on
   const told = []; h.bus.on('convention:offer', e => told.push(e));
   h.step(); h.step();
   assert.equal(told.length, 1);
+});
+
+test('with the deeds held but Radium Springs short of its boss wave, the strip asks for that wave, never a charter or the call', () => {
+  const g = late(47);
+  g.go('radium');
+  const r = g.towns.radium;
+  r.bestWave = 12; r.record = 0;
+  assert.equal(conventionOffered(g), false);
+  let s = conventionStep(g, r);
+  assert.equal(s.id, 'next:convention:wave');
+  assert.match(s.text, new RegExp('^Reach wave ' + CONVENTION.wave + ' in Radium Springs to call the Convention$'));
+  assert.deepEqual(s.meter(g), [12, CONVENTION.wave]);
+  // deeds short too: the higher of the two waves
+  g.shared.charter.deeds = 22; r.lifetime = 0; r.fromOutposts = 0;
+  s = conventionStep(g, r);
+  assert.ok(s.meter(g)[1] > CONVENTION.wave);
+  // past it, the call
+  g.shared.charter.deeds = 47; r.bestWave = CONVENTION.wave;
+  assert.equal(conventionStep(g, r).id, 'convention:call');
 });
 
 test('the strip leads from Radium Springs to the Convention: its wave, then its charter, then the offer', () => {

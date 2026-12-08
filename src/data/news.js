@@ -3,6 +3,14 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.08-5',
+    lines: [
+      'If you played the old Copper Gulch on this device, your game now gets up to 3 deeds for it, one time.',
+      'Each deed gives you 25% more coins in every town. Tap your coins at the top and look for Deeds.',
+      'The Convention now waits until Radium Springs reaches wave 20 and stops its steam giant.',
+    ],
+  },
+  {
     v: '2026.12.08-4',
     lines: [
       'On the Perks sheet, Old Trails now shows which town it opens sooner, and at which wave.',

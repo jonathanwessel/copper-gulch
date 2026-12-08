@@ -131,6 +131,7 @@ test('with every goal done and no place left to open, the strip names the next m
   const g = empire('w7');
   for (const x of GOALS) g.shared.goals.done[x.id] = true;
   g.go('falls'); g.towns.falls.bestWave = 53;
+  g.towns.radium.bestWave = CONVENTION.wave; // as its done boss goal (rs-boss20) says
   // with Radium Springs open, the Convention is the next place (M7 part 2a2), until the deeds for it are held
   assert.equal(goalNow(g).id, 'next:convention:there');
   g.shared.charter.deeds = CONVENTION.deeds;

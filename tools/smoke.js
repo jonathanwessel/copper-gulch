@@ -1923,6 +1923,44 @@ async function run() {
     failed += bad.length ? 1 : 0;
   } finally { await b5.close(); srv5.close(); }
 
+  // The old-save bonus (M7): a device with the old game's save gives its first game 2 deeds for 200K old coins, shows the
+  // head start card, leaves the old save as it was, and a second new game on the device gets none.
+  const srvPi = await start(0), bPi = await chromium.launch();
+  try {
+    const page = await bPi.newPage({ viewport: { width: 400, height: 860 } }), errs = [], bad = [];
+    page.on('pageerror', e => errs.push(e.message));
+    const OLD = JSON.stringify({ v: 13, stats: { coins: 2e5 } });
+    await page.goto(srvPi.url + 'version.json');
+    await page.evaluate(old => { localStorage.clear(); localStorage.setItem('copper-gulch-save-v1', old); }, OLD);
+    await page.goto(srvPi.url); await waitFor(page, () => window.CG && CG.ready);
+    await page.evaluate(() => { const n = document.getElementById('newsOk'); if (n) n.click(); document.getElementById('play').click(); });
+    await waitFor(page, () => CG.town && CG.town.frames > 3 && CG.coach);
+    const first = await page.evaluate(async () => {
+      const g = CG.game, wait = ms => new Promise(r => setTimeout(r, ms));
+      CG.coach.skipAll(); delete g.shared.seen.pioneer; g.cardAt = null; for (let i = 0; i < 20; i++) g.step(); CG.coach.wake();
+      for (let i = 0; i < 60 && CG.coach.current !== 'pioneer'; i++) await wait(100);
+      const card = document.querySelector('.coachcard');
+      return { deeds: g.shared.charter.deeds, mark: localStorage.getItem('cg-pioneer'), old: localStorage.getItem('copper-gulch-save-v1'), card: CG.coach.current, text: card ? card.textContent.replace(/\s+/g, ' ') : '' };
+    });
+    if (first.deeds !== 2) bad.push('the first game got ' + first.deeds + ' deeds, not 2');
+    if (first.mark !== '2') bad.push('the device was not marked (' + first.mark + ')');
+    if (first.old !== OLD) bad.push('the old save changed');
+    if (first.card !== 'pioneer' || !/starts with 2\sdeeds/.test(first.text)) bad.push('the head start card did not show its 2 deeds (' + first.card + ', ' + first.text.slice(0, 80) + ')');
+    bad.push(...(await check(page)).map(b => 'pioneer: ' + b));
+    // a second new game on the device: no deeds
+    await page.evaluate(() => { CG.leave('title'); }).catch(() => {});
+    await sleep(800); await waitFor(page, () => window.CG && CG.ready);
+    await page.evaluate(() => { ['cg-save', 'cg-save-2', 'cg-save-3', 'cg-slot'].forEach(k => localStorage.removeItem(k)); });
+    await page.reload(); await waitFor(page, () => window.CG && CG.ready);
+    await page.evaluate(() => { const n = document.getElementById('newsOk'); if (n) n.click(); document.getElementById('play').click(); });
+    await waitFor(page, () => CG.town && CG.town.frames > 3);
+    const second = await page.evaluate(() => CG.game.shared.charter.deeds);
+    if (second !== 0) bad.push('a second new game on the device got ' + second + ' deeds');
+    bad.push(...errs);
+    console.log('pioneer', bad.length ? 'FAIL ' + bad.join('; ') : 'ok');
+    failed += bad.length ? 1 : 0;
+  } finally { await bPi.close(); srvPi.close(); }
+
   // The phone home view frames the road (2026.11.26-4): in every town at the phone sizes, at least 95% of each lane
   // (from where its raiders come out) lies clear of the screen's left and right edges at home, so no raider walks half
   // off the screen. Seen red on 2026.11.26-3's camera: the Gulch 17% off the side, the Ridge 29%, Silver Falls 28%.

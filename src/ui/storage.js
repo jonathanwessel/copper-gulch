@@ -43,6 +43,22 @@ export function readBackup(store = ls()) {
   try { const s = store && store.getItem(BACKUP_KEY); return s ? decode(s) : null; } catch (e) { return null; }
 }
 
+/* The old-save bonus (M7, src/core/pioneer.js): the old game's lifetime coins on this device, read once. The old key is
+   only ever read (tools/audit.js fails a write). cg-pioneer marks the device as paid, so only its first new game gets
+   the deeds, whichever slot it is in. Returns the coins, or 0 when there is no old save or it was already read. */
+export const OLD_KEY = 'copper-gulch-save-v1';
+export const PIONEER_KEY = 'cg-pioneer';
+export function readOldCoins(store = ls()) {
+  try {
+    if (!store || store.getItem(PIONEER_KEY)) return 0;
+    const t = store.getItem(OLD_KEY);
+    if (!t) return 0;
+    const o = JSON.parse(t), c = Number((o && o.stats && o.stats.coins) || (o && o.life) || 0);
+    return isFinite(c) && c > 0 ? c : 0;
+  } catch (e) { return 0; }
+}
+export function markPioneer(deeds, store = ls()) { try { store.setItem(PIONEER_KEY, String(deeds)); return true; } catch (e) { return false; } }
+
 /* What a slot holds, for the slot list: { n, empty, damaged, town, wave, coins, at }. */
 export function slotSummary(n, store = ls()) {
   let raw = null;
