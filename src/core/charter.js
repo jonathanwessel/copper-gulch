@@ -15,10 +15,16 @@ const C = game => game.shared.charter;
 export const deedsHeld = game => C(game).deeds;
 export const charterOffered = game => !!C(game).offered;
 
+/* The waves between one wave deed and the next in this town: DEEDS.waveStep, shortened by the town's "deeds" stat (the
+   Legacy's share, src/core/convention.js applyLegacy, M7 part 3b: each Legacy pays 25% more deeds from waves). */
+export const deedStep = town => DEEDS.waveStep / (town.mods ? town.mods.factor('deeds') : 1);
+/* The best wave at which the town's waves pay n deeds (n at least 1). Every reader of a deed's wave goes through here
+   (the charter section, the Convention's strip step), so they agree with deedParts. */
+export const deedWave = (town, n) => DEEDS.wave + Math.ceil((Math.max(1, n) - 1) * deedStep(town) - 1e-9);
 /* Deeds the town's charter would pay now, and from what. */
 export function deedParts(town) {
   const w = town.bestWave || 0, c = town.ownEarned || 0; // an outpost's sales do not count toward deeds
-  const wave = w >= DEEDS.wave ? 1 + Math.floor((w - DEEDS.wave) / DEEDS.waveStep) : 0;
+  const wave = w >= DEEDS.wave ? 1 + Math.floor((w - DEEDS.wave) / deedStep(town) + 1e-9) : 0;
   const coins = c >= DEEDS.coins ? 1 + Math.floor(Math.log10(c / DEEDS.coins) / Math.log10(DEEDS.coinStep) + 1e-9) : 0;
   return { wave, coins, total: wave + coins };
 }
@@ -26,7 +32,7 @@ export const deedsFor = town => deedParts(town).total;
 /* What earns the next deed: the next best wave and the next coins-earned mark. */
 export function nextDeed(town) {
   const p = deedParts(town);
-  return { wave: DEEDS.wave + p.wave * DEEDS.waveStep, coins: DEEDS.coins * DEEDS.coinStep ** p.coins };
+  return { wave: deedWave(town, p.wave + 1), coins: DEEDS.coins * DEEDS.coinStep ** p.coins };
 }
 
 /* A pair's state: 'locked' (too few deeds), 'open' (pick a side), or the side picked. */

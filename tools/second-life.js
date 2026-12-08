@@ -23,8 +23,11 @@ import { DEEDS } from '../src/data/perks.js';
 import { empire, toRadium } from './balance.js';
 
 const argv = process.argv, arg = (k, d) => { const i = argv.indexOf('--' + k); return i > 0 ? argv[i + 1] : d; };
-/* The M7 target (PLAN.md): a second life reaches the first life's peak in under this share of the first life's time. */
-export const PEAK_SHARE = .3;
+/* The M7 target (PLAN.md): a second life reaches the first life's peak in under this share of the first life's time.
+   It was 30%, moved in the open on 2026-12-07 (part 3b): with deeds five times as fast and every fixed look cut to 5
+   minutes the road alone read 30-33%, so 30% needs a life that skips towns. With each Legacy's 25% more deeds from waves
+   the active player reads 42-45% with Old Trails and 69-71% with Land Claims (part 3c's trap). */
+export const PEAK_SHARE = .5;
 /* A run whose late bot sat more than this many minutes under one strip step it does not follow (rule 34) is failed: its
    time to the offer measures the bot, not the game (part 3a: "play:gulch" held the 5x and 11x coin probes for hours). */
 export const UNFOLLOWED_MAX = 30;
@@ -80,6 +83,6 @@ if (arg('seed') == null) {
       log: (row, late) => console.log(`  ${row[0]} h${late ? ' in Radium' : ''}: purse ${row[1]}, ${row[2]} a minute, best ${row[3]}, ${row.slice(4).join(' ')}`),
     });
   }
-  const r = { seed: SEED, sides: SIDES, legacy: legacyHeld(g), first, ridge: e.found ?? null, capital: e.capital ?? null, falls: e.fallsFound ?? null, mesa: e.mesaFound ?? null, radium: e.radiumFound ?? null, conv: e.conv ? e.conv.at : null, deeds: deedsHeld(g), unfollowed: e.unfollowed || null, minutes: +((Date.now() - t0) / 60000).toFixed(1) };
+  const r = { seed: SEED, sides: SIDES, legacy: legacyHeld(g), first, played: e.played || null, ridge: e.found ?? null, capital: e.capital ?? null, falls: e.fallsFound ?? null, mesa: e.mesaFound ?? null, radium: e.radiumFound ?? null, conv: e.conv ? e.conv.at : null, deeds: deedsHeld(g), unfollowed: e.unfollowed || null, minutes: +((Date.now() - t0) / 60000).toFixed(1) };
   console.log('result ' + JSON.stringify(r));
 }

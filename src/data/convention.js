@@ -13,6 +13,11 @@ export const CONVENTION = {
   town: 'radium',
   perDeeds: 10,
   income: .25,
+  // waveDeeds: each Legacy adds this share to the deeds a town's waves pay (4 Legacy, a wave deed every 2.5 waves in place
+  // of 5), added up as the coins are. M7 part 3b (2026-12-07, tools/second-life.js): with coins alone the second life
+  // came back to the offer at 74-94% of the first life's time, since the offer waits for deeds; deeds twice as fast
+  // read 43% with Old Trails
+  waveDeeds: .25,
   start: 'drycreek',
   name: 'the Convention',
 };

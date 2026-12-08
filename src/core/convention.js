@@ -32,7 +32,11 @@ export const legacyMul = held => 1 + CONVENTION.income * Math.max(0, held || 0);
 export function applyLegacy(game, town) {
   if (!town || !town.mods) return;
   town.mods.set('income', 'Legacy', { mul: legacyMul(legacyHeld(game)) });
+  // and the deeds its waves pay (M7 part 3b: src/core/charter.js deedStep reads the stat)
+  town.mods.set('deeds', 'Legacy', { mul: legacyDeedMul(legacyHeld(game)) });
 }
+/* The deeds multiplier Legacy gives every town's waves (CONVENTION.waveDeeds a Legacy, added up). */
+export const legacyDeedMul = held => 1 + CONVENTION.waveDeeds * Math.max(0, held || 0);
 
 /* Call the Convention: pays the Legacy, then starts the empire over in place. Returns the Legacy paid (0: not offered).
    The interface backs the save up before it calls this (src/ui/storage.js, backupSave). */

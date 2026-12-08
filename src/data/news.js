@@ -3,6 +3,12 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.07-8',
+    lines: [
+      'Each Legacy now also gives you 25% more deeds from waves. Your towns earn deeds faster after the Convention.',
+    ],
+  },
+  {
     v: '2026.12.07-7',
     lines: [
       'When a tower waits on goods, its wait now counts what your buildings really make and use.',

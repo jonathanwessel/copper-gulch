@@ -18,8 +18,7 @@ import { capitalOpen, capitalNext as capitalAhead } from './capital.js';
 import { treeOf, foundCost, founded as instFounded } from './tree.js';
 import { TOWNS, TOWN_ORDER } from '../data/towns/index.js';
 import { stallOf, makerOf } from './stall.js';
-import { deedsFor, deedParts, charterOffered } from './charter.js';
-import { DEEDS } from '../data/perks.js';
+import { deedsFor, deedParts, deedWave, charterOffered } from './charter.js';
 import { CONVENTION } from '../data/convention.js';
 import { conventionOffered } from './convention.js';
 
@@ -272,7 +271,7 @@ export function conventionStep(game, town) {
   const target = { id: 'convention', name: CONVENTION.name, f: { from: CONVENTION.town, deeds: need, convention: true } };
   const ch = charterStep(game, target);
   if (ch) return { ...ch, next: 'convention' };
-  const p = deedParts(home), wave = DEEDS.wave + (Math.max(1, need - have - p.coins) - 1) * DEEDS.waveStep;
+  const p = deedParts(home), wave = deedWave(home, need - have - p.coins);
   const name = TOWNS[CONVENTION.town].name, best = g2 => (g2.towns[CONVENTION.town] || home).bestWave || 0;
   if (game.active !== CONVENTION.town) return { id: 'next:convention:there', next: 'convention', away: true, text: 'Tap Map, ' + name + ', then reach wave ' + wave + ' there to call ' + CONVENTION.name, at: () => ({ el: game.back === CONVENTION.town ? '#backBtn' : '#mapBtn', go: CONVENTION.town }), done: () => false };
   return { id: 'next:convention:wave', next: 'convention', text: 'Reach wave ' + wave + ' in ' + name + ' to call ' + CONVENTION.name, meter: g2 => [best(g2), wave], pre: 'wave ', meterTown: CONVENTION.town, done: () => false };

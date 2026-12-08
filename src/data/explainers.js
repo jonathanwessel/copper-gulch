@@ -421,14 +421,14 @@ export const EXPLAINERS = [
   {
     id: 'convention', covers: ['system:convention'],
     title: 'The Convention',
-    text: 'Tap Perks, then tap Call the Convention. You start over in Dry Creek with no other towns, coins or deeds. You get Legacy you keep forever. Each Legacy gives you 25% more coins in every town.',
+    text: 'Tap Perks, then tap Call the Convention. You start over in Dry Creek with no other towns, coins or deeds. You get Legacy you keep forever. Each Legacy gives you 25% more coins in every town and 25% more deeds from waves.',
     when: h => h.convention && !h.outpost && h.t > 3, at: () => ({ el: '#perksBtn' }),
   },
   // the new life's first card after a call (fresh-eyes read of 2026.12.07-3: Dry Creek with 21 coins and no word of what happened)
   {
     id: 'legacy', covers: ['legacy'],
     title: 'Your Legacy',
-    text: 'You called the Convention. Your empire starts over here in Dry Creek. Your Legacy gives you more coins in every town. Tap your coins at the top to see it.',
+    text: 'You called the Convention. Your empire starts over here in Dry Creek. Your Legacy gives you more deeds from waves, and more coins in every town. Tap your coins at the top to see how many more.',
     when: h => h.legacy > 0 && h.t > 2, at: () => ({ el: '#coins' }),
   },
   // Legacy perks (M7, the top layer part 2b): after the Your Legacy card, while a pair waits for a pick

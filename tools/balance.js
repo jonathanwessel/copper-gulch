@@ -1324,10 +1324,20 @@ export function toRadium(seed, g, strategy, out, now, { log = null, saveMinutes 
       if (x && x.waves.hold) setHold(g2, x, false);
       (out.walls ||= []).push([Math.round(now()), x && x.id]);
     }
+    // a "play:" step sends the player back to a town with a goal undone (M7 part 3b's probe: with 5x coins and Old Trails the
+    // Gulch was left before its Mortar pit was used, and "Tap a Mortar pit and build a Mortar" came back at Radium): the
+    // late bot follows one that asks for a tower, building it where the goal points, once a minute, as a player would
+    if (late && cs && cs.id.startsWith('play:') && Math.round(t.t) % 60 === 0) {
+      const x = g2.towns[cs.id.slice(5)], c = x && goalContext(g2, x);
+      const goal = x && GOALS.find(q => q.town === x.id && q.kind && !g2.shared.goals.done[q.id] && (!q.ready || q.ready(c)));
+      const at = goal && goal.at ? goal.at(c) : null;
+      if (at && at.spot != null && buildTower(g2, x, at.spot, goal.kind)) (out.played ||= []).push([Math.round(now()), x.id, goal.id]);
+    }
     // a strip step the late bot does not follow (rule 34), counted a minute at a time: M7 part 3a's probes with 5x and 11x
     // coins sat for hours under "play:gulch" (an undone Gulch goal comes before the Convention's step), and only the hourly
     // rows showed it. tools/second-life.js fails a run held over UNFOLLOWED_MAX minutes under one
-    if (late && cs && Math.round(t.t) % 60 === 0 && !cs.id.startsWith('wall:') && cs.next !== 'convention') (out.unfollowed ||= {})[cs.id] = ((out.unfollowed || {})[cs.id] || 0) + 1;
+    // (only a step that sends the player away: Radium's own goals are played by the bot's own rules in the town)
+    if (late && cs && cs.away && Math.round(t.t) % 60 === 0 && !cs.id.startsWith('wall:') && cs.next !== 'convention') (out.unfollowed ||= {})[cs.id] = ((out.unfollowed || {})[cs.id] || 0) + 1;
     if (cs && cs.next === 'convention' && cs.charter && g2.towns[cs.charter]) {
       const x = g2.towns[cs.charter];
       // research levels still to do in every town at the offer: the era's last new things (the late probe's only new

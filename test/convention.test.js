@@ -8,9 +8,10 @@ import assert from 'node:assert/strict';
 import { newGame, loadGame } from '../src/core/setup.js';
 import { encode, decode, migrate, SAVE_VERSION } from '../src/core/save.js';
 import { foundCapital } from '../src/core/capital.js';
-import { pickPerk, deedsFor, signCharter } from '../src/core/charter.js';
+import { pickPerk, deedsFor, signCharter, deedParts, deedStep, deedWave, nextDeed } from '../src/core/charter.js';
 import { pickLaw } from '../src/core/laws.js';
-import { conventionOffered, callConvention, legacyFor, legacyHeld, legacyMul, nextLegacyDeeds } from '../src/core/convention.js';
+import { conventionOffered, callConvention, legacyFor, legacyHeld, legacyMul, legacyDeedMul, nextLegacyDeeds } from '../src/core/convention.js';
+import { DEEDS } from '../src/data/perks.js';
 import { conventionStep, goalNow } from '../src/core/goals.js';
 import { CONVENTION } from '../src/data/convention.js';
 import { CAPITAL_DEF } from '../src/data/capital.js';
@@ -169,6 +170,53 @@ test('the strip leads from Radium Springs to the Convention: its wave, then its 
   g.go('tarseep'); g.towns.tarseep.won = true;
   s = conventionStep(g, g.town);
   assert.equal(s.id, 'convention:there'); assert.equal(s.at().go, 'radium');
+});
+
+// M7 part 3b: each Legacy also gives 25% more deeds from waves (4 Legacy: a wave deed every 2.5 waves), on every town
+test('Legacy pays more deeds from waves, and the charter, the next deed and the strip agree on them', () => {
+  const g = late(47, 'cvd');
+  const first = g.towns.radium;
+  assert.equal(deedStep(first), DEEDS.waveStep, 'the first life holds no Legacy');
+  first.bestWave = 60; first.lifetime = 0;
+  assert.equal(deedParts(first).wave, 6, 'wave 33 + 5 a deed, as before');
+  callConvention(g);
+  assert.equal(legacyHeld(g), 4);
+  for (const id of ['gulch', 'ridge', 'pine', 'falls', 'sandy', 'mesa', 'tarseep', 'radium']) g.addTown(id);
+  const r = g.towns.radium;
+  assert.ok(Math.abs(r.mods.factor('deeds') - legacyDeedMul(4)) < 1e-9);
+  assert.equal(legacyDeedMul(4), 2);
+  assert.equal(deedStep(r), DEEDS.waveStep / 2);
+  r.bestWave = 60; r.lifetime = 0; r.fromOutposts = 0;
+  assert.equal(deedParts(r).wave, 11, 'wave 33, then one every 2.5 waves');
+  // one source: deedWave is the first wave that pays n deeds, nextDeed reads it, for every n
+  for (let n = 1; n <= 40; n++) {
+    r.bestWave = deedWave(r, n); assert.equal(deedParts(r).wave, n, 'wave ' + r.bestWave + ' pays ' + n);
+    r.bestWave = deedWave(r, n) - 1; assert.equal(deedParts(r).wave, n - 1, 'wave ' + r.bestWave + ' pays ' + (n - 1));
+    assert.equal(nextDeed(r).wave, deedWave(r, n));
+  }
+  // the strip's wave to the Convention is the wave that pays the deeds short
+  g.go('radium'); r.bestWave = 40;
+  const s = conventionStep(g, r);
+  assert.equal(s.id, 'next:convention:wave');
+  const [, wave] = s.meter(g);
+  assert.equal(wave, deedWave(r, CONVENTION.deeds));
+  r.bestWave = wave;
+  assert.equal(deedsFor(r), CONVENTION.deeds, 'reaching the strip\'s wave pays every deed short');
+  // a charter's new town takes the Legacy too, and the save keeps it
+  const h = loadGame(decode(encode(g, 0)).game);
+  assert.equal(deedStep(h.towns.radium), DEEDS.waveStep / 2);
+  assert.equal(deedStep(h.towns.gulch), DEEDS.waveStep / 2);
+});
+
+// New choices reach old saves: a save from a life after a Convention, made before part 3b, gets the deeds on load
+test('a second-life save from before Legacy paid deeds loads with them', () => {
+  const g = late(47, 'cvo');
+  callConvention(g);
+  g.addTown('gulch');
+  const raw = JSON.parse(encode(g, 0));
+  const h = loadGame(migrate(raw).game);
+  assert.equal(deedStep(h.towns.gulch), DEEDS.waveStep / legacyDeedMul(4));
+  assert.equal(deedStep(h.towns.drycreek), DEEDS.waveStep / legacyDeedMul(4));
 });
 
 test('toward the Convention a town that never signed is not asked for a deed or two', () => {

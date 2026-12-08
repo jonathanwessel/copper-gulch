@@ -13,7 +13,7 @@ import { explainBox, unitText } from './explain.js';
 import { encode } from '../core/save.js';
 import { loadGame } from '../core/setup.js';
 import { SLOTS, activeSlot, slotSummary, importText, clearSave, backupSave } from './storage.js';
-import { conventionOffered, callConvention, legacyFor, legacyHeld, legacyMul, nextLegacyDeeds } from '../core/convention.js';
+import { conventionOffered, callConvention, legacyFor, legacyHeld, legacyMul, legacyDeedMul, nextLegacyDeeds } from '../core/convention.js';
 import { CONVENTION } from '../data/convention.js';
 import { installButton } from './install.js';
 import { checkUpdates } from './update.js';
@@ -845,10 +845,18 @@ export const charterShares = (game, town) => {
 export const conventionWords = () => ({
   reset: 'You start over in Dry Creek with one outpost. Your other towns, coins, deeds, perks, laws and shares are gone.',
   keep: 'You keep your Legacy forever. Deeds come back as you sign charters again.',
-  legacy: 'Each Legacy gives you ' + Math.round(CONVENTION.income * 100) + '% more coins in every town.',
+  // the coins and the deeds from waves (M7 part 3b), each share from its own data
+  legacy: 'Each Legacy gives you ' + Math.round(CONVENTION.income * 100) + '% more coins in every town and ' + Math.round(CONVENTION.waveDeeds * 100) + '% more deeds from waves.',
 });
+/* The charter section's Legacy line (M7 part 3b): the deeds a town's waves pay are counted with the Legacy in, so the
+   section says so (bonuses never stack out of sight); empty in a life with no Legacy. */
+export const legacyDeedWords = held => held > 0 ? 'Your Legacy gives you ' + Math.round((legacyDeedMul(held) - 1) * 100) + '% more deeds from waves.' : '';
 /* "144% more coins": what Legacy held gives, as one share more than the coins without it. */
 export const legacyMore = n => Math.round((legacyMul(n) - 1) * 100) + '% more coins';
+/* The deeds part on a row of its own under each coins row (fresh-eyes read of 2026.12.07-8: "100% more coins" named half
+   of the Legacy, and both parts on one row ran off a phone's side). */
+export const LEGACY_DEEDS_ROW = 'Deeds from waves';
+export const legacyDeedsMore = n => Math.round((legacyDeedMul(n) - 1) * 100) + '% more';
 /* The Perks sheet. ctx: { game, town, leave } where leave('charter') saves and reloads into the new charter. */
 export function perksSheet(ctx) {
   const { game, town, leave } = ctx;
@@ -867,6 +875,7 @@ export function perksSheet(ctx) {
       if (have) add('You have', have + ' Legacy · ' + legacyMore(have));
       // the Legacy count is beside the button, so on a first call the row says only what it gives (never one fact twice)
       add('After calling', (have ? (pay + have) + ' Legacy · ' : '') + legacyMore(pay + have));
+      add(LEGACY_DEEDS_ROW, legacyDeedsMore(pay + have));
       const nx = el('p', 'uses', 'At ' + nextLegacyDeeds(game) + ' deeds you get 1 more Legacy.'); nx.id = 'legacyNext';
       const s = sec('Convention · All your towns', el('p', 'uses', cw.reset), el('p', 'uses', cw.keep), el('p', 'uses', cw.legacy), r, rows, nx);
       s.id = 'conventionSec';
@@ -897,7 +906,9 @@ export function perksSheet(ctx) {
     // the button beside Sign now and get, above what it pays (clarity fix 8b: pinned to the sheet's foot it covered the
     // rows in landscape, fresh-eyes read)
     const r = el('div', 'row signrow'); r.append(getHead, sign);
-    sec('Charter', keepLine, shareLine, deedLine, now, r, prog, next);
+    // the Legacy's share of the deed rows, under them (M7 part 3b), only in a life after a Convention
+    const legacyLine = el('p', 'uses', legacyDeedWords(legacyHeld(game))); legacyLine.id = 'charterLegacy'; legacyLine.hidden = !legacyLine.textContent;
+    sec('Charter', keepLine, shareLine, deedLine, now, r, prog, next, legacyLine);
     // the deeds held, and after signing
     const held = el('div', 'explain why'); held.id = 'deedsHeld';
     const have = rowOf(held), after = rowOf(held); after.r.id = 'deedsAfter';
@@ -960,12 +971,15 @@ export function perksSheet(ctx) {
    says All your towns. Returns its paint. */
 function legacySection(game, sec) {
   const box = el('div', 'goods perks'), rows = el('div', 'explain why'), line = el('div'), l = el('span', null, 'You have'), v = el('b');
-  line.append(l, v); rows.append(line);
+  const dline = el('div'), dv = el('b');
+  line.append(l, v); dline.append(el('span', null, LEGACY_DEEDS_ROW), dv); rows.append(line, dline);
   const s = sec('Legacy · All your towns', rows, box); s.id = 'legacySec';
   let sig = '';
   const paint = () => {
     const have = legacyHeld(game), t = have + ' Legacy · ' + legacyMore(have);
     if (v.textContent !== t) v.textContent = t;
+    const dt = legacyDeedsMore(have);
+    if (dv.textContent !== dt) dv.textContent = dt;
     // the Convention's section above says the Legacy held once it is offered again (never one fact twice on a card)
     const dup = conventionOffered(game);
     if (rows.hidden !== dup) rows.hidden = dup;

@@ -647,6 +647,23 @@ const CONV = [
     document.querySelector('[data-legacy-pick="trails:a"]').click(); await wait(500);
     const sec = document.getElementById('legacySec'), pair = sec && sec.querySelector('[data-legacy="trails"]');
     if ((CG.game.shared.legacy.picks || {}).trails !== 'a' || !pair || !/Your perk\s*Old Trails/.test(pair.textContent) || /Land Claims/.test(pair.textContent) || (sec.textContent.match(/Pick one/g) || []).length !== 1) window.__tipMiss = 'the pick (' + (sec ? sec.textContent.replace(/\s+/g, ' ').slice(0, 160) : 'none') + ')'; }],
+  // the Legacy's deeds (M7 part 3b): in the new life the Gulch at wave 38 (its best 38 too, rule 28), its charter
+  // offered, and the Perks sheet's Charter section with 3 deeds from waves (one every 2.5 waves past 33 with 4 Legacy)
+  // and its Legacy line under the deed rows, scrolled into the sheet's view as a player would
+  ['conv-charter', async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); const g = CG.game;
+    CG.play.sheets.close(); CG.coach.dismiss();
+    if (!g.towns.gulch) g.addTown('gulch');
+    const t = g.towns.gulch; t.bestWave = 38; t.wave = 38; g.shared.charter.offered = true;
+    // to the Gulch through the map, as conv-call goes to Radium Springs (flyTo flies from the map)
+    CG.openMap(); for (let i = 0; i < 60 && !(CG.mapui && CG.map && CG.map.frames > 10); i++) await wait(100);
+    CG.flyTo('gulch'); for (let i = 0; i < 100 && !(!CG.map && CG.town && CG.game.active === 'gulch' && CG.town.frames > 3); i++) await wait(100);
+    CG.coach.dismiss(); CG.coach.wake(false); CG.play.openPerks(); await wait(500);
+    const line = document.getElementById('charterLegacy'), sh = document.getElementById('sheet'), rows = sh && sh.querySelector('.charterline');
+    if (!line || line.hidden || !/Your Legacy gives you 100% more deeds from waves/.test(line.textContent)) { window.__tipMiss = 'the Charter Legacy line (' + (line ? line.textContent : 'none') + ')'; return; }
+    if (!rows || !/Best wave 38\s*3 deeds/.test(rows.textContent)) { window.__tipMiss = 'the deed rows (' + (rows ? rows.textContent.replace(/\s+/g, ' ') : 'none') + ')'; return; }
+    line.scrollIntoView({ block: 'center' }); await wait(300);
+    const q = line.getBoundingClientRect(), s = sh.getBoundingClientRect();
+    if (q.top < s.top || q.bottom > s.bottom) window.__tipMiss = 'the Charter Legacy line is not inside the sheet'; }],
 ];
 // Radium Springs (M6b, Radium Springs part 1a): its map card in sight, founding it, its fissure, its buildings at a few
 // levels, the Tube Works card with its import and its power line, and the map with it open. A real late empire: the
