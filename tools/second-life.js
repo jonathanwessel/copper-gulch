@@ -8,6 +8,8 @@
 // It prints, per run, when each place opened in the second life against the first life's offer (the snap's own clock),
 // and the M7 target: the second life reaches the first life's peak (the Convention's offer) in under PEAK_SHARE of the
 // first life's time. One run alone: node tools/second-life.js --seed N --sides aa [--hours H].
+// --who S (M7 part 3c): the second life is played by strategy S (active, minmax, swarm, economy, defense, shares) from the
+// active player's offer snaps, so each Legacy pair can be judged for every strategy; its files carry S in their names.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -36,11 +38,12 @@ const h = x => x == null ? 'never' : (x / 3600).toFixed(2) + ' h';
 if (arg('seed') == null) {
   const me = fileURLToPath(import.meta.url), t0 = Date.now(), seeds = +arg('seeds', 6), sides = arg('sides', 'aa,bb').split(','), tag = arg('tag', 'p3');
   const pass = argv.slice(2).filter((x, i, a) => !['--seeds', '--sides', '--tag'].includes(x) && !['--seeds', '--sides', '--tag'].includes(a[i - 1]));
+  const who = arg('who', 'active'), wtag = who === 'active' ? '' : who + '-';
   fs.mkdirSync('.checks', { recursive: true });
   const jobs = [];
   for (let s = 1; s <= seeds; s++) for (const sd of sides) jobs.push({ s, sd });
   const runs = await Promise.all(jobs.map(({ s, sd }) => new Promise(done => {
-    const file = path.join('.checks', `second-life-${tag}-${s}-${sd}.txt`), out = fs.openSync(file, 'w');
+    const file = path.join('.checks', `second-life-${tag}-${wtag}${s}-${sd}.txt`), out = fs.openSync(file, 'w');
     const p = spawn(process.execPath, [me, '--seed', String(s), '--sides', sd, ...pass], { stdio: ['ignore', out, out] });
     p.on('exit', code => {
       fs.closeSync(out);
@@ -60,7 +63,7 @@ if (arg('seed') == null) {
   console.log((misses.length ? 'FAIL ' + misses.join('; ') : `ok the second life reached the first life's peak in under ${PEAK_SHARE * 100}% of its time on every run`) + ` (${((Date.now() - t0) / 60000).toFixed(1)} min)`);
   process.exitCode = misses.length ? 1 : 0;
 } else {
-  const SEED = +arg('seed'), SIDES = arg('sides', 'aa'), t0 = Date.now();
+  const SEED = +arg('seed'), SIDES = arg('sides', 'aa'), WHO = arg('who', 'active'), t0 = Date.now();
   const file = path.join('.checks', 'conv-snap-' + SEED + '.json');
   if (!fs.existsSync(file)) { console.log(`seed ${SEED}: no ${file} (run tools/radium-road.js --conv 45 first)`); process.exit(1); }
   // --income X: what each Legacy adds to the coins, in this process only (a probe of how far the Legacy's worth moves the life)
@@ -73,16 +76,16 @@ if (arg('seed') == null) {
   if (arg('wavestep') != null) DEEDS.waveStep = +arg('wavestep');
   LEGACY_PERKS.forEach((p, i) => { if (!pickLegacy(g, p.id, SIDES[i])) throw new Error('could not pick ' + p[SIDES[i]].name); });
   const from = g.stats.steps * .25, now = () => g.stats.steps * .25 - from;
-  console.log(`seed ${SEED} ${SIDES}: the first life offered at ${h(first)}, the call paid ${paid}, Legacy ${legacyHeld(g)}, picks ${LEGACY_PERKS.map(p => p[legacyPick(g, p.id)].name).join(' and ')}`);
+  console.log(`seed ${SEED} ${WHO} ${SIDES}: the first life offered at ${h(first)}, the call paid ${paid}, Legacy ${legacyHeld(g)}, picks ${LEGACY_PERKS.map(p => p[legacyPick(g, p.id)].name).join(' and ')}`);
   // --rush: the fixed looks at each new place last RUSH_PLAY minutes (a player who knows the road from the first life)
-  const e = empire(SEED, 'active', { game: g, capital: true, falls: true, mesa: true, laws: 'active', rush: argv.includes('--rush') });
+  const e = empire(SEED, WHO, { game: g, capital: true, falls: true, mesa: true, laws: WHO, rush: argv.includes('--rush') });
   console.log(`  Dry Creek won ${h(e.dc && e.dc.won)}, Ridge ${h(e.found)}, Capital ${h(e.capital)}, Falls ${h(e.fallsFound)}, Mesa ${h(e.mesaFound)}`);
   if (e.mesaFound != null) {
-    toRadium(SEED, g, 'active', e, now, {
+    toRadium(SEED, g, WHO, e, now, {
       late: true, convDeeds: CONVENTION.deeds, playMinutes: +arg('hours', 30) * 60,
       log: (row, late) => console.log(`  ${row[0]} h${late ? ' in Radium' : ''}: purse ${row[1]}, ${row[2]} a minute, best ${row[3]}, ${row.slice(4).join(' ')}`),
     });
   }
-  const r = { seed: SEED, sides: SIDES, legacy: legacyHeld(g), first, played: e.played || null, ridge: e.found ?? null, capital: e.capital ?? null, falls: e.fallsFound ?? null, mesa: e.mesaFound ?? null, radium: e.radiumFound ?? null, conv: e.conv ? e.conv.at : null, deeds: deedsHeld(g), unfollowed: e.unfollowed || null, minutes: +((Date.now() - t0) / 60000).toFixed(1) };
+  const r = { seed: SEED, who: WHO, sides: SIDES, legacy: legacyHeld(g), first, played: e.played || null, ridge: e.found ?? null, capital: e.capital ?? null, falls: e.fallsFound ?? null, mesa: e.mesaFound ?? null, radium: e.radiumFound ?? null, conv: e.conv ? e.conv.at : null, deeds: deedsHeld(g), unfollowed: e.unfollowed || null, minutes: +((Date.now() - t0) / 60000).toFixed(1) };
   console.log('result ' + JSON.stringify(r));
 }

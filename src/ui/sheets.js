@@ -843,8 +843,8 @@ export const charterShares = (game, town) => {
 /* The Convention's plain lines on the Perks sheet (M7, the top layer part 2a3): what calling it starts over and keeps,
    then what a Legacy does. */
 export const conventionWords = () => ({
-  reset: 'You start over in Dry Creek with one outpost. Your other towns, coins, deeds, perks, laws and shares are gone.',
-  keep: 'You keep your Legacy forever. Deeds come back as you sign charters again.',
+  reset: 'You start over in Dry Creek. Your other towns, coins, deeds, perks, laws and shares are gone.',
+  keep: 'You keep your Legacy forever. You get new deeds as you sign charters again.',
   // the coins and the deeds from waves (M7 part 3b), each share from its own data
   legacy: 'Each Legacy gives you ' + Math.round(CONVENTION.income * 100) + '% more coins in every town and ' + Math.round(CONVENTION.waveDeeds * 100) + '% more deeds from waves.',
 });
@@ -856,6 +856,9 @@ export const legacyMore = n => Math.round((legacyMul(n) - 1) * 100) + '% more co
 /* The deeds part on a row of its own under each coins row (fresh-eyes read of 2026.12.07-8: "100% more coins" named half
    of the Legacy, and both parts on one row ran off a phone's side). */
 export const LEGACY_DEEDS_ROW = 'Deeds from waves';
+/* The coins row after a call names its source on a first call, where its value does not (Words theme 4: beside the
+   deeds' "1125% more coins" a bare "After calling" read as either bonus). */
+export const legacyAfterLabel = have => have ? 'After calling' : 'Legacy after calling';
 export const legacyDeedsMore = n => Math.round((legacyDeedMul(n) - 1) * 100) + '% more';
 /* The Perks sheet. ctx: { game, town, leave } where leave('charter') saves and reloads into the new charter. */
 export function perksSheet(ctx) {
@@ -874,7 +877,7 @@ export function perksSheet(ctx) {
       const add = (l, v) => { const x = el('div'); x.append(el('span', null, l), el('b', null, v)); rows.append(x); return x; };
       if (have) add('You have', have + ' Legacy · ' + legacyMore(have));
       // the Legacy count is beside the button, so on a first call the row says only what it gives (never one fact twice)
-      add('After calling', (have ? (pay + have) + ' Legacy · ' : '') + legacyMore(pay + have));
+      add(legacyAfterLabel(have), (have ? (pay + have) + ' Legacy · ' : '') + legacyMore(pay + have));
       add(LEGACY_DEEDS_ROW, legacyDeedsMore(pay + have));
       const nx = el('p', 'uses', 'At ' + nextLegacyDeeds(game) + ' deeds you get 1 more Legacy.'); nx.id = 'legacyNext';
       const s = sec('Convention · All your towns', el('p', 'uses', cw.reset), el('p', 'uses', cw.keep), el('p', 'uses', cw.legacy), r, rows, nx);

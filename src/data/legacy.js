@@ -18,7 +18,7 @@ export const LEGACY_PERKS = [
     // "Start", the founding card's own button word (fresh-eyes read of 2026.12.07-6: "open 10 waves sooner" read as a
     // town that starts 10 waves ahead)
     a: { name: 'Old Trails', about: 'Start new towns 10 waves sooner.', found: { wave: 10 } },
-    b: { name: 'Land Claims', about: 'Start new towns with half the deeds.', found: { deeds: .5 } },
+    b: { name: 'Land Claims', about: 'New towns need half the deeds.', found: { deeds: .5 } },
   },
   {
     id: 'statehouse', need: 4,

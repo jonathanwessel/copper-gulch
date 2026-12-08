@@ -590,7 +590,7 @@ const CONV = [
     const gl = document.getElementById('goal'); if (!gl || gl.hidden || !/Tap Perks, then tap Call\sthe\sConvention/.test(gl.textContent)) window.__tipMiss = 'the call step (' + (gl ? gl.textContent.trim().slice(0, 60) : 'none') + ')'; }],
   ['conv-perks', async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); CG.play.openPerks(); await wait(500);
     const sec = document.getElementById('conventionSec'), b = document.getElementById('callConvention'), rows = document.getElementById('legacyRows');
-    if (!sec || !b || b.textContent !== 'Call the Convention' || !rows || !/After\scalling\s*100% more coins/.test(rows.textContent) || !/Call now and get 4 Legacy/.test(sec.textContent) || !/At\s50\sdeeds/.test(sec.textContent)) { window.__tipMiss = 'the Convention section'; return; }
+    if (!sec || !b || b.textContent !== 'Call the Convention' || !rows || !/Legacy\safter\scalling\s*100% more coins/.test(rows.textContent) || !/Call now and get 4 Legacy/.test(sec.textContent) || !/At\s50\sdeeds/.test(sec.textContent)) { window.__tipMiss = 'the Convention section'; return; }
     // the Call button whole inside the sheet as it shows (never under its edge)
     const sh = document.getElementById('sheet').getBoundingClientRect(), q = b.getBoundingClientRect();
     if (q.top < sh.top || q.bottom > sh.bottom || q.left < sh.left || q.right > sh.right) window.__tipMiss = 'Call the Convention off the sheet'; }],

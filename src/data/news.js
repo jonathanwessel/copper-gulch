@@ -3,6 +3,13 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.08-1',
+    lines: [
+      'The Convention card and the Perks sheet now say the same thing about starting over in Dry Creek.',
+      'On the Perks sheet, the coins row under Call the Convention now says Legacy, so it is not mixed up with your deeds.',
+    ],
+  },
+  {
     v: '2026.12.07-8',
     lines: [
       'Each Legacy now also gives you 25% more deeds from waves. Your towns earn deeds faster after the Convention.',
@@ -20,7 +27,7 @@ export const NEWS = [
     v: '2026.12.07-6',
     lines: [
       'After the Convention, tap Perks to pick Legacy perks. They last until your next Convention.',
-      'Old Trails lets you start new towns 10 waves sooner. Land Claims lets you start them with half the deeds.',
+      'Old Trails lets you start new towns 10 waves sooner. With Land Claims new towns need half the deeds.',
       'Capital Plans builds the Capital buildings for you at no cost. Old Favors gives the Capital 150 Influence.',
     ],
   },
@@ -46,7 +53,7 @@ export const NEWS = [
     v: '2026.12.07-3',
     lines: [
       'Once Radium Springs stands, the goal leads to the Convention. It opens when you hold 45 deeds.',
-      'Call the Convention in Perks. You start over in Dry Creek with one outpost, and you get Legacy you keep forever.',
+      'Call the Convention in Perks. You start over in Dry Creek, and you get Legacy you keep forever.',
       'Each Legacy gives you 25% more coins in every town.',
     ],
   },
