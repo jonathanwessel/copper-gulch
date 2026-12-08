@@ -866,6 +866,8 @@ export function campaign(seed, strategy = 'active', minutes = MINUTES) {
    Times: found is play time from the new game; Pine Hollow's and the Ridge's times count from when the player gets
    there. Returns { dc, gulch, found, ph, ridge, game, goals, imports }. */
 export const SAVE_MINUTES = 6, GULCH_MINUTES = 100, RIDGE_MINUTES = 90;
+// the fixed looks at a new place in a rushed life (empire's rush, the second life of M7 part 3), in minutes
+export const RUSH_PLAY = 5;
 // M4, the Capital: after the Ridge's RIDGE_MINUTES the player plays on in the Ridge and, once its best wave reaches the
 // Capital's mark and the price is no more than CAP_SAVE_MINUTES of what every town earns, saves for it the same way
 // (at most CAP_MINUTES). Then it plays CAP_PLAY minutes more, always working on the contract that pays the most Influence.
@@ -971,11 +973,17 @@ export function capitalPick(g, out, now, others) {
     if (!r.savingNow && !r.wallSave && Math.round(t.t) % 60 === 0) tendTowns(g2, t, out.tended ||= []);
   };
 }
-export function empire(seed, strategy = 'active', { ridgeMinutes = RIDGE_MINUTES, gulchMinutes = GULCH_MINUTES, capital = false, falls = false, mesa = false, laws = null, game = null } = {}) {
-  // game: a game already started in Dry Creek (tools/conv-life.js: the second life after a Convention), else a new one
-  const g = game || newGame('balance-' + seed), goals = {}, now = () => g.stats.steps * .25;
+export function empire(seed, strategy = 'active', { ridgeMinutes = RIDGE_MINUTES, gulchMinutes = GULCH_MINUTES, capital = false, falls = false, mesa = false, laws = null, game = null, rush = false } = {}) {
+  // game: a game already started in Dry Creek (tools/conv-life.js: the second life after a Convention), else a new one.
+  // Its play time counts from where the life starts (the stats keep the first life's steps), so every window (MESA_MAX,
+  // RADIUM_MAX) and every time this prints is the life's own (tools/second-life.js, M7 the top layer part 3)
+  const g = game || newGame('balance-' + seed), from0 = game ? game.stats.steps * .25 : 0, goals = {}, now = () => g.stats.steps * .25 - from0;
   const off = g.bus.on('goal:done', e => { goals[e.id] = now(); });
-  const out = { dc: null, gulch: null, found: null, ph: null, ridge: null, game: g, goals, imports: null, era: {}, strategy: laws || strategy }; // laws: the strategy whose law picks it makes (the shares-first player plays as active)
+  const out = { dc: null, gulch: null, found: null, ph: null, ridge: null, game: g, goals, imports: null, era: {}, strategy: laws || strategy, rush }; // laws: the strategy whose law picks it makes (the shares-first player plays as active)
+  // rush (the second life, M7 part 3): a player who knows the road moves on as soon as the next place's save can start, so
+  // the fixed looks at a new place (the Ridge's ridgeMinutes, the Capital's CAP_PLAY, the Falls' and the Mesa's first
+  // hour) last RUSH_PLAY minutes; each save loop after them still plays the town until the next one can be founded
+  if (rush) ridgeMinutes = Math.min(ridgeMinutes, RUSH_PLAY);
   // the Ridge era's firsts (ERA_FIRSTS, the Silver Falls floor box, 2026-11-24): when each first happens, in play time
   if (falls) {
     const era = out.era;
@@ -1030,7 +1038,8 @@ export function empire(seed, strategy = 'active', { ridgeMinutes = RIDGE_MINUTES
     // with one purse, a foreman in any town spends the savings: while it saves, every town's foremen are switched off
     const others = Object.values(g.towns).filter(x => x !== rt);
     const hush = (g2, t, r) => { for (const x of others) for (const id of Object.keys(x.foremen || {})) setForeman(x, id, !r.savingNow); };
-    out.capSave = play(seed, CAP_MINUTES, strategy, null, { game: g, sign: false, goals: true, save: cs, tick: (g2, t, r) => hush(g2, t, goalWait(r)), until: () => canFoundCapital(g) });
+    // (a rushed life's save loop also takes the Ridge's look it skipped, so its window is as long as both were)
+    out.capSave = play(seed, rush ? CAP_MINUTES + RIDGE_MINUTES : CAP_MINUTES, strategy, null, { game: g, sign: false, goals: true, save: cs, tick: (g2, t, r) => hush(g2, t, goalWait(r)), until: () => canFoundCapital(g) });
     if (foundCapital(g)) {
       out.capital = now(); out.capHeld = out.capSave.saving === undefined ? 0 : out.capSave.until - out.capSave.saving;
       setHold(g, rt, false); for (const x of Object.values(g.towns)) for (const id of Object.keys(x.foremen || {})) setForeman(x, id, true);
@@ -1040,7 +1049,7 @@ export function empire(seed, strategy = 'active', { ridgeMinutes = RIDGE_MINUTES
       const c = capitalOf(g), pick = out.pick = capitalPick(g, out, now, t => Object.values(g.towns).filter(x => x !== t)), tr = out.tree, at = () => now() - out.capital;
       const nextInst = () => TREE_ORDER.find(id => !founded(g, id));
       const ts = (t, r) => { const n = nextInst(); return !!n && foundBlock(g, n) === 'coins' && foundCost(g) <= TREE_SAVE_MINUTES * (r.all || 0); };
-      play(seed, CAP_PLAY, strategy, null, { game: g, sign: false, goals: true, save: ts, tick: (g2, t, r) => pick(g2, t, goalWait(r)) });
+      play(seed, rush ? RUSH_PLAY : CAP_PLAY, strategy, null, { game: g, sign: false, goals: true, save: ts, tick: (g2, t, r) => pick(g2, t, goalWait(r)) });
       out.contracts = { filled: c.filled, influence: c.earned, took: out.took };
       tr.gap = tr.nodes.length ? at() / tr.nodes.length : null; // minutes of play per upgrade over the window, in seconds
       if (falls) toFalls(seed, g, strategy, out, now);
@@ -1070,7 +1079,7 @@ function toFalls(seed, g, strategy, out, now) {
   out.sb.won = sb.won ? out.sb.until - sbFrom : null;
   g.go('falls');
   out.fallsSnap = encode(g, 0);
-  out.falls = playFalls(seed, g, strategy, FALLS_PLAY, out);
+  out.falls = playFalls(seed, g, strategy, out.rush ? RUSH_PLAY : FALLS_PLAY, out);
 }
 /* M6b part 1b, Thunder Mesa (mesa: true, after the Falls hour): the player plays on in Silver Falls with goals on and
    its imports tended, founds the institutions again and buys Empire tree upgrades (the Rail Office's three among them),
@@ -1187,7 +1196,7 @@ export function toMesa(seed, g, strategy, out, now, { log = null, saveMinutes = 
   g.go('mesa');
   out.mesaSnap = encode(g, 0);
   const m = g.towns.mesa, from = m.t;
-  out.mesa = play(seed, MESA_PLAY, strategy, null, { game: g, sign: false, goals: true, tick: (g2, t, r) => { const w = goalWait(r); out.pick(g2, t, w); airTick(g2, t, w, strategy, out, now); } });
+  out.mesa = play(seed, out.rush ? RUSH_PLAY : MESA_PLAY, strategy, null, { game: g, sign: false, goals: true, tick: (g2, t, r) => { const w = goalWait(r); out.pick(g2, t, w); airTick(g2, t, w, strategy, out, now); } });
   out.mesa.air = out.air || null; out.mesa.airDealt = (g.airDealt || {}).mesa || {};
   out.mesa.w10 = out.mesa.wave10 === null ? null : out.mesa.wave10 - from;
 }
@@ -1315,6 +1324,10 @@ export function toRadium(seed, g, strategy, out, now, { log = null, saveMinutes 
       if (x && x.waves.hold) setHold(g2, x, false);
       (out.walls ||= []).push([Math.round(now()), x && x.id]);
     }
+    // a strip step the late bot does not follow (rule 34), counted a minute at a time: M7 part 3a's probes with 5x and 11x
+    // coins sat for hours under "play:gulch" (an undone Gulch goal comes before the Convention's step), and only the hourly
+    // rows showed it. tools/second-life.js fails a run held over UNFOLLOWED_MAX minutes under one
+    if (late && cs && Math.round(t.t) % 60 === 0 && !cs.id.startsWith('wall:') && cs.next !== 'convention') (out.unfollowed ||= {})[cs.id] = ((out.unfollowed || {})[cs.id] || 0) + 1;
     if (cs && cs.next === 'convention' && cs.charter && g2.towns[cs.charter]) {
       const x = g2.towns[cs.charter];
       // research levels still to do in every town at the offer: the era's last new things (the late probe's only new

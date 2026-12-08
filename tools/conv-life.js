@@ -46,7 +46,8 @@ for (let seed = 1; seed <= SEEDS; seed++) {
     lives.push({ g, two, from, side });
   }
   const found = (o, base) => o.found == null ? null : o.found - base;
-  console.log(`  ${seed} | ${lives[0] ? legacyHeld(lives[0].g) : '-'} | ${m(one.dc && one.dc.won)} / ${lives.map(l => m(l.two.dc && l.two.dc.won)).join(' / ')} | ${m(found(one, 0))} / ${lives.map(l => m(found(l.two, l.from))).join(' / ')}`);
+  // empire() counts a given game's time from the life's start (2026-12-07, part 3), so no base comes off
+  console.log(`  ${seed} | ${lives[0] ? legacyHeld(lives[0].g) : '-'} | ${m(one.dc && one.dc.won)} / ${lives.map(l => m(l.two.dc && l.two.dc.won)).join(' / ')} | ${m(found(one, 0))} / ${lives.map(l => m(found(l.two, 0))).join(' / ')}`);
 }
 if (fails.length) { console.log('FAIL second life\n' + fails.join('\n')); process.exit(1); }
 console.log('ok second life: ' + SEEDS + ' seeds played their first hour after the Convention, with each side of every Legacy pair');
