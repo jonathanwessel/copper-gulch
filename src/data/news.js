@@ -3,6 +3,12 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.08-2',
+    lines: [
+      'Land Claims, a pick after the Convention, now gives you 50% more deeds from waves.',
+    ],
+  },
+  {
     v: '2026.12.08-1',
     lines: [
       'The Convention card and the Perks sheet now say the same thing about starting over in Dry Creek.',

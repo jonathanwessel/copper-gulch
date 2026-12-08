@@ -27,6 +27,7 @@ test('the Legacy names its own source, and the gone deeds never read as coming b
   assert.doesNotMatch(charterWords('Radium Springs').deed, /Legacy/);
   for (const t of [tip, cw.legacy, cw.keep]) assert.doesNotMatch(t, /on top of your deeds|Deeds come back/, t);
   assert.doesNotMatch(newLife, /^You called/);
-  assert.equal(LEGACY_PERKS[0].b.about, 'New towns need half the deeds.');
+  // Land Claims' line never reads as getting half your deeds (M7 part 3c changed its effect to more deeds from waves)
+  assert.doesNotMatch(LEGACY_PERKS[0].b.about, /half/);
   for (const t of [tip, newLife, cw.reset, cw.keep, cw.legacy]) assert.deepEqual(textIssues(t), [], t);
 });

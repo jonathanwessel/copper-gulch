@@ -5,8 +5,8 @@
    Each side changes a rule, not a stat (src/core/legacy.js):
      found.wave:  every town not yet founded needs this many fewer waves in the town that pays for it (and shows as
                   soon as it can be founded); the Capital is not a town and keeps its wave
-     found.deeds: every town not yet founded needs this share of its deeds, rounded up (Silver Falls 3, Thunder Mesa 6,
-                  Radium Springs 11)
+     deeds:       this share more deeds from every town's waves, a named source on the `deeds` stat beside the Legacy's
+                  own (src/core/charter.js deedStep reads it)
      build:       every Capital building is founded for free once the Capital stands (the Stock Exchange once it shows)
      influence:   the Capital gets this much Influence once it stands (once a life)
    First numbers (2026-12-07), to be measured by the second life's bot in part 3: the trade-off is which gate binds a
@@ -18,7 +18,10 @@ export const LEGACY_PERKS = [
     // "Start", the founding card's own button word (fresh-eyes read of 2026.12.07-6: "open 10 waves sooner" read as a
     // town that starts 10 waves ahead)
     a: { name: 'Old Trails', about: 'Start new towns 10 waves sooner.', found: { wave: 10 } },
-    b: { name: 'Land Claims', about: 'New towns need half the deeds.', found: { deeds: .5 } },
+    // M7 part 3c (2026-12-08): "New towns need half the deeds" was a trap for every strategy (the offer 5-8 h later,
+    // Radium Springs later too), since a player who signs fewer charters holds fewer deeds, so fewer deed perks and a
+    // Convention still 45 away. Now the deeds side pays deeds faster, against Old Trails' waves.
+    b: { name: 'Land Claims', about: 'Get 50% more deeds from waves.', deeds: .5 },
   },
   {
     id: 'statehouse', need: 4,

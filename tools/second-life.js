@@ -68,6 +68,12 @@ if (arg('seed') == null) {
   if (!fs.existsSync(file)) { console.log(`seed ${SEED}: no ${file} (run tools/radium-road.js --conv 45 first)`); process.exit(1); }
   // --income X: what each Legacy adds to the coins, in this process only (a probe of how far the Legacy's worth moves the life)
   if (arg('income') != null) CONVENTION.income = +arg('income');
+  // CG_LEGACY_NUDGE (tools/legacy-probe.js --luck): the Legacy's coins a thousandth higher, a change too small to matter
+  if (process.env.CG_LEGACY_NUDGE) CONVENTION.income *= 1.001;
+  // CG_CLAIMS (tools/legacy-probe.js --claims): Land Claims' share more deeds from waves, in this process only (tuning)
+  if (process.env.CG_CLAIMS) LEGACY_PERKS[0].b.deeds = +process.env.CG_CLAIMS;
+  // CG_FAVORS (tools/legacy-probe.js --favors): Old Favors' Influence, in this process only (tuning)
+  if (process.env.CG_FAVORS) LEGACY_PERKS[1].b.influence = +process.env.CG_FAVORS;
   const g = loadGame(decode(fs.readFileSync(file, 'utf8')).game);
   // the first life's time to its peak: the snap is the game at the offer, so its clock is that time
   const first = g.stats.steps * .25, paid = callConvention(g);
@@ -76,6 +82,16 @@ if (arg('seed') == null) {
   if (arg('wavestep') != null) DEEDS.waveStep = +arg('wavestep');
   LEGACY_PERKS.forEach((p, i) => { if (!pickLegacy(g, p.id, SIDES[i])) throw new Error('could not pick ' + p[SIDES[i]].name); });
   const from = g.stats.steps * .25, now = () => g.stats.steps * .25 - from;
+  // CG_TRACE (M7 part 3c's probe of Capital Plans): every Capital building founded and each hour's share buys and sells, by the
+  // life's clock, so two runs can be laid side by side
+  if (process.env.CG_TRACE) {
+    const sh = { buy: 0, sell: 0, n: 0 };
+    g.bus.on('institution:found', d => console.log('  trace ' + h(now()) + ' found ' + d.id + ' for ' + Math.round(d.coins || 0) + (d.legacy ? ' (Legacy)' : '')));
+    g.bus.on('shares:buy', d => { sh.buy += d.coins; sh.n += d.n; });
+    g.bus.on('shares:sell', d => { sh.sell += d.coins; sh.n -= d.n; });
+    let hr = 0;
+    g.bus.on('*', () => { const k = Math.floor(now() / 3600); if (k > hr) { hr = k; console.log('  trace ' + k + ' h shares bought ' + Math.round(sh.buy) + ' sold ' + Math.round(sh.sell) + ' held ' + sh.n + ' purse ' + Math.round(g.shared.purse.coins)); } });
+  }
   console.log(`seed ${SEED} ${WHO} ${SIDES}: the first life offered at ${h(first)}, the call paid ${paid}, Legacy ${legacyHeld(g)}, picks ${LEGACY_PERKS.map(p => p[legacyPick(g, p.id)].name).join(' and ')}`);
   // --rush: the fixed looks at each new place last RUSH_PLAY minutes (a player who knows the road from the first life)
   const e = empire(SEED, WHO, { game: g, capital: true, falls: true, mesa: true, laws: WHO, rush: argv.includes('--rush') });

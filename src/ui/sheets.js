@@ -29,7 +29,7 @@ import { isOutpost } from '../core/economy.js';
 import { TOWNS } from '../data/towns/index.js';
 import { canFound, foundTown, nextTowns, deedsOf, nodesHeld, foundRule } from '../core/empire.js';
 import { LEGACY_PERKS } from '../data/legacy.js';
-import { legacyState, pickLegacy } from '../core/legacy.js';
+import { legacyState, pickLegacy, legacyDeedsPick, legacyPickDeeds } from '../core/legacy.js';
 import { capitalNext, canFoundCapital } from '../core/capital.js';
 import { held, sellPrice } from '../core/stocks.js';
 import { LOCKED_WORD } from './state.js';
@@ -850,7 +850,9 @@ export const conventionWords = () => ({
 });
 /* The charter section's Legacy line (M7 part 3b): the deeds a town's waves pay are counted with the Legacy in, so the
    section says so (bonuses never stack out of sight); empty in a life with no Legacy. */
-export const legacyDeedWords = held => held > 0 ? 'Your Legacy gives you ' + Math.round((legacyDeedMul(held) - 1) * 100) + '% more deeds from waves.' : '';
+// with Land Claims picked it names both sources and says their total, which multiply (the fresh-eyes read of 2026.12.08-2:
+// "100% more" beside "50% more" did not say whether a pick makes it 150% or 200%)
+export const legacyDeedWords = (held, pick = null) => held > 0 ? 'Your Legacy' + (pick && pick.deeds ? ' and ' + pick.name + ' give' : ' gives') + ' you ' + Math.round((legacyDeedMul(held) * (1 + ((pick && pick.deeds) || 0)) - 1) * 100) + '% more deeds from waves.' : '';
 /* "144% more coins": what Legacy held gives, as one share more than the coins without it. */
 export const legacyMore = n => Math.round((legacyMul(n) - 1) * 100) + '% more coins';
 /* The deeds part on a row of its own under each coins row (fresh-eyes read of 2026.12.07-8: "100% more coins" named half
@@ -859,7 +861,8 @@ export const LEGACY_DEEDS_ROW = 'Deeds from waves';
 /* The coins row after a call names its source on a first call, where its value does not (Words theme 4: beside the
    deeds' "1125% more coins" a bare "After calling" read as either bonus). */
 export const legacyAfterLabel = have => have ? 'After calling' : 'Legacy after calling';
-export const legacyDeedsMore = n => Math.round((legacyDeedMul(n) - 1) * 100) + '% more';
+// extra: the share a picked side adds (Land Claims), so the row shows the total after a pick
+export const legacyDeedsMore = (n, extra = 0) => Math.round((legacyDeedMul(n) * (1 + extra) - 1) * 100) + '% more';
 /* The Perks sheet. ctx: { game, town, leave } where leave('charter') saves and reloads into the new charter. */
 export function perksSheet(ctx) {
   const { game, town, leave } = ctx;
@@ -910,7 +913,7 @@ export function perksSheet(ctx) {
     // rows in landscape, fresh-eyes read)
     const r = el('div', 'row signrow'); r.append(getHead, sign);
     // the Legacy's share of the deed rows, under them (M7 part 3b), only in a life after a Convention
-    const legacyLine = el('p', 'uses', legacyDeedWords(legacyHeld(game))); legacyLine.id = 'charterLegacy'; legacyLine.hidden = !legacyLine.textContent;
+    const legacyLine = el('p', 'uses', legacyDeedWords(legacyHeld(game), legacyDeedsPick(game))); legacyLine.id = 'charterLegacy'; legacyLine.hidden = !legacyLine.textContent;
     sec('Charter', keepLine, shareLine, deedLine, now, r, prog, next, legacyLine);
     // the deeds held, and after signing
     const held = el('div', 'explain why'); held.id = 'deedsHeld';
@@ -981,7 +984,7 @@ function legacySection(game, sec) {
   const paint = () => {
     const have = legacyHeld(game), t = have + ' Legacy · ' + legacyMore(have);
     if (v.textContent !== t) v.textContent = t;
-    const dt = legacyDeedsMore(have);
+    const dt = legacyDeedsMore(have, legacyPickDeeds(game));
     if (dv.textContent !== dt) dv.textContent = dt;
     // the Convention's section above says the Legacy held once it is offered again (never one fact twice on a card)
     const dup = conventionOffered(game);

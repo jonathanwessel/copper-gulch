@@ -11,7 +11,9 @@ import { canFound, nextTowns, foundRule } from '../src/core/empire.js';
 import { lockedRules } from '../src/core/map.js';
 import { nextStep } from '../src/core/goals.js';
 import { callConvention } from '../src/core/convention.js';
-import { legacyState, legacyToPick, pickLegacy, legacyPick } from '../src/core/legacy.js';
+import { legacyState, legacyToPick, pickLegacy, legacyPick, legacyDeedsPick, legacyPickDeeds } from '../src/core/legacy.js';
+import { deedStep } from '../src/core/charter.js';
+import { legacyDeedWords, legacyDeedsMore } from '../src/ui/sheets.js';
 import { tabs, dots } from '../src/core/reveal.js';
 import { founded, foundCost } from '../src/core/tree.js';
 import { LEGACY_PERKS, LEGACY_PERK } from '../src/data/legacy.js';
@@ -61,18 +63,33 @@ test('Old Trails: every town not yet founded needs 10 fewer waves, on every scre
   assert.equal(CAPITAL_DEF.found.wave, 30);
 });
 
-test('Land Claims: half the deeds, rounded up, and the strip asks for that many', () => {
+test('Land Claims: more deeds from waves in every town, a named source the charter line shows, and the founding rule stays', () => {
   const g = newGame('lg2', 'gulch'); g.shared.legacy.held = 4;
   g.addTown('ridge');
+  const claims = LEGACY_PERK.trails.b, t = g.towns.gulch;
+  assert.ok(claims.deeds > 0);
+  const before = deedStep(t), beforeR = deedStep(g.towns.ridge);
+  assert.equal(legacyDeedWords(4, legacyDeedsPick(g)), 'Your Legacy gives you 100% more deeds from waves.');
   pickLegacy(g, 'trails', 'b');
-  assert.equal(foundRule(g, 'falls').deeds, Math.ceil(TOWNS.falls.found.deeds / 2));
-  assert.equal(foundRule(g, 'mesa').deeds, Math.ceil(TOWNS.mesa.found.deeds / 2));
-  assert.equal(foundRule(g, 'radium').deeds, Math.ceil(TOWNS.radium.found.deeds / 2));
-  assert.equal(foundRule(g, 'falls').wave, TOWNS.falls.found.wave, 'the wave stays');
-  g.towns.ridge.bestWave = TOWNS.falls.found.wave; g.towns.ridge.coins = 1e7;
-  g.shared.charter.deeds = Math.ceil(TOWNS.falls.found.deeds / 2);
-  assert.equal(canFound(g, 'falls'), true);
-  assert.equal(lockedRules(g, 'falls').rules.find(r => r.kind === 'deeds').deeds, Math.ceil(TOWNS.falls.found.deeds / 2));
+  assert.ok(Math.abs(deedStep(t) - before / (1 + claims.deeds)) < 1e-9, 'waves per deed shortened by its share');
+  assert.ok(Math.abs(deedStep(g.towns.ridge) - beforeR / (1 + claims.deeds)) < 1e-9, 'in every town');
+  assert.ok(t.mods.explain('deeds').parts.some(r => r.source === claims.name), 'named in the explain view');
+  // the total, since the two multiply: the Legacy's 100% more and Land Claims' 50% more make 200% more
+  assert.equal(legacyDeedWords(4, legacyDeedsPick(g)), 'Your Legacy and Land Claims give you ' + Math.round((2 * (1 + claims.deeds) - 1) * 100) + '% more deeds from waves.');
+  assert.equal(legacyDeedsMore(4, legacyPickDeeds(g)), Math.round((g.towns.ridge.mods.factor('deeds') - 1) * 100) + '% more', 'the Legacy row shows what the towns get');
+  assert.match(claims.about, new RegExp(Math.round(claims.deeds * 100) + '% more deeds from waves'), 'its line says its own number');
+  // a town founded after the pick gets it too, and a save keeps it
+  g.addTown('falls');
+  assert.ok(Math.abs(deedStep(g.towns.falls) - beforeR / (1 + claims.deeds)) < 1e-9, 'a town founded later, with the Legacy too');
+  const back = loadGame(decode(encode(g)).game);
+  assert.ok(Math.abs(deedStep(back.towns.gulch) - beforeR / (1 + claims.deeds)) < 1e-9, 'after a save and load (the Legacy set on load too)');
+  // the founding rule is the data's own
+  assert.equal(foundRule(g, 'mesa').deeds, TOWNS.mesa.found.deeds);
+  assert.equal(foundRule(g, 'mesa').wave, TOWNS.mesa.found.wave);
+  // Old Trails pays no deeds
+  const o = newGame('lg2b', 'gulch'); o.shared.legacy.held = 4; pickLegacy(o, 'trails', 'a');
+  assert.ok(Math.abs(deedStep(o.towns.gulch) - before) < 1e-9);
+  assert.equal(legacyDeedsPick(o), null);
 });
 
 test('Capital Plans founds every Capital building for free, at once or when the Capital stands, and the Stock Exchange when it shows', () => {

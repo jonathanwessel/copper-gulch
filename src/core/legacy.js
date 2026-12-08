@@ -37,8 +37,24 @@ export function pickLegacy(game, id, side) {
   l.picks = { ...(l.picks || {}), [id]: side };
   game.bus.emit('legacy:pick', { id, side });
   applyCapitalPerks(game);
+  for (const t of Object.values(game.towns || {})) applyLegacyDeeds(game, t);
   return true;
 }
+
+/* A side that pays more deeds from waves (Land Claims, M7 part 3c): a named source on the town's `deeds` stat, under the
+   side's own name, so the explain view and the charter section show it. Safe to run any time: it sets what is picked and
+   takes off what is not. */
+export function applyLegacyDeeds(game, town) {
+  if (!town || !town.mods) return;
+  for (const p of LEGACY_PERKS) for (const s of ['a', 'b']) {
+    const x = p[s];
+    if (x.deeds) town.mods.set('deeds', x.name, { mul: legacyPick(game, p.id) === s ? 1 + x.deeds : 1 });
+  }
+}
+/* The share more deeds from waves the picked sides give (0 with none). */
+export const legacyPickDeeds = game => LEGACY_PERKS.reduce((n, p) => { const x = picked(game, p.id); return n + ((x && x.deeds) || 0); }, 0);
+/* The picked side that pays more deeds from waves, or null. */
+export const legacyDeedsPick = game => { for (const p of LEGACY_PERKS) { const x = picked(game, p.id); if (x && x.deeds) return x; } return null; };
 
 /* What founding a town takes in this life: its data's found rule, with the Legacy picks on it. null for a town that is
    never founded (an outpost, Dry Creek). Every reader of a town's founding wave or deeds goes through here. */
@@ -83,12 +99,14 @@ export function applyCapitalPerks(game) {
 export const legacy = {
   id: 'legacy',
   setup(game) { const l = L(game); if (l) { if (!l.picks) l.picks = {}; l.favors = !!l.favors; } },
+  init(town, game) { applyLegacyDeeds(game, town); },
   load(town, game) {
     const l = L(game);
     if (!l) return;
     const picks = {};
     for (const [id, s] of Object.entries(l.picks || {})) if (LEGACY_PERK[id] && (s === 'a' || s === 'b')) picks[id] = s;
     l.picks = picks; l.favors = !!l.favors;
+    applyLegacyDeeds(game, town);
   },
   tick(dt, game) { applyCapitalPerks(game); },
 };

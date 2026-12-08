@@ -298,10 +298,10 @@ Goods go from raw to intermediate to finished. "<-" marks a good shipped in from
 
 | Legacy | One side | The other side |
 |---|---|---|
-| 2 | Old Trails: start new towns 10 waves sooner (in the town that pays for them; the Capital keeps its wave) | Land Claims: start new towns with half the deeds (Silver Falls 3, Thunder Mesa 6, Radium Springs 11) |
+| 2 | Old Trails: start new towns 10 waves sooner (in the town that pays for them; the Capital keeps its wave) | Land Claims: get 50% more deeds from waves in every town (a named source on the deeds, beside the Legacy's own; until M7 part 3c it halved the deeds new towns need, a trap for every strategy) |
 | 4 | Capital Plans: Capital buildings are built for you at no cost, once the Capital stands (the Stock Exchange once it shows) | Old Favors: the Capital gets 150 Influence (once a life) |
 
-    The trade-off is which gate holds a strategy back: a player whose towns climb fast but sign few charters takes Land Claims, one who saves deeds but climbs slowly takes Old Trails; fixed buildings against Influence spent on any branch. The first call pays at least 4 Legacy, so both pairs open in the first new life. Every reader of a town's founding wave or deeds (the founding card, the map card, the goal strip, the bots) goes through `foundRule`, so the screens agree. These are first numbers: the second life's bot (part 3) plays each side to the Capital and the later towns and tunes them so each side is the better pick for some strategy.
+    The trade-off is which gate holds a strategy back: the waves a new town asks for (Old Trails) or the deeds every new town, every deed perk and the next Convention ask for (Land Claims). Measured in M7 part 3c (`tools/legacy-probe.js`): Old Trails is the better pick for the active player, Land Claims for min-max and the swarm; fixed buildings against Influence spent on any branch. The first call pays at least 4 Legacy, so both pairs open in the first new life. Every reader of a town's founding wave or deeds (the founding card, the map card, the goal strip, the bots) goes through `foundRule`, so the screens agree. These are first numbers: the second life's bot (part 3) plays each side to the Capital and the later towns and tunes them so each side is the better pick for some strategy.
   - A second life must reach the first life's peak in under 30% of the time.
 
 ## Late-game depth (owner ideas, 2026-11-20; PLAN.md M6)
