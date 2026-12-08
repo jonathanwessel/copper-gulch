@@ -55,10 +55,19 @@ export function shortLines(game, town, cost) {
   const slow = all.filter(s => s.seconds >= SOON);
   if (!slow.length) return [];
   const last = slow.reduce((a, s) => (s.seconds > a.seconds ? s : a));
-  // a status, not a narrator (clarity fix 8a); the fix names the maker of every slow good, not the slowest alone (Words
-  // theme 2 part 1a: "Upgrade the Smelter to make copper faster." under "Enough copper and bricks" named a fix for copper)
-  const makers = [...new Set(slow.map(s => s.maker).filter(Boolean))].map(m => 'the ' + BUILDINGS[m].name);
-  const fix = makers.length > 1 ? ' Upgrade ' + list(makers) + ' to make them faster.' : ' Upgrade the ' + BUILDINGS[last.maker].name + ' to make ' + lower(last.good) + ' faster.';
+  // a status, not a narrator (clarity fix 8a). Words theme 2 part 1a: "Upgrade the Smelter to make copper faster." under
+  // "Enough copper and bricks" read as a fix for copper alone, so a line of several goods says the fix is for the wait.
+  // With several goods on their way, the fix names the maker of the good that comes in last, which decides the wait,
+  // and says what it does for the wait: upgrading the maker of a good that comes in well before
+  // the last one does not shorten it (Words theme 3 item 1: with rubber in by 2 minutes and aluminum by 3, "Upgrade the
+  // Aluminum Works and the Rubber Farm to make them faster" took a third line, under a phone card's fold and over the
+  // landscape stats, and named a building that changes nothing)
+  if (slow.length > 1) {
+    // one building, the maker of the good in last: two names ran to a third line under a phone card's fold even with both
+    // goods in at about the same time (fork-sky, 92 and 98 seconds), and upgrading the last one's maker always shortens it
+    return ['Enough ' + list(slow.map(s => lower(s.good))) + ' in about ' + timeWords(last.seconds) + '.' + (last.maker ? ' Upgrade the ' + BUILDINGS[last.maker].name + ' to wait less.' : '')];
+  }
+  const fix = last.maker ? ' Upgrade the ' + BUILDINGS[last.maker].name + ' to make ' + lower(last.good) + ' faster.' : '';
   return ['Enough ' + list(slow.map(s => lower(s.good))) + ' in about ' + timeWords(last.seconds) + '.' + fix];
 }
 

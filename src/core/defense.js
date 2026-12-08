@@ -19,7 +19,7 @@
 import { TOWERS, PATHS, PATH_LEVEL, FORKS, FORK_LEVEL, HURT, ROCKETS, PIERCE, EATS_ARMOR, SLOW_SECONDS, POISON_SECONDS, SELL_BACK, PER_LEVEL, HIGH_LEVEL, FIRE, FREEZE, EXTRA_TOWER, SLOW_MOST, ARC, BARRAGE, PUSH, SKY, GROUND } from '../data/towers.js';
 import { FOES, WAVE_TYPES, WAVE, JAM } from '../data/foes.js';
 import { makePath, pointAt, dist } from './path.js';
-import { demand, output, buildingsOf } from './economy.js';
+import { output, buildingsOf, madeNow, usedNow } from './economy.js';
 import { BUILDINGS } from '../data/buildings.js';
 import { Town } from './town.js';
 import { STEP } from './clock.js';
@@ -808,12 +808,13 @@ export function setReserve(town, good, on) {
    good (null if none); seconds is about how long until the yard has enough at today's rate after the workshops'
    own use (null when nothing is coming in). */
 export function shortfall(town, c) {
-  const out = [], use = demand(town);
+  const out = [];
   for (const [g, need] of Object.entries(c.goods)) {
     const have = town.goods[g] || 0;
     if (have + 1e-9 >= need) continue;
     const maker = buildingsOf(town).find(id => BUILDINGS[id].makes === g) || null;
-    const net = maker ? output(town, maker) - (use[g] || 0) : 0;
+    // what the maker really makes less what the workshops really take, the numbers its card shows (Words theme 3 item 1)
+    const net = maker ? madeNow(town, maker) - usedNow(town, g) : 0;
     out.push({ good: g, have, need, maker, seconds: net > 1e-9 ? (need - have) / net : null });
   }
   return out;

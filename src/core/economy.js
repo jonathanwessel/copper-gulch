@@ -103,6 +103,23 @@ export function gridOf(town) {
   return { made, want, share: want > 1e-9 ? Math.min(1, made / want) : 1 };
 }
 export const onGrid = id => Object.keys(BUILDINGS[id].inputs).some(isGrid);
+/* What a building really makes a second now (town.ran, smoothed), or its full output before the game has run it. The
+   building's card shows this number, so a line that counts on it says what the card beside it says. A camp, which needs
+   nothing, makes its full output, as its card says (its smoothed rate only lags a new bonus). */
+export function madeNow(town, id) {
+  const r = town.ran && town.ran[id];
+  return Math.max(0, r === undefined || !Object.keys(BUILDINGS[id].inputs).length ? output(town, id) : r);
+}
+/* What the town's workshops really take of a good a second now: each one's real rate times what it uses. A workshop
+   held off the tower reserve takes little, so this is what the stock really loses (Words theme 3 item 1: the short line
+   read the Tire Works' full want of rubber, more than the Rubber Farm made, and said "Upgrade the Rubber Farm to make
+   more rubber" while the farm's card showed 7.9 made and 2.1 taken, the rubber in by about 2 minutes). */
+export function usedNow(town, g) {
+  let rate = 0;
+  if (isGrid(g)) return rate;
+  for (const id of buildingsOf(town)) if (g in BUILDINGS[id].inputs && town.level(id)) rate += madeNow(town, id) * uses(town, id, g);
+  return rate;
+}
 
 /* Make goods for dt seconds. Records which buildings ran short of inputs in town.starved, and in town.ran[id] what
    each one really made a second, smoothed over about RAN_SECONDS (its card shows it when short, review of 2026.11.19-4:

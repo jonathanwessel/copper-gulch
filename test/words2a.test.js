@@ -27,7 +27,7 @@ test('a slow buy names the maker of every slow good', () => {
   const sf = shortfall(t, c);
   assert.ok(sf.length === 2 && sf.every(s => s.seconds !== null && s.seconds >= SOON), 'both goods slow: ' + JSON.stringify(sf));
   const [l] = shortLines(g, t, c);
-  assert.match(l, /^Enough timber and copper ore in about \d+ (second|minute)s?[.] Upgrade the Lumber Camp and the Copper Mine to make them faster[.]$/);
+  assert.match(l, /^Enough timber and copper ore in about \d+ (second|minute)s?[.] Upgrade (the Lumber Camp and the Copper Mine|the Lumber Camp|the Copper Mine) to wait less[.]$/);
   assert.deepEqual(textIssues(l), []);
   // one slow good keeps its own line
   t.goods.timber = 50;

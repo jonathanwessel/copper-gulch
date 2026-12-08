@@ -303,7 +303,7 @@ const RIDGE = [
   // the armored train, close up as it comes out of the tunnel
   ['train', async () => {
     const t = CG.game.town, r = CG.town.rig, m = t.def.board.entrance.mouth, v = { x: m[0] - .4, z: m[1] + 2.2, yaw: .5, pitch: .6, dist: 10 }, w = ms => new Promise(k => setTimeout(k, ms));
-    Object.assign(t.waves, { phase: 'break', timer: 0, hold: false, queue: [], foes: [] }); t.wave = 10; Object.assign(r.t, v); Object.assign(r.c, v);
+    Object.assign(t.waves, { phase: 'break', timer: 0, hold: false, queue: [], foes: [] }); t.wave = 10; t.bestWave = Math.max(t.bestWave || 0, 9); Object.assign(r.t, v); Object.assign(r.c, v);
     for (let i = 0; i < 50 && t.waves.phase !== 'wave'; i++) await w(50);
     t.waves.queue = ['train'];
     let f = null;
@@ -391,12 +391,12 @@ const FALLS = [
   ['falls-fight', () => {
     const t = CG.game.town; CG.play.close(); t.flags['open:mortar'] = true; Object.assign(t.goods, { sand: 900, quartz: 900, glass: 900 }); t.sell = { sand: false, quartz: false, glass: false };
     for (const [s, k] of [[0, 'crossbow'], [1, 'cannon'], [2, 'frost'], [3, 'still'], [4, 'crossbow'], [5, 'cannon'], [t.def.board.far, 'mortar']]) { CG.play.openSpot(s); const b = document.querySelector('#card .build[data-kind="' + k + '"]'); if (b) b.click(); }
-    CG.play.close(); t.wave = Math.max(t.wave, 5); document.getElementById('callWave').click();
+    CG.play.close(); t.wave = Math.max(t.wave, 5); t.bestWave = Math.max(t.bestWave || 0, t.wave - 1); document.getElementById('callWave').click();
   }],
   // the ironclad steamer, close up as it comes round the bend under the broken bridge
   ['steamer', async () => { const wait = ms => new Promise(r => setTimeout(r, ms));
     const t = CG.game.town, r = CG.town.rig, m = t.def.board.river.entrance.mouth, v = { x: m[0] + .3, z: m[1] + 2.4, yaw: -.4, pitch: .6, dist: 10 };
-    Object.assign(t.waves, { phase: 'break', timer: 0, hold: false, queue: [], foes: [] }); t.wave = 10; Object.assign(r.t, v); Object.assign(r.c, v);
+    Object.assign(t.waves, { phase: 'break', timer: 0, hold: false, queue: [], foes: [] }); t.wave = 10; t.bestWave = Math.max(t.bestWave || 0, 9); Object.assign(r.t, v); Object.assign(r.c, v);
     for (let i = 0; i < 50 && t.waves.phase !== 'wave'; i++) await wait(50);
     t.waves.queue = ['steamer'];
     for (let i = 0; i < 300; i++) { const f = t.waves.foes.find(x => x.kind === 'steamer'); if (f) { f.hp = f.max = 1e6; if (f.s >= 4.6) break; } await wait(50); }
@@ -477,7 +477,7 @@ const MESA = [
     CG.coach.dismiss(); CG.coach.wake(false); const t = CG.game.town; CG.play.close(); CG.play.sheets.close(); t.flags['open:mortar'] = true; t.flags['open:tesla'] = true; Object.assign(t.goods, { oil: 900, bauxite: 900, fuel: 900, aluminum: 900, rubber: 900 }); t.sell = { oil: false, bauxite: false, fuel: false, aluminum: false, rubber: false };
     // the Tesla Coils (part 2a) by the first passes, one of each path, so their sparks show in the fight
     for (const [s, k] of [[0, 'crossbow'], [1, 'tesla'], [2, 'frost'], [3, 'still'], [4, 'crossbow'], [5, 'cannon'], [6, 'tesla'], [t.def.board.far, 'mortar']]) { CG.play.openSpot(s); const b = document.querySelector('#card .build[data-kind="' + k + '"]'); if (b) b.click(); }
-    CG.play.close(); t.wave = Math.max(t.wave, 5); document.getElementById('callWave').click();
+    CG.play.close(); t.wave = Math.max(t.wave, 5); t.bestWave = Math.max(t.bestWave || 0, t.wave - 1); document.getElementById('callWave').click();
   }],
   // the sky lane (part 2b): airships flying the lane over the fight, one coming out of the cloud bank, then the airship's
   // card the first time one is out, and its raider card
@@ -505,6 +505,9 @@ const MESA = [
   ['mesa-pirate', async () => {
     CG.coach.dismiss(); CG.coach.wake(false);
     const t = CG.game.town, D = await import(new URL('src/core/defense.js', location.href).href); CG.town.rig.reset(); t.wave = 20;
+    // a town fights wave 20 only once it beat 19 (rule 28: Words theme 3 item 2, "lost wave 20" beside "Your best there
+    // is wave 18" on the Laws card)
+    t.bestWave = Math.max(t.bestWave || 0, 19);
     t.waves.foes = t.waves.foes.filter(f => f.kind !== 'airship'); Object.assign(t.waves, { phase: 'wave', timer: 999, queue: [] });
     const sky = D.lanesOf(t)[1], max = D.wavesOf(t).hp(20) * 400;
     const p = { id: 9300, kind: 'skypirate', lane: 1, hp: max * .8, max, s: sky.length * .45, slow: 0, slowT: 0, frozenT: 0, poison: 0, poisonT: 0, rot: 0, eat: 0, brittle: 0 };
@@ -518,6 +521,10 @@ const MESA = [
   // the Tesla Coil's fork (part 5, 2026-12-03): a level-19 Lightning Rod's pick card, then each finish's card with the
   // airships of mesa-sky still up, then its tip card (with coach=off the card still shows once its seen mark goes)
   ['fork-tesla', async () => { const D = await import(new URL('src/core/defense.js', location.href).href), t = CG.game.town, x = t.towers.find(y => y.spot === 1 && y.kind === 'tesla'); if (x) { let spent = 0; for (let L = 0; L < 19; L++) spent += D.towerCost(t, 'tesla', L).coins; Object.assign(x, { level: 19, path: 'b', fork: null, spent }); } t.coins = 1e12; CG.game.shared.purse.coins = 1e12; CG.play.close(); CG.play.openSpot(1); }],
+  // the level set by hand raises the rubber the towers keep, so the Tire Works is newly held and its smoothed rate falls
+  // over about 5 seconds, and the short line, which counts on it, settles with it (Words theme 3); a wait here for it
+  // moved the clock under the later map shots and read mesa-low-desk red twice, so the shot keeps the first read and the
+  // settling is on the polish list in M7
   ['fork-sky', async () => { const D = await import(new URL('src/core/defense.js', location.href).href), t = CG.game.town, x = t.towers.find(y => y.spot === 1 && y.kind === 'tesla'); if (x) { let spent = 0; for (let L = 0; L < 20; L++) spent += D.towerCost(t, 'tesla', L).coins; Object.assign(x, { level: 20, fork: 'a', spent, cd: 0 }); } CG.play.close(); CG.play.openSpot(1); }],
   // a building the short line names is a button that opens its card (Words theme 2 part 2b1: "Upgrade the Rubber Farm"
   // named a building with nothing that led to it); the shot shows the card it opens, with the building selected. The
@@ -762,7 +769,7 @@ const RADIUM = [
   }],
   ['radium-giant', async () => {
     CG.coach.dismiss(); CG.coach.wake(false);
-    const t = CG.game.town, D = await import(new URL('src/core/defense.js', location.href).href); CG.town.rig.reset(); t.wave = 20;
+    const t = CG.game.town, D = await import(new URL('src/core/defense.js', location.href).href); CG.town.rig.reset(); t.wave = 20; t.bestWave = Math.max(t.bestWave || 0, 19);
     Object.assign(t.waves, { phase: 'wave', timer: 999, queue: [], foes: [] });
     const road = D.lanesOf(t)[0], max = D.wavesOf(t).hp(20) * 400;
     const p = { id: 9500, kind: 'giant', lane: 0, hp: max * .8, max, s: road.length * .6, slow: 0, slowT: 0, frozenT: 0, poison: 0, poisonT: 0, rot: 0, eat: 0, brittle: 0 };
@@ -1037,6 +1044,11 @@ async function shotNow(pg, f, size) {
   // no card in the Mesa run, whose coach is off until a scene wakes it, and passed (2026.12.03-2)
   const tipMiss = await pg.evaluate(() => { const m = window.__tipMiss || null; window.__tipMiss = null; return m; });
   if (tipMiss) errs.push(size + ': ' + path.basename(f) + ' shows no ' + tipMiss + ' card');
+  // a town fights a wave only once it beat the one before, so no town stands over one wave past its best: a scene that
+  // sets a wave by hand sets the best wave too (rule 28, the fourth time: the pirate scene put the Mesa on wave 20 with
+  // its best at 18, and the Laws card read "Your best there is wave 18" under "Thunder Mesa lost wave 20", Words theme 3)
+  const ahead = await pg.evaluate(() => { const g = window.CG && CG.game; return !g || !g.towns ? [] : Object.values(g.towns).filter(t => t && t.wave > (t.bestWave || 0) + 1).map(t => t.id + ' on wave ' + t.wave + ' with its best at ' + (t.bestWave || 0)); });
+  if (ahead.length) errs.push(size + ': ' + path.basename(f) + ' a town past its best wave (' + ahead.join(', ') + ')');
   // SHOT_TRIALS=1 keeps each map shot's label trial input in <dir>/trials.json, for a probe of the placer in node
   if (process.env.SHOT_TRIALS) {
     const inp = await pg.evaluate(() => (CG.mapui && CG.mapui.trial && document.querySelector('.mapui') && CG.mapui.trial() ? CG.mapui.trial().input : null));

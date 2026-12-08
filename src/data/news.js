@@ -3,6 +3,14 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.07-7',
+    lines: [
+      'When a tower waits on goods, its wait now counts what your buildings really make and use.',
+      'When a tower waits on two goods, its card names the building to upgrade to wait less.',
+      'With the phone turned sideways, a tower damage list ends with the words Damage a hit.',
+    ],
+  },
+  {
     v: '2026.12.07-6',
     lines: [
       'After the Convention, tap Perks to pick Legacy perks. They last until your next Convention.',

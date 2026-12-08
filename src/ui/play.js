@@ -609,8 +609,14 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     if ((fk && fk.bestText) || d.bestText) line('Best against', bossWords((fk && fk.bestText) || d.bestText)); // a fork can change the job
     // no Path row after the fork: "Path · Heavy Cannon" was flagged in two reviews (2026.11.21-9, 2026.11.22-1); the model shows it
     card.append(stats);
-    if (whyStat === 'dmg') { whyBox.push(explainBox(ex.dmg)); if (ex.poison) whyBox.push(explainBox(ex.poison, { total: 'Poison a second' })); }
-    else if (whyStat) whyBox.push(explainBox(ex[whyStat], { extra: { minRange: st.minRange } }));
+    // each breakdown's last row names the stat it adds up, as the poison box's does, so it keeps its title when a short
+    // card slides the tapped row under the card's head (Words theme 3 item 3: "Level 1 13 ... Total 72" with no Damage in
+    // view, why-tower-land; in landscape the row and its breakdown do not both fit, and the breakdown whole wins)
+    // only on a short landscape screen, where the row slides away: with the row in view above it, "Damage a hit 72" said
+    // its "72 a hit" twice (the fresh-eyes read of this release, why-tower-phone)
+    const totalOf = k => (shortLand() && WHY_TOTAL[k]) || 'Total';
+    if (whyStat === 'dmg') { whyBox.push(explainBox(ex.dmg, { total: totalOf('dmg') })); if (ex.poison) whyBox.push(explainBox(ex.poison, { total: 'Poison a second' })); }
+    else if (whyStat) whyBox.push(explainBox(ex[whyStat], { extra: { minRange: st.minRange }, total: totalOf(whyStat) }));
     card.append(...whyBox);
     // the breakdown opens right under its row, and the rows after it carry on below (review of 2026.11.20-6: under the
     // whole list it ran under the pinned cost bar, "Total 59" sliced)
@@ -674,7 +680,13 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     // the first, so the note stays whole over the pinned price (2026.11.21-10)
     // in the landscape bar, beside the red haves that say what is short, only the buildings to upgrade, each a button
     // ("Upgrade the Rubber Farm"), so the bar keeps its height; with none to name, the first line as it is
-    const ups = inBar ? [...new Map(sh.flatMap(s => namedPlots(town, s)).map(h => [h.id, h])).values()] : [];
+    // the bar has room for one building (Words theme 3: two names took a third line over the landscape stats): the maker
+    // of the good that comes in last, or never, which decides the wait; the full line on a phone or desk names the rest
+    let ups = inBar ? [...new Map(sh.flatMap(s => namedPlots(town, s)).map(h => [h.id, h])).values()] : [];
+    if (ups.length > 1) {
+      const wait = s => (s.seconds === null ? Infinity : s.seconds), lastIn = shortfall(town, c).reduce((a, s) => (!a || wait(s) > wait(a) ? s : a), null);
+      ups = ups.filter(h => lastIn && h.id === lastIn.maker).concat(ups).slice(0, 1);
+    }
     if (inBar && sh.length) {
       const p = el('p', 'warn short');
       if (ups.length) { p.append('Upgrade the '); ups.forEach((h, j) => { if (j) p.append(' and the '); p.append(...linked(h.name)); }); }
@@ -1189,6 +1201,8 @@ export function dropToasts(kind) {
   toasts.queue = toasts.queue.filter(q => q.kind !== kind);
   if (toasts.up && toasts.up.kind === kind && toasts.el) { const t = toasts.el; toasts.el = null; t.remove(); unhide(); clearTimeout(toasts.tick); nextToast(); }
 }
+/* The last row of a tower stat's breakdown: the stat's own name in place of "Total" (Words theme 3 item 3). */
+export const WHY_TOTAL = { dmg: 'Damage a hit', rate: 'Shots', range: 'Range', splash: 'Blast' };
 /* Where a good goes in its town, for the card of the building that makes it: "The Sawmill takes 2 timber a second.",
    "The Sawmill, Smelter and Kiln take 4 timber a second.", "Glass goes to the Bulb Works." while they make none, or ''
    when no building here uses it. "Takes", so it never reads against the card's "Each glass uses 2 sand" (screenshot
