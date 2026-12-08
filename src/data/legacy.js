@@ -30,8 +30,9 @@ export const LEGACY_PERKS = [
     // since a second life founds all five itself within half an hour of the Capital. Now a lasting share off every
     // upgrade's Influence, against Old Favors' one pot at the start: 35% (tools/legacy-probe.js --plans, 30 to 50%), where
     // Old Favors is the economy player's pick and Capital Plans the defense player's; at 50% Old Favors was a trap. Its
-    // line says the total over all 30 upgrades (test), so it can be weighed against Old Favors' 150 (fresh-eyes read)
-    a: { name: 'Capital Plans', about: 'Capital upgrades cost 35% less Influence, 312 less in all.', nodeOff: .35 },
+    // worked example (src/ui/sheets.js legacyExample, from nodePrice) says the total over all 30 upgrades, so it can be
+    // weighed against Old Favors' 150: "312 less in all" on this line read as 312 off each upgrade (Words theme 6)
+    a: { name: 'Capital Plans', about: 'Capital upgrades cost 35% less Influence.', nodeOff: .35 },
     b: { name: 'Old Favors', about: 'Your Capital starts with 150 Influence for upgrades.', influence: 150 },
   },
 ];

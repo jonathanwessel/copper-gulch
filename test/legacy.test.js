@@ -174,9 +174,9 @@ test('each Legacy line carries its own number, and the Capital card says Capital
   assert.ok(trails.a.about.includes(trails.a.found.wave + ' waves sooner in the town before'), trails.a.about);
   assert.ok(trails.b.about.includes(Math.round(trails.b.deeds * 100) + '% more deeds'), trails.b.about);
   assert.ok(state.a.about.includes(Math.round(state.a.nodeOff * 100) + '% less Influence'), state.a.about);
-  // its total over every upgrade of every Capital building, so it weighs against Old Favors' pot (fresh-eyes read of 2026.12.08-3)
-  const all = INSTITUTIONS.length * NODE_COST.reduce((n, c) => n + c - Math.round(c * (1 - state.a.nodeOff)), 0);
-  assert.ok(state.a.about.includes(', ' + all + ' less in all'), state.a.about + ' against ' + all);
+  // its total moved to the worked example (Words theme 6: "312 less in all" read as 312 off each upgrade), so the line
+  // carries no second number
+  assert.ok(!/in all|\d+ less/.test(state.a.about.replace(/\d+% less/, '')), state.a.about);
   assert.ok(state.b.about.includes(state.b.influence + ' Influence'), state.b.about);
   // the fresh-eyes read of 2026.12.08-2: "Start new towns 10 waves sooner" read as a town that starts at wave 11, and
   // "The Capital gets 150 Influence" did not say what Influence is for
@@ -207,7 +207,16 @@ test('a Legacy side shows a worked example before a pick, from the rule it chang
   const h = life(4, 'lg11'); pickLegacy(h, 'trails', 'b');
   assert.equal(line, 'With your 4 Legacy, deeds from waves go from ' + before + ' to ' + legacyDeedsMore(4, legacyPickDeeds(h)) + '.');
   assert.equal(line, 'With your 4 Legacy, deeds from waves go from 100% more to 200% more.');
-  assert.equal(legacyExample(g, 'statehouse', 'a'), '');
+  // Capital Plans: the first upgrade and all of them together, with the side and without, each in Influence (Words theme 6)
+  const full = INSTITUTIONS.length * NODE_COST.reduce((n, c) => n + c, 0);
+  const cut = INSTITUTIONS.length * NODE_COST.reduce((n, c) => n + Math.round(c * (1 - LEGACY_PERK.statehouse.a.nodeOff)), 0);
+  const count = INSTITUTIONS.reduce((n, i) => n + i.nodes.length, 0);
+  assert.equal(legacyExample(g, 'statehouse', 'a'), 'The first upgrade costs ' + Math.round(NODE_COST[0] * (1 - LEGACY_PERK.statehouse.a.nodeOff)) + ' Influence, not ' + NODE_COST[0] + '. All ' + count + ' cost ' + cut + ', not ' + full + '.');
+  assert.equal(legacyExample(g, 'statehouse', 'a'), 'The first upgrade costs 7 Influence, not 10. All 30 cost 588, not 900.');
+  assert.equal(legacyExample(g, 'statehouse', 'b'), '', 'Old Favors says its pot on its line');
+  // still the same once picked: the example never counts the side twice
+  const p = life(4, 'lg14'); pickLegacy(p, 'statehouse', 'a');
+  assert.equal(legacyExample(p, 'statehouse', 'a'), legacyExample(g, 'statehouse', 'a'));
   // one source: the example is what foundRule says once the side is picked
   const k = newGame('lg12', 'gulch'); k.shared.legacy.held = 4; k.addTown('ridge');
   const e2 = foundExample(k, 'trails', 'a');
@@ -221,4 +230,7 @@ test('a Legacy side shows a worked example before a pick, from the rule it chang
   for (const id of Object.keys(TOWNS)) if (!all.towns[id]) all.addTown(id);
   assert.equal(foundExample(all, 'trails', 'a'), null);
   assert.ok(!/[;:]/.test(LEGACY_PICK_NOTE) && /costs no Legacy/.test(LEGACY_PICK_NOTE) && /next Convention/.test(LEGACY_PICK_NOTE));
+  // one pick in each pair (Words theme 6: "Pick one" read as one pick in all)
+  const { PAIR_PICK } = await import('../src/ui/sheets.js');
+  assert.equal(PAIR_PICK, 'Pick one of these two');
 });

@@ -29,6 +29,7 @@ import { isOutpost } from '../core/economy.js';
 import { TOWNS } from '../data/towns/index.js';
 import { canFound, foundTown, nextTowns, deedsOf, nodesHeld, foundRule } from '../core/empire.js';
 import { LEGACY_PERKS, LEGACY_PERK } from '../data/legacy.js';
+import { nodePrice, nodesTotal, nodesCount } from '../core/tree.js';
 import { legacyState, pickLegacy, legacyDeedsPick, legacyPickDeeds, foundExample } from '../core/legacy.js';
 import { capitalNext, canFoundCapital } from '../core/capital.js';
 import { held, sellPrice } from '../core/stocks.js';
@@ -876,10 +877,19 @@ export function legacyExample(game, pairId, side) {
   // names the Legacy it works with, so 50% beside "100% to 200%" reads as one fact (fresh-eyes read of this box's shots:
   // "With 4 Legacy" was missing and the two numbers looked like they did not match)
   if (x.deeds && have > 0) return 'With your ' + have + ' Legacy, ' + LEGACY_DEEDS_ROW.toLowerCase() + ' go from ' + legacyDeedsMore(have, now) + ' to ' + legacyDeedsMore(have, now + x.deeds) + '.';
+  // Capital Plans (Words theme 6: "35% less Influence, 312 less in all" read as 312 off each upgrade in two wordings, so
+  // its form changed): the first upgrade's price and all of them together, with this side and without, from nodePrice
+  if (x.nodeOff) {
+    const mine = (game.shared.legacy && game.shared.legacy.picks) || {}, without = { ...mine, [pairId]: null }, withIt = { ...mine, [pairId]: side };
+    return 'The first upgrade costs ' + nodePrice(game, 0, withIt) + ' Influence, not ' + nodePrice(game, 0, without) + '. All ' + nodesCount() + ' cost ' + nodesTotal(game, withIt) + ', not ' + nodesTotal(game, without) + '.';
+  }
   return '';
 }
 /* The Legacy section's one line on what picking does (Words theme 5: "Pick one" said neither whether a pick spends
    Legacy nor whether it can be changed; "Your pick stays" then read as locked or only saved). */
+/* The heading over a pair that can be picked, on the deed and the Legacy perks alike (Words theme 6: "Pick one" over
+   each pair read as one pick in all, with the pick note above it). */
+export const PAIR_PICK = 'Pick one of these two';
 export const LEGACY_PICK_NOTE = 'Picking costs no Legacy. You cannot change a pick until your next Convention.';
 /* The Perks sheet. ctx: { game, town, leave } where leave('charter') saves and reloads into the new charter. */
 export function perksSheet(ctx) {
@@ -967,7 +977,7 @@ export function perksSheet(ctx) {
       for (const pair of PERKS) {
         const st = perkState(game, pair.id), box = el('div', 'pair'); box.dataset.pair = pair.id;
         if (st === 'locked' && shownLocked++) continue;
-        box.append(el('small', 'pairhead', st === 'locked' ? 'Needs ' + plural(pair.need, 'deed') : st === 'open' ? 'Pick one' : 'Your perk'));
+        box.append(el('small', 'pairhead', st === 'locked' ? 'Needs ' + plural(pair.need, 'deed') : st === 'open' ? PAIR_PICK : 'Your perk'));
         for (const side of ['a', 'b']) {
           const x = pair[side], row = el('div', 'option'), txt = el('div');
           txt.append(el('b', null, x.name), el('span', null, x.about)); row.append(txt);
@@ -1015,7 +1025,7 @@ function legacySection(game, sec) {
     for (const pair of LEGACY_PERKS) {
       const st = legacyState(game, pair.id), p = el('div', 'pair'); p.dataset.legacy = pair.id;
       // a locked pair names its need beside the Legacy held (have / need)
-      p.append(el('small', 'pairhead', st === 'locked' ? 'Needs ' + pair.need + ' Legacy · You have ' + have : st === 'open' ? 'Pick one' : 'Your perk'));
+      p.append(el('small', 'pairhead', st === 'locked' ? 'Needs ' + pair.need + ' Legacy · You have ' + have : st === 'open' ? PAIR_PICK : 'Your perk'));
       for (const side of ['a', 'b']) {
         const x = pair[side], row = el('div', 'option'), txt = el('div');
         txt.append(el('b', null, x.name), el('span', null, x.about)); row.append(txt);

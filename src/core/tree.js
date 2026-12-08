@@ -27,14 +27,19 @@ const EMPIRE = ['influence', 'share'];
 export const foundCost = game => { const n = treeOf(game).founded.length; return n ? FOUND.coins * FOUND.growth ** n : FOUND.first; };
 /* The share off every upgrade's Influence that this life's Legacy picks give (Capital Plans, M7 part 3c2), 0 with none.
    Read here, not in src/core/legacy.js, which imports this file. */
-export function nodeOff(game) {
-  const picks = (game.shared && game.shared.legacy && game.shared.legacy.picks) || {};
+// picks: a stand-in for this life's picks (a worked example, Words theme 6), else the life's own
+export function nodeOff(game, picks = null) {
+  picks = picks || (game.shared && game.shared.legacy && game.shared.legacy.picks) || {};
   let off = 0;
   for (const p of LEGACY_PERKS) { const x = picks[p.id] && p[picks[p.id]]; if (x && x.nodeOff) off += x.nodeOff; }
   return Math.min(off, .9);
 }
 /* Influence the nth upgrade of a branch costs in this life (n from 0). Every reader of a price goes through here. */
-export const nodePrice = (game, n) => Math.max(1, Math.round(NODE_COST[n] * (1 - nodeOff(game))));
+export const nodePrice = (game, n, picks = null) => Math.max(1, Math.round(NODE_COST[n] * (1 - nodeOff(game, picks))));
+/* What every upgrade of every Capital building costs together with these picks (Capital Plans' worked example). */
+export const nodesTotal = (game, picks = null) => INSTITUTIONS.reduce((t, i) => t + i.nodes.reduce((u, _, n) => u + nodePrice(game, n, picks), 0), 0);
+/* How many upgrades the Capital's buildings have in all. */
+export const nodesCount = () => INSTITUTIONS.reduce((t, i) => t + i.nodes.length, 0);
 /* Influence the next upgrade of a branch costs, or null when every one is bought. */
 export function nodeCost(game, id) { const n = nodesOf(game, id); return n < INSTITUTION[id].nodes.length ? nodePrice(game, n) : null; }
 /* The next upgrade of a branch, or null. */

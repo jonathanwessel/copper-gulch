@@ -659,6 +659,10 @@ const CONV = [
     // row's total, and one line says a pick costs no Legacy and stays (printed when found, rule 31)
     const ex = document.querySelector('[data-example="trails:a"]'), ey = document.querySelector('[data-example="trails:b"]'), note = document.getElementById('legacyNote');
     if (!ex || !/Start\sIron\sRidge\safter\swave\s10\sin\sCopper\sGulch,\snot\swave\s20/.test(ex.textContent) || !ey || !/from\s100%\smore\sto\s200%\smore/.test(ey.textContent) || !note || !/costs\sno\sLegacy/.test(note.textContent)) { window.__tipMiss = 'the worked examples (' + (ex ? ex.textContent : 'none') + ' / ' + (ey ? ey.textContent : 'none') + ' / ' + (note ? note.textContent : 'no note') + ')'; return; }
+    // Words theme 6: Capital Plans' worked example (the first upgrade and all 30, each in Influence), and a heading that
+    // says one pick in each pair (printed when found, rule 31)
+    const ez = document.querySelector('[data-example="statehouse:a"]');
+    if (!ez || !/first\supgrade\scosts\s7\sInfluence,\snot\s10\.\sAll\s30\scost\s588,\snot\s900/.test(ez.textContent) || (sec.textContent.match(/Pick\sone\sof\sthese\stwo/g) || []).length !== 2) { window.__tipMiss = 'the Capital Plans example (' + (ez ? ez.textContent : 'none') + ')'; return; }
     const b = document.querySelector('[data-legacy-pick="trails:a"]'), q = b && b.getBoundingClientRect(), s = sh.getBoundingClientRect();
     if (!q || q.top < s.top || q.bottom > s.bottom || q.left < s.left || q.right > s.right) window.__tipMiss = 'the first Pick is not whole inside the sheet'; }],
   ['conv-legacy-confirm', async () => { const wait = ms => new Promise(r => setTimeout(r, ms));

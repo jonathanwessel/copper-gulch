@@ -3,6 +3,13 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.08-6',
+    lines: [
+      'On the Perks sheet, Capital Plans now shows what the first Capital upgrade costs with it, and what all 30 cost together.',
+      'Each pair of perks now says Pick one of these two, so you know you get one from every pair.',
+    ],
+  },
+  {
     v: '2026.12.08-5',
     lines: [
       'If you played the old Copper Gulch on this device, your game now gets up to 3 deeds for it, one time.',
