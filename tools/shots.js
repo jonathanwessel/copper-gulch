@@ -664,6 +664,32 @@ const CONV = [
     line.scrollIntoView({ block: 'center' }); await wait(300);
     const q = line.getBoundingClientRect(), s = sh.getBoundingClientRect();
     if (q.top < s.top || q.bottom > s.bottom) window.__tipMiss = 'the Charter Legacy line is not inside the sheet'; }],
+  // Capital Plans (M7 part 3c2): picked with two taps in the new life, then the Capital built later in it (the Gulch at 38
+  // from conv-charter, the Ridge at the Capital's wave 30 with its best the same, rule 28, a Market Board founded), and its
+  // card's Buildings tab with the share off said above the prices and the first upgrade at its lower price
+  ['conv-plans', async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); const g = CG.game;
+    CG.play.sheets.close(); CG.coach.dismiss(); CG.play.openPerks(); await wait(500);
+    const pick = document.querySelector('[data-legacy-pick="statehouse:a"]');
+    if (!pick) { window.__tipMiss = 'no Capital Plans pick'; return; }
+    pick.scrollIntoView({ block: 'center' }); await wait(200); pick.click(); await wait(200); pick.click(); await wait(300);
+    if ((g.shared.legacy.picks || {}).statehouse !== 'a') { window.__tipMiss = 'Capital Plans was not picked'; return; }
+    CG.play.sheets.close();
+    const E = await import(new URL('src/core/empire.js', location.href).href), C = await import(new URL('src/core/capital.js', location.href).href), T = await import(new URL('src/core/tree.js', location.href).href);
+    g.shared.purse.coins = Math.max(g.shared.purse.coins, 2e5);
+    if (!g.towns.ridge && !E.foundTown(g, 'ridge')) g.addTown('ridge');
+    g.towns.ridge.bestWave = 30; g.towns.ridge.wave = 30;
+    C.foundCapital(g); g.shared.purse.coins = Math.max(g.shared.purse.coins, 2e5); T.foundInstitution(g, 'market');
+    C.capitalOf(g).influence = 8;
+    const oldMap = CG.map, oldUi = CG.mapui; CG.openMap(); for (let i = 0; i < 80 && !(CG.map && CG.map !== oldMap && CG.mapui !== oldUi && CG.map.frames > 5); i++) await wait(100); await wait(300);
+    CG.mapui.openSite('capital'); for (let i = 0; i < 30 && !document.getElementById('capTabInst'); i++) await wait(100);
+    const tab = document.getElementById('capTabInst'); if (!tab) { window.__tipMiss = 'no Buildings tab on the Capital card'; return; }
+    tab.click(); for (let i = 0; i < 30 && !document.getElementById('capPlans'); i++) await wait(100);
+    const line = document.getElementById('capPlans'), card = document.getElementById('mapCard'), up = card && card.querySelector('[data-node="market"]');
+    const off = Math.round(T.nodeOff(g) * 100), price = T.nodeCost(g, 'market');
+    if (!line || !new RegExp('Capital Plans makes every upgrade cost\\s' + off + '% less Influence').test(line.textContent)) { window.__tipMiss = 'the Capital Plans line (' + (line ? line.textContent : 'none') + ')'; return; }
+    if (!up || !(price < 10) || !new RegExp('(^|\\D)' + price + '\\sInfluence').test(up.closest('.option').textContent)) { window.__tipMiss = 'the first upgrade at its lower price ' + price + ' (' + (up ? up.closest('.option').textContent.replace(/\s+/g, ' ') : 'none') + ')'; return; }
+    const q = line.getBoundingClientRect(), s = card.getBoundingClientRect();
+    if (q.top < s.top || q.bottom > s.bottom || q.left < s.left || q.right > s.right) window.__tipMiss = 'the Capital Plans line is not inside the card'; }],
 ];
 // Radium Springs (M6b, Radium Springs part 1a): its map card in sight, founding it, its fissure, its buildings at a few
 // levels, the Tube Works card with its import and its power line, and the map with it open. A real late empire: the

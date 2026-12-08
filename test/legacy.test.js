@@ -1,7 +1,7 @@
 // Legacy perks (M7, the top layer part 2b, src/core/legacy.js, src/data/legacy.js): pairs picked once the empire holds
 // their Legacy, cleared by each Convention, kept by the save (with a migration from v38). Old Trails and Land Claims
-// change the founding rule every reader shares (foundRule); Capital Plans founds every Capital building for free and
-// Old Favors pays its Influence once a life.
+// change the founding rule every reader shares (foundRule); Capital Plans takes a share off every Capital upgrade's
+// Influence for the life and Old Favors pays its Influence once a life.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, loadGame } from '../src/core/setup.js';
@@ -15,9 +15,9 @@ import { legacyState, legacyToPick, pickLegacy, legacyPick, legacyDeedsPick, leg
 import { deedStep } from '../src/core/charter.js';
 import { legacyDeedWords, legacyDeedsMore } from '../src/ui/sheets.js';
 import { tabs, dots } from '../src/core/reveal.js';
-import { founded, foundCost } from '../src/core/tree.js';
+import { founded, foundCost, foundInstitution, nodeCost, nodePrice, nodeBlock, buyNode } from '../src/core/tree.js';
+import { NODE_COST, INSTITUTIONS } from '../src/data/institutions.js';
 import { LEGACY_PERKS, LEGACY_PERK } from '../src/data/legacy.js';
-import { INSTITUTIONS } from '../src/data/institutions.js';
 import { TOWNS } from '../src/data/towns/index.js';
 import { CAPITAL_DEF } from '../src/data/capital.js';
 
@@ -92,28 +92,34 @@ test('Land Claims: more deeds from waves in every town, a named source the chart
   assert.equal(legacyDeedsPick(o), null);
 });
 
-test('Capital Plans founds every Capital building for free, at once or when the Capital stands, and the Stock Exchange when it shows', () => {
+test('Capital Plans takes a share off every Capital upgrade for the life, read by every price, and builds nothing', () => {
+  const off = LEGACY_PERK.statehouse.a.nodeOff;
+  assert.ok(off > 0 && off < 1);
   const g = newGame('lg3', 'gulch'); g.shared.legacy.held = 4;
   g.addTown('ridge'); g.towns.ridge.bestWave = CAPITAL_DEF.found.wave; g.shared.purse.coins = 1e6;
+  foundCapital(g);
+  assert.ok(foundInstitution(g, 'bank'));
+  assert.equal(nodeCost(g, 'bank'), NODE_COST[0], 'full price before the pick');
   pickLegacy(g, 'statehouse', 'a');
   g.step();
-  assert.equal(g.shared.tree.founded.length, 0, 'nothing before the Capital');
-  const coins = () => g.shared.purse.coins;
-  foundCapital(g);
-  const before = coins();
-  g.step();
-  const shown = INSTITUTIONS.filter(i => !i.after);
-  for (const i of shown) assert.ok(founded(g, i.id), i.id + ' founded');
-  assert.ok(coins() >= before - 1, 'for free');
-  assert.ok(INSTITUTIONS.filter(i => i.after).every(i => !founded(g, i.id)), 'the Stock Exchange waits for Thunder Mesa');
-  g.addTown(INSTITUTIONS.find(i => i.after).after);
-  g.step();
-  assert.ok(INSTITUTIONS.every(i => founded(g, i.id)), 'every building once it shows');
-  // picked after the Capital stands, it acts at once
-  const h = newGame('lg3b', 'gulch'); h.shared.legacy.held = 4;
-  h.addTown('ridge'); h.towns.ridge.bestWave = CAPITAL_DEF.found.wave; h.shared.purse.coins = 1e6; foundCapital(h);
-  pickLegacy(h, 'statehouse', 'a');
-  assert.ok(shown.every(i => founded(h, i.id)));
+  assert.equal(g.shared.tree.founded.length, 1, 'Capital Plans builds nothing');
+  for (let n = 0; n < NODE_COST.length; n++) assert.equal(nodePrice(g, n), Math.round(NODE_COST[n] * (1 - off)), 'upgrade ' + (n + 1));
+  assert.equal(nodeCost(g, 'bank'), nodePrice(g, 0));
+  // a buy spends the lower price, and the next one is lower too
+  const c = g.shared.capital; c.influence = nodePrice(g, 0);
+  assert.equal(nodeBlock(g, 'bank'), null, 'the lower price is enough');
+  assert.ok(buyNode(g, 'bank'));
+  assert.equal(c.influence, 0);
+  assert.equal(nodeCost(g, 'bank'), nodePrice(g, 1));
+  // the save keeps it, Old Favors and no pick leave the prices whole
+  assert.equal(nodeCost(loadGame(decode(encode(g, 0)).game), 'bank'), nodePrice(g, 1));
+  const o = newGame('lg3b', 'gulch'); o.shared.legacy.held = 4; pickLegacy(o, 'statehouse', 'b');
+  assert.equal(nodePrice(o, 0), NODE_COST[0]);
+  assert.equal(nodePrice(newGame('lg3c'), 4), NODE_COST[4]);
+  // a Convention clears it with the picks
+  g.addTown('radium'); g.shared.charter.deeds = 45;
+  assert.ok(callConvention(g) > 0);
+  assert.equal(nodePrice(g, 0), NODE_COST[0]);
 });
 
 test('Old Favors pays its Influence once a life', () => {
@@ -159,4 +165,27 @@ test('a v38 save loads with no picks, and a new life in it can pick', () => {
   // a v38 save from a first life
   const f = JSON.parse(encode(newGame('lg7'), 0)); f.v = 38; delete f.game.shared.legacy.picks;
   assert.equal(legacyToPick(loadGame(migrate(f).game)), 0);
+});
+
+test('each Legacy line carries its own number, and the Capital card says Capital Plans beside its prices', async () => {
+  const { plansWords } = await import('../src/ui/capital.js');
+  const [trails, state] = LEGACY_PERKS;
+  assert.ok(trails.a.about.includes(trails.a.found.wave + ' waves sooner in the town before'), trails.a.about);
+  assert.ok(trails.b.about.includes(Math.round(trails.b.deeds * 100) + '% more deeds'), trails.b.about);
+  assert.ok(state.a.about.includes(Math.round(state.a.nodeOff * 100) + '% less Influence'), state.a.about);
+  // its total over every upgrade of every Capital building, so it weighs against Old Favors' pot (fresh-eyes read of 2026.12.08-3)
+  const all = INSTITUTIONS.length * NODE_COST.reduce((n, c) => n + c - Math.round(c * (1 - state.a.nodeOff)), 0);
+  assert.ok(state.a.about.includes(', ' + all + ' less in all'), state.a.about + ' against ' + all);
+  assert.ok(state.b.about.includes(state.b.influence + ' Influence'), state.b.about);
+  // the fresh-eyes read of 2026.12.08-2: "Start new towns 10 waves sooner" read as a town that starts at wave 11, and
+  // "The Capital gets 150 Influence" did not say what Influence is for
+  assert.ok(/in the town before/.test(trails.a.about) && !/^Start/.test(trails.a.about));
+  assert.ok(/upgrades/.test(state.b.about));
+  const g = life(4, 'lg8');
+  assert.equal(plansWords(g), '');
+  pickLegacy(g, 'statehouse', 'b');
+  assert.equal(plansWords(g), '', 'Old Favors takes nothing off');
+  const h = life(4, 'lg9');
+  pickLegacy(h, 'statehouse', 'a');
+  assert.equal(plansWords(h), 'Capital Plans makes every upgrade cost ' + Math.round(state.a.nodeOff * 100) + '% less Influence.');
 });

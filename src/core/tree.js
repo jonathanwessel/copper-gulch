@@ -9,6 +9,7 @@
    spent }. Charters keep it (only the Convention, M7, will reset it).
    Events: 'institution:found' { id, coins }, 'node:buy' { id, node, level, cost }. */
 import { INSTITUTIONS, INSTITUTION, FOUND, NODE_COST } from '../data/institutions.js';
+import { LEGACY_PERKS } from '../data/legacy.js';
 import { Mods } from './mods.js';
 import { capitalOpen, capitalOf } from './capital.js';
 import { isOutpost } from './economy.js';
@@ -24,8 +25,18 @@ export const instShown = (game, id) => !INSTITUTION[id].after || !!game.towns[IN
 const EMPIRE = ['influence', 'share'];
 /* Coins the next institution costs (the same whichever it is). */
 export const foundCost = game => { const n = treeOf(game).founded.length; return n ? FOUND.coins * FOUND.growth ** n : FOUND.first; };
+/* The share off every upgrade's Influence that this life's Legacy picks give (Capital Plans, M7 part 3c2), 0 with none.
+   Read here, not in src/core/legacy.js, which imports this file. */
+export function nodeOff(game) {
+  const picks = (game.shared && game.shared.legacy && game.shared.legacy.picks) || {};
+  let off = 0;
+  for (const p of LEGACY_PERKS) { const x = picks[p.id] && p[picks[p.id]]; if (x && x.nodeOff) off += x.nodeOff; }
+  return Math.min(off, .9);
+}
+/* Influence the nth upgrade of a branch costs in this life (n from 0). Every reader of a price goes through here. */
+export const nodePrice = (game, n) => Math.max(1, Math.round(NODE_COST[n] * (1 - nodeOff(game))));
 /* Influence the next upgrade of a branch costs, or null when every one is bought. */
-export function nodeCost(game, id) { const n = nodesOf(game, id); return n < INSTITUTION[id].nodes.length ? NODE_COST[n] : null; }
+export function nodeCost(game, id) { const n = nodesOf(game, id); return n < INSTITUTION[id].nodes.length ? nodePrice(game, n) : null; }
 /* The next upgrade of a branch, or null. */
 export function nextNode(game, id) { const n = nodesOf(game, id); return INSTITUTION[id].nodes[n] || null; }
 

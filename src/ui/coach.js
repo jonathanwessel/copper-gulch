@@ -23,12 +23,11 @@ import { bossName } from './lost.js';
 import { tabs, dots } from '../core/reveal.js';
 import { nextTowns } from '../core/empire.js';
 import { capitalNext, capitalOpen } from '../core/capital.js';
-import { foundCost, founded } from '../core/tree.js';
+import { foundCost, founded, nodePrice } from '../core/tree.js';
 import { stocksSight, stocksOpen, newsNow } from '../core/stocks.js';
 import { lawsCall } from '../core/laws.js';
 import { conventionOffered } from '../core/convention.js';
 import { legacyToPick } from '../core/legacy.js';
-import { NODE_COST } from '../data/institutions.js';
 import { ordersOf } from '../core/orders.js';
 import { cardDue, playTime } from '../core/cards.js';
 
@@ -91,7 +90,7 @@ export function helper(town, game = null) {
     // the contract kinds the Capital has opened (rush, big; clarity fix 3b part 3a)
     contractKinds: (game && capitalOpen(game) && game.shared.capital.opened) || {},
     // the Capital can found an institution or buy an upgrade (src/core/tree.js)
-    treeReady: !!game && capitalOpen(game) && !!game.shared.tree && (game.shared.purse.coins >= foundCost(game) || (game.shared.capital.influence >= NODE_COST[0] && game.shared.tree.founded.length > 0)),
+    treeReady: !!game && capitalOpen(game) && !!game.shared.tree && (game.shared.purse.coins >= foundCost(game) || (game.shared.capital.influence >= nodePrice(game, 0) &&game.shared.tree.founded.length > 0)),
     // the Stock Exchange can be built, and once it stands (Market depth part 3a, src/core/stocks.js)
     stocksSight: !!game && !!game.shared.tree && stocksSight(game) && !founded(game, 'stocks'), stocksOpen: !!game && !!game.shared.stocks && !!game.shared.tree && stocksOpen(game),
     shareNews: !!game && !!newsNow(game), // news on a town's shares now (part 3b)

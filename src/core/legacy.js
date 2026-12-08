@@ -6,13 +6,11 @@
    Influence in this life.
    The founding rules every screen and bot reads go through foundRule (one state, one source): the founding card, the map
    card, the goal strip and canFound all show the same wave and deeds.
-   Events: 'legacy:pick' { id, side }, 'institution:found' { id, coins: 0, legacy: true } for a Capital building it
-   founds. */
+   Events: 'legacy:pick' { id, side }. */
 import { LEGACY_PERKS, LEGACY_PERK } from '../data/legacy.js';
 import { TOWNS } from '../data/towns/index.js';
-import { INSTITUTIONS } from '../data/institutions.js';
 import { capitalOpen, capitalOf } from './capital.js';
-import { treeOf, instShown, founded } from './tree.js';
+
 
 const L = game => (game.shared && game.shared.legacy) || null;
 const held = game => { const l = L(game); return (l && l.held) || 0; };
@@ -75,8 +73,8 @@ export function foundRule(game, id) {
   return out;
 }
 
-/* The Capital's perks: its buildings founded for free (Capital Plans), or its Influence (Old Favors, once a life). Safe to
-   run every step: it does only what is still missing. */
+/* The Capital's Influence (Old Favors, once a life). Safe to run every step: it does only what is still missing.
+   Capital Plans' share off every upgrade is read where a price is (nodeOff in src/core/tree.js). */
 export function applyCapitalPerks(game) {
   if (!game.shared || !game.shared.tree || !game.shared.capital || !capitalOpen(game)) return;
   const l = L(game);
@@ -84,11 +82,6 @@ export function applyCapitalPerks(game) {
   for (const p of LEGACY_PERKS) {
     const x = picked(game, p.id);
     if (!x) continue;
-    if (x.build) for (const inst of INSTITUTIONS) {
-      if (!instShown(game, inst.id) || founded(game, inst.id)) continue;
-      treeOf(game).founded.push(inst.id);
-      game.bus.emit('institution:found', { id: inst.id, coins: 0, legacy: true });
-    }
     if (x.influence && !l.favors) {
       l.favors = true;
       capitalOf(game).influence += x.influence;

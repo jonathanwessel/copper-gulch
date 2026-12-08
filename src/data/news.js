@@ -3,6 +3,13 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.08-3',
+    lines: [
+      'Capital Plans, a pick after the Convention, now makes every Capital upgrade cost 35% less Influence.',
+      'Capital Plans now says how much Influence it saves in all, so you can weigh it against Old Favors.',
+    ],
+  },
+  {
     v: '2026.12.08-2',
     lines: [
       'Land Claims, a pick after the Convention, now gives you 50% more deeds from waves.',

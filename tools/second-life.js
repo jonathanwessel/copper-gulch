@@ -74,6 +74,8 @@ if (arg('seed') == null) {
   if (process.env.CG_CLAIMS) LEGACY_PERKS[0].b.deeds = +process.env.CG_CLAIMS;
   // CG_FAVORS (tools/legacy-probe.js --favors): Old Favors' Influence, in this process only (tuning)
   if (process.env.CG_FAVORS) LEGACY_PERKS[1].b.influence = +process.env.CG_FAVORS;
+  // CG_PLANS (tools/legacy-probe.js --plans): Capital Plans' share off every upgrade's Influence, in this process only (tuning)
+  if (process.env.CG_PLANS) LEGACY_PERKS[1].a.nodeOff = +process.env.CG_PLANS;
   const g = loadGame(decode(fs.readFileSync(file, 'utf8')).game);
   // the first life's time to its peak: the snap is the game at the offer, so its clock is that time
   const first = g.stats.steps * .25, paid = callConvention(g);
@@ -89,6 +91,10 @@ if (arg('seed') == null) {
     g.bus.on('institution:found', d => console.log('  trace ' + h(now()) + ' found ' + d.id + ' for ' + Math.round(d.coins || 0) + (d.legacy ? ' (Legacy)' : '')));
     g.bus.on('shares:buy', d => { sh.buy += d.coins; sh.n += d.n; });
     g.bus.on('shares:sell', d => { sh.sell += d.coins; sh.n -= d.n; });
+    // part 3c2's probe: each tree upgrade bought, its Influence, and the Influence contracts paid so far
+    const inf = { earned: 0, spent: 0 };
+    g.bus.on('contract:done', d => { inf.earned += d.influence || 0; });
+    g.bus.on('node:buy', d => { inf.spent += d.cost; console.log('  trace ' + h(now()) + ' upgrade ' + d.id + ' ' + d.node + ' (' + d.level + ') for ' + d.cost + ' Influence, earned ' + inf.earned + ' spent ' + inf.spent); });
     let hr = 0;
     g.bus.on('*', () => { const k = Math.floor(now() / 3600); if (k > hr) { hr = k; console.log('  trace ' + k + ' h shares bought ' + Math.round(sh.buy) + ' sold ' + Math.round(sh.sell) + ' held ' + sh.n + ' purse ' + Math.round(g.shared.purse.coins)); } });
   }

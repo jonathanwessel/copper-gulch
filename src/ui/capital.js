@@ -9,7 +9,7 @@ import { CAPITAL_DEF, CAPITAL_ABOUT } from '../data/capital.js';
 import { INSTITUTIONS, boughtText, outpostWords } from '../data/institutions.js';
 import { isOutpost } from '../core/economy.js';
 import { capitalCalls } from '../core/map.js';
-import { treeOf, founded, nodesOf, nextNode, nodeCost, foundCost, foundBlock, nodeBlock, foundInstitution, buyNode, influenceFor, instShown } from '../core/tree.js';
+import { treeOf, founded, nodesOf, nextNode, nodeCost, foundCost, foundBlock, nodeBlock, foundInstitution, buyNode, influenceFor, instShown, nodeOff } from '../core/tree.js';
 import { stocksOpen, shareTowns, held, shareBonus, buyPrice, sellPrice, buyBlock, buyShare, sellShares, newsNow } from '../core/stocks.js';
 import { STOCKS, NEWS } from '../data/stocks.js';
 import { LAWS } from '../data/laws.js';
@@ -170,8 +170,12 @@ function cost(small, have, need, unit) { priceOver(small, need, unit, have); // 
 
 /* The Institutions tab: one row per institution. Not founded, what it does and Found. Founded, how many upgrades it has
    and the next one with Buy. */
+/* The Legacy's share off every upgrade, said where the prices are (bonuses never out of sight, M7 part 3c2), or '' with none. */
+export const plansWords = game => { const off = nodeOff(game); return off > 0 ? 'Capital Plans makes every upgrade cost ' + Math.round(off * 100) + '% less Influence.' : ''; };
 function institutions(game, live, changed, toast) {
   const list = el('div', 'goods research');
+  const plans = plansWords(game);
+  if (plans) { const p = el('p', 'uses', plans); p.id = 'capPlans'; list.append(p); }
   const say = s => outpostWords(s, Object.values(game.towns).filter(isOutpost).map(t => t.def.short || t.def.name));
   for (const inst of INSTITUTIONS) {
     if (!instShown(game, inst.id)) continue; // the Stock Exchange shows once Thunder Mesa is founded
