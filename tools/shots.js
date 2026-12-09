@@ -609,7 +609,13 @@ const CONV = [
     const gl = document.getElementById('goal'); if (!gl || gl.hidden || !/Tap Perks, then tap Call\sthe\sConvention/.test(gl.textContent)) window.__tipMiss = 'the call step (' + (gl ? gl.textContent.trim().slice(0, 60) : 'none') + ')'; }],
   ['conv-perks', async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); CG.play.openPerks(); await wait(500);
     const sec = document.getElementById('conventionSec'), b = document.getElementById('callConvention'), rows = document.getElementById('legacyRows');
-    if (!sec || !b || b.textContent !== 'Call the Convention' || !rows || !/Legacy\safter\scalling\s*100% more coins/.test(rows.textContent) || !/Call now and get 4 Legacy/.test(sec.textContent) || !/At\s50\sdeeds/.test(sec.textContent)) { window.__tipMiss = 'the Convention section'; return; }
+    if (!sec || !b || b.textContent !== 'Call the Convention' || !rows || !/Legacy\safter\scalling\s*100% more coins/.test(rows.textContent) || !/Calling\sgives\syou\s4\sLegacy/.test(sec.textContent) || /Call\snow/.test(sec.textContent) || !/At\s50\sdeeds/.test(sec.textContent)) { window.__tipMiss = 'the Convention section'; return; }
+    // Words theme 7: the gray Sign the charter says why on its own row (on a phone its reason sat under the fold, under
+    // the Convention's section): the reason beside the button everywhere, and whole in the sheet as it opens on a phone
+    // (in landscape the Convention's section alone fills the short sheet, so the whole Charter section is a scroll away)
+    { const h = document.getElementById('signHead'), sg = document.getElementById('signCharter'), s0 = document.getElementById('sheet').getBoundingClientRect(), hq = h && h.getBoundingClientRect(), gq = sg && sg.getBoundingClientRect();
+      const beside = hq && gq && hq.right <= gq.left + 1 && hq.top < gq.bottom && hq.bottom > gq.top, phone = innerWidth < 500;
+      if (!h || !/You\scan\ssign\sat\swave/.test(h.textContent) || !beside || (phone && (hq.top < s0.top || hq.bottom > s0.bottom - 8))) { window.__tipMiss = 'the reason beside Sign the charter (' + (h ? h.textContent + ' at ' + Math.round(hq.top) + '-' + Math.round(hq.bottom) + (gq ? ' button ' + Math.round(gq.top) + '-' + Math.round(gq.bottom) : '') + ' in ' + Math.round(s0.top) + '-' + Math.round(s0.bottom) : 'none') + ')'; return; } }
     // the Call button whole inside the sheet as it shows (never under its edge)
     const sh = document.getElementById('sheet').getBoundingClientRect(), q = b.getBoundingClientRect();
     if (q.top < sh.top || q.bottom > sh.bottom || q.left < sh.left || q.right > sh.right) window.__tipMiss = 'Call the Convention off the sheet'; }],
@@ -630,8 +636,11 @@ const CONV = [
     CG.coach.skipAll(); delete g.shared.seen.legacy; g.cardAt = null; CG.coach.wake(); for (let i = 0; i < 60 && CG.coach.current !== 'legacy'; i++) await wait(100);
     if (CG.coach.current !== 'legacy') { window.__tipMiss = 'the Legacy card'; return; } }],
   ['conv-income', async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); const g = CG.game;
-    g.shared.purse.coins += 1; for (let i = 0; i < 40; i++) { g.step(); } CG.coach.dismiss(); CG.coach.wake(false); CG.play.openIncome(); await wait(600);
-    const sh = document.getElementById('sheet'); if (!sh || !/Legacy\s*100% more/.test(sh.textContent)) window.__tipMiss = 'Legacy on Income (' + (sh ? sh.textContent.replace(/\s+/g, ' ').slice(0, 120) : 'none') + ')'; }],
+    // no coin added by hand (Words theme 7, rule 28: the counter rose beside "No coins in the last minute"); the coins are
+    // the game's own, and the scene fails if the counter and the card disagree
+    const c0 = g.shared.purse.coins; for (let i = 0; i < 40; i++) { g.step(); } CG.coach.dismiss(); CG.coach.wake(false); CG.play.openIncome(); await wait(600);
+    const sh = document.getElementById('sheet'); if (!sh || !/Legacy\s*100% more/.test(sh.textContent)) { window.__tipMiss = 'Legacy on Income (' + (sh ? sh.textContent.replace(/\s+/g, ' ').slice(0, 120) : 'none') + ')'; return; }
+    if (g.shared.purse.coins > c0 && /No coins in the last minute/.test(sh.textContent)) window.__tipMiss = 'the coins rose ' + Math.round(g.shared.purse.coins - c0) + ' beside No coins in the last minute'; }],
   // the Legacy perks (M7 part 2b): their card with its spotlight on Perks, which shows in Dry Creek in a new life, then
   // the Perks sheet with only the Legacy section, a Pick's second tap, and the pair picked
   ['conv-legacy-tip', async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); const g = CG.game;
@@ -658,11 +667,11 @@ const CONV = [
     // Words theme 5: Old Trails' worked example names the next town (Iron Ridge in a new life) and Land Claims the deeds
     // row's total, and one line says a pick costs no Legacy and stays (printed when found, rule 31)
     const ex = document.querySelector('[data-example="trails:a"]'), ey = document.querySelector('[data-example="trails:b"]'), note = document.getElementById('legacyNote');
-    if (!ex || !/Start\sIron\sRidge\safter\swave\s10\sin\sCopper\sGulch,\snot\swave\s20/.test(ex.textContent) || !ey || !/from\s100%\smore\sto\s200%\smore/.test(ey.textContent) || !note || !/costs\sno\sLegacy/.test(note.textContent)) { window.__tipMiss = 'the worked examples (' + (ex ? ex.textContent : 'none') + ' / ' + (ey ? ey.textContent : 'none') + ' / ' + (note ? note.textContent : 'no note') + ')'; return; }
-    // Words theme 6: Capital Plans' worked example (the first upgrade and all 30, each in Influence), and a heading that
+    if (!ex || !/Start\sIron\sRidge\safter\swave\s10\sin\sCopper\sGulch,\snot\swave\s20/.test(ex.textContent) || !ey || !/With\syour\s4\sLegacy,\severy\s10\swaves\spast\swave\s33\spay\s4\sdeeds,\sor\s6\swith\sLand\sClaims/.test(ey.textContent) || !note || !/costs\sno\sLegacy/.test(note.textContent)) { window.__tipMiss = 'the worked examples (' + (ex ? ex.textContent : 'none') + ' / ' + (ey ? ey.textContent : 'none') + ' / ' + (note ? note.textContent : 'no note') + ')'; return; }
+    // Words theme 6: Capital Plans' worked example (all its upgrades together, in Influence, since Words theme 7), and a heading that
     // says one pick in each pair (printed when found, rule 31)
     const ez = document.querySelector('[data-example="statehouse:a"]');
-    if (!ez || !/first\supgrade\scosts\s7\sInfluence,\snot\s10\.\sAll\s30\scost\s588,\snot\s900/.test(ez.textContent) || (sec.textContent.match(/Pick\sone\sof\sthese\stwo/g) || []).length !== 2) { window.__tipMiss = 'the Capital Plans example (' + (ez ? ez.textContent : 'none') + ')'; return; }
+    if (!ez || !/All\sthe\sCapital.s\supgrades\stogether\scost\s588\sInfluence,\snot\s900/.test(ez.textContent) || (sec.textContent.match(/Pick\sone\sof\sthese\stwo/g) || []).length !== 2) { window.__tipMiss = 'the Capital Plans example (' + (ez ? ez.textContent : 'none') + ')'; return; }
     const b = document.querySelector('[data-legacy-pick="trails:a"]'), q = b && b.getBoundingClientRect(), s = sh.getBoundingClientRect();
     if (!q || q.top < s.top || q.bottom > s.bottom || q.left < s.left || q.right > s.right) window.__tipMiss = 'the first Pick is not whole inside the sheet'; }],
   ['conv-legacy-confirm', async () => { const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -687,7 +696,9 @@ const CONV = [
     CG.coach.dismiss(); CG.coach.wake(false); CG.play.openPerks(); await wait(500);
     const line = document.getElementById('charterLegacy'), sh = document.getElementById('sheet'), rows = sh && sh.querySelector('.charterline');
     if (!line || line.hidden || !/Your Legacy gives you 100% more deeds from waves/.test(line.textContent)) { window.__tipMiss = 'the Charter Legacy line (' + (line ? line.textContent : 'none') + ')'; return; }
-    if (!rows || !/Best wave 38\s*3 deeds/.test(rows.textContent)) { window.__tipMiss = 'the deed rows (' + (rows ? rows.textContent.replace(/\s+/g, ' ') : 'none') + ')'; return; }
+    // Words theme 7: what signing pays on the button's row, and where it comes from on one line under it (printed, rule 31)
+    const head = document.getElementById('signHead');
+    if (!rows || !/^For\sbest\swave\s38\.$/.test(rows.textContent) || !head || !/^Signing\sgives\syou\s3\sdeeds$/.test(head.textContent)) { window.__tipMiss = 'the deed lines (' + (head ? head.textContent : 'none') + ' / ' + (rows ? rows.textContent : 'none') + ')'; return; }
     line.scrollIntoView({ block: 'center' }); await wait(300);
     const q = line.getBoundingClientRect(), s = sh.getBoundingClientRect();
     if (q.top < s.top || q.bottom > s.bottom) window.__tipMiss = 'the Charter Legacy line is not inside the sheet'; }],

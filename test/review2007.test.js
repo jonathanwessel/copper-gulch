@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import { newGame } from '../src/core/setup.js';
 import { buildTower, towerCost, reserves, setStock, RESERVE } from '../src/core/defense.js';
 import { oldWavesLabel } from '../src/core/explain.js';
-import { priceRow } from '../src/ui/sheets.js';
+import { priceRow, deedFromWords } from '../src/ui/sheets.js';
 import { pctWord } from '../src/ui/explain.js';
 import { INSTITUTIONS } from '../src/data/institutions.js';
 import { EXPLAINERS } from '../src/data/explainers.js';
@@ -74,8 +74,8 @@ test('the Capital has a Buildings tab, an Offers heading under Contracts, and a 
 
 test('the charter rows say what earns a deed, the warning is short, and Hire foreman says what it does', () => {
   const s = read('src/ui/sheets.js');
-  assert.match(s, /'Best wave ' \+ town\.bestWave/);
-  assert.match(s, /fmt\(town\.ownEarned\) \+ ' coins earned here'/);
+  // what the line says, not its source text (Words theme 7: the rows became one line)
+  assert.equal(deedFromWords({ bestWave: 38, ownEarned: 1e5 }, { wave: 2, coins: 1 }), '2 for best wave 38 and 1 for 100K coins earned here.');
   // the warning's words are pinned in test/words.test.js (clarity fix 9); here it stays short and plain
   const { keep } = charterWords('Copper Gulch');
   for (const sentence of keep.split('. ')) assert.ok(sentence.length < 75, sentence);

@@ -73,7 +73,7 @@ test('Perks says what a charter does first and what a deed is always, and the wi
   const s = read('src/ui/sheets.js');
   // what a charter does comes first, then what a deed is (words pinned in test/words.test.js since clarity fix 9)
   assert.ok(s.indexOf('cw.keep') > 0 && s.indexOf('cw.keep') < s.indexOf('cw.deed'));
-  assert.match(s, /'Sign now and get'/);
+  assert.match(s, /payWords\('Signing', p\.total, 'deed'\)/); // Words theme 7: the count inside the button's line
   assert.doesNotMatch(s, /each\.hidden = c\.deeds > 0/);
   const won = EXPLAINERS.find(e => e.id === 'dc-won');
   // its button says Play Copper Gulch, so the text no longer says it over the button (clarity fix 8ac)

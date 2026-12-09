@@ -711,6 +711,9 @@ html.flat .tag { position: static; transform: none !important; }
 .sheetbody.more::after { content: ''; position: sticky; bottom: calc(-1 * max(14px, env(safe-area-inset-bottom))); z-index: 3; height: 30px; margin-top: -42px; pointer-events: none; background: linear-gradient(rgba(14, 9, 6, 0), rgba(14, 9, 6, .8)); } /* more below the edge (sheets.js moreBelow) */
 /* Sign the charter sits beside Sign now and get, above what it pays, so it shows without a scroll in landscape (clarity fix 8b) */
 .sheetbody .row.signrow { justify-content: space-between; align-items: center; flex-wrap: nowrap; }
+/* the line beside the button wraps and the button keeps its size (Words theme 7: the gray button's reason sits there) */
+.sheetbody .row.signrow > small { flex: 1 1 auto; min-width: 0; }
+.sheetbody .row.signrow > button { flex: 0 0 auto; }
 .sheetbody::-webkit-scrollbar { width: 8px; }
 .sheetbody::-webkit-scrollbar-track { background: var(--line); }
 .sheetbody::-webkit-scrollbar-thumb { background: var(--copper); border: 2px solid var(--line); }

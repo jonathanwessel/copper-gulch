@@ -3,6 +3,14 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.08-8',
+    lines: [
+      'On the Perks sheet, Sign the charter now says how many deeds you get right beside it, and where they come from just under it.',
+      'When you cannot sign yet, the line beside the gray button says what wave or coins you need.',
+      'Land Claims now shows how many deeds 10 waves pay with it and without it.',
+    ],
+  },
+  {
     v: '2026.12.08-7',
     lines: [
       'A new building now goes up inside a wooden scaffold, and the scaffold comes down in a puff of dust.',

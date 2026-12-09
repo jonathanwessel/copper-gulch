@@ -2,6 +2,7 @@
 // crowded map labels show their name only, and the save goal points at the coins it counts.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { deedFromWords } from '../src/ui/sheets.js';
 import fs from 'node:fs';
 import { newGame } from '../src/core/setup.js';
 import { oldWavesLabel } from '../src/core/explain.js';
@@ -68,7 +69,8 @@ test('one foreman line, the Perks card says Best wave and the deeds after signin
   const play = read('src/ui/play.js'), sheets = read('src/ui/sheets.js');
   assert.doesNotMatch(play, /A foreman buys the next level when you have twice its cost/);
   assert.match(play, /'Upgrades to level ' \+ \(L \+ 1\) \+ ' when you have '/);
-  assert.match(sheets, /'Best wave ' \+ town\.bestWave/);
+  // what the line says, not its source text (Words theme 7: the rows became one line)
+  assert.equal(deedFromWords({ bestWave: 38, ownEarned: 0 }, { wave: 3, coins: 0 }), 'For best wave 38.');
   assert.match(sheets, /'After signing'/);
   assert.doesNotMatch(sheets, /Waiting for a tower\. Build one first\./);
 });

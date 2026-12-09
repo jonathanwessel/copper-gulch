@@ -21,10 +21,13 @@ export const deedStep = town => DEEDS.waveStep / (town.mods ? town.mods.factor('
 /* The best wave at which the town's waves pay n deeds (n at least 1). Every reader of a deed's wave goes through here
    (the charter section, the Convention's strip step), so they agree with deedParts. */
 export const deedWave = (town, n) => DEEDS.wave + Math.ceil((Math.max(1, n) - 1) * deedStep(town) - 1e-9);
+/* The deeds a best wave pays with a given "deeds" factor (1: none). deedParts reads it, and so does Land Claims' worked
+   example (Words theme 7), so the example is the charter's own count. */
+export const waveDeedsAt = (w, factor = 1) => w >= DEEDS.wave ? 1 + Math.floor((w - DEEDS.wave) / (DEEDS.waveStep / factor) + 1e-9) : 0;
 /* Deeds the town's charter would pay now, and from what. */
 export function deedParts(town) {
   const w = town.bestWave || 0, c = town.ownEarned || 0; // an outpost's sales do not count toward deeds
-  const wave = w >= DEEDS.wave ? 1 + Math.floor((w - DEEDS.wave) / deedStep(town) + 1e-9) : 0;
+  const wave = waveDeedsAt(w, town.mods ? town.mods.factor('deeds') : 1);
   const coins = c >= DEEDS.coins ? 1 + Math.floor(Math.log10(c / DEEDS.coins) / Math.log10(DEEDS.coinStep) + 1e-9) : 0;
   return { wave, coins, total: wave + coins };
 }

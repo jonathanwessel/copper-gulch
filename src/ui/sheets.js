@@ -24,7 +24,7 @@ import { fmt, fmtLive, ago, goodsLine, levelsDone, priceNote, priceLabel, haveWo
 import { RESEARCH } from '../data/research.js';
 import { itemsOf, researchLevel, researchCost, researchTime, researchBlock, startResearch, queueResearch, researchOpen, labsRunning } from '../core/research.js';
 import { PERKS, DEEDS } from '../data/perks.js';
-import { deedParts, nextDeed, signCharter, pickPerk, perkState, charterOffered } from '../core/charter.js';
+import { deedParts, nextDeed, signCharter, pickPerk, perkState, charterOffered, waveDeedsAt } from '../core/charter.js';
 import { isOutpost } from '../core/economy.js';
 import { TOWNS } from '../data/towns/index.js';
 import { canFound, foundTown, nextTowns, deedsOf, nodesHeld, foundRule } from '../core/empire.js';
@@ -36,7 +36,7 @@ import { held, sellPrice } from '../core/stocks.js';
 import { LOCKED_WORD } from './state.js';
 import { autoOpen, autoOf, setAuto, retryState, towerBlock, towerEvery, nextTowerUp, nextResearch, foremenOf, foremenWorking, setForemen } from '../core/automation.js';
 import { PATH_LEVEL, TOWERS } from '../data/towers.js';
-import { INSTITUTION } from '../data/institutions.js';
+import { INSTITUTION, INSTITUTIONS } from '../data/institutions.js';
 import { AUTO } from '../data/automation.js';
 import { ARMS } from '../data/arms.js';
 import { armsBlock, armsLoss, callToArms, militia, armsWait } from '../core/arms.js';
@@ -874,14 +874,21 @@ export function legacyExample(game, pairId, side) {
   const f = foundExample(game, pairId, side);
   if (f) return 'Start ' + f.town + ' after wave ' + f.wave + ' in ' + f.from + ', not wave ' + f.base + '.';
   const have = legacyHeld(game), now = legacyPickDeeds(game);
-  // names the Legacy it works with, so 50% beside "100% to 200%" reads as one fact (fresh-eyes read of this box's shots:
-  // "With 4 Legacy" was missing and the two numbers looked like they did not match)
-  if (x.deeds && have > 0) return 'With your ' + have + ' Legacy, ' + LEGACY_DEEDS_ROW.toLowerCase() + ' go from ' + legacyDeedsMore(have, now) + ' to ' + legacyDeedsMore(have, now + x.deeds) + '.';
+  // in deeds, not shares (Words theme 7: "50% more" beside "from 100% more to 200% more" read as a mismatch twice, since
+  // the shares multiply; a count at one best wave needs no sum), from the charter's own count (waveDeedsAt)
+  if (x.deeds && have > 0) {
+    // the deeds of 10 waves past the first deed's wave, so the two counts keep the side's share exactly (the read of this
+    // box's shots: "best wave 43 pays 5, or 7" counted the first deed too, and 7 is not 50% more than 5)
+    const w = DEEDS.wave + 2 * DEEDS.waveStep, m = legacyDeedMul(have), d = f => waveDeedsAt(w, f) - waveDeedsAt(DEEDS.wave, f);
+    return 'With your ' + have + ' Legacy, every ' + (w - DEEDS.wave) + ' waves past wave ' + DEEDS.wave + ' pay ' + d(m * (1 + now)) + ' deeds, or ' + d(m * (1 + now + x.deeds)) + ' with ' + x.name + '.';
+  }
   // Capital Plans (Words theme 6: "35% less Influence, 312 less in all" read as 312 off each upgrade in two wordings, so
   // its form changed): the first upgrade's price and all of them together, with this side and without, from nodePrice
   if (x.nodeOff) {
     const mine = (game.shared.legacy && game.shared.legacy.picks) || {}, without = { ...mine, [pairId]: null }, withIt = { ...mine, [pairId]: side };
-    return 'The first upgrade costs ' + nodePrice(game, 0, withIt) + ' Influence, not ' + nodePrice(game, 0, without) + '. All ' + nodesCount() + ' cost ' + nodesTotal(game, withIt) + ', not ' + nodesTotal(game, without) + '.';
+    // the whole sum only (Words theme 7: "All 30" named no thing, and the first upgrade's rounded 7 against 10 read as 30%
+    // off, not 35%; the total keeps the share)
+    return 'All the Capital' + String.fromCharCode(39) + 's upgrades together cost ' + nodesTotal(game, withIt) + ' Influence, not ' + nodesTotal(game, without) + '.';
   }
   return '';
 }
@@ -891,6 +898,21 @@ export function legacyExample(game, pairId, side) {
    each pair read as one pick in all, with the pick note above it). */
 export const PAIR_PICK = 'Pick one of these two';
 export const LEGACY_PICK_NOTE = 'Picking costs no Legacy. You cannot change a pick until your next Convention.';
+/* What an act pays, on the row of its button, the count inside the line (Words theme 7: "Sign now and get" ended its
+   line with the deeds on the row below, read as the deeds held, the third read of it; one form for the charter and the
+   Convention). */
+export const payWords = (act, n, unit) => act + ' gives you ' + n + ' ' + (unit === 'deed' && n !== 1 ? 'deeds' : unit);
+/* Where a charter's deeds come from, in one line under its button ("For best wave 38."), never a row whose count reads as
+   the deeds held (Words theme 7). p: deedParts. Empty when it pays nothing. */
+export function deedFromWords(town, p) {
+  const w = 'best wave ' + town.bestWave, c = fmt(town.ownEarned) + ' coins earned here';
+  if (p.wave && p.coins) return p.wave + ' for ' + w + ' and ' + p.coins + ' for ' + c + '.';
+  return p.wave ? 'For ' + w + '.' : p.coins ? 'For ' + c + '.' : '';
+}
+/* Why Sign the charter is gray, on its row (Words theme 7: below the fold on a phone, the button gray with no reason),
+   with the coins this town has earned beside the need (the read of its shots: 85K beside a purse of 53.8M had no have),
+   in the need's own words, since "This town has earned 0" beside the purse read as false on the next read. */
+export const signWhen = (n, earned) => 'You can sign at wave ' + n.wave + ' or at ' + fmt(n.coins) + ' coins earned here (' + fmt(earned) + ' so far).';
 /* The Perks sheet. ctx: { game, town, leave } where leave('charter') saves and reloads into the new charter. */
 export function perksSheet(ctx) {
   const { game, town, leave } = ctx;
@@ -903,7 +925,8 @@ export function perksSheet(ctx) {
       const cw = conventionWords(), call = btn('Call the Convention', 'btn small primary', 'callConvention');
       confirmTap(call, 'Tap again to call', () => { backupSave(game); if (callConvention(game) > 0) leave('convention'); });
       const pay = legacyFor(game), have = legacyHeld(game);
-      const r = el('div', 'row signrow'); r.append(el('small', 'pairhead', 'Call now and get ' + pay + ' Legacy'), call);
+      // "Calling gives you", never "Call now" (Words theme 7: beside the wave bar's Call now it read as one button)
+      const r = el('div', 'row signrow'); r.append(el('small', 'pairhead', payWords('Calling', pay, 'Legacy')), call);
       const rows = el('div', 'explain why'); rows.id = 'legacyRows';
       const add = (l, v) => { const x = el('div'); x.append(el('span', null, l), el('b', null, v)); rows.append(x); return x; };
       if (have) add('You have', have + ' Legacy · ' + legacyMore(have));
@@ -926,7 +949,10 @@ export function perksSheet(ctx) {
     const now = el('p', 'uses'), sign = btn('Sign the charter', 'btn small primary', 'signCharter');
     const rowOf = box => { const r = el('div'), l = el('span'), v = el('b'); r.append(l, v); box.append(r); return { r, l, v }; };
     const set = (e, t) => { if (e.textContent !== t) e.textContent = t; };
-    const prog = el('div', 'explain why charterline'), wave = rowOf(prog), coins = rowOf(prog), next = el('p', 'uses');
+    // where the deeds come from, one line under the button (Words theme 7: rows of "Best wave 38 / 3 deeds" over "You have
+    // No deeds yet" read as deeds held)
+    const from = el('p', 'uses charterline'); from.id = 'charterFrom';
+    const next = el('p', 'uses'); next.id = 'charterNext';
     confirmTap(sign, 'Tap again to sign', () => { if (signCharter(game, town) > 0) leave('charter'); });
     // what a charter is comes first, then what signing pays under its own small heading (review of 2026.11.20-8:
     // "Charter" and "deed" were not explained and the deed rows were hard to read)
@@ -936,13 +962,15 @@ export function perksSheet(ctx) {
     const keepLine = el('p', 'uses', cw.keep); keepLine.id = 'charterKeep';
     const deedLine = el('p', 'uses', cw.deed); deedLine.id = 'charterDeed';
     const shareLine = el('p', 'uses'); shareLine.id = 'charterShares';
-    const getHead = el('small', 'pairhead', 'Sign now and get');
-    // the button beside Sign now and get, above what it pays (clarity fix 8b: pinned to the sheet's foot it covered the
-    // rows in landscape, fresh-eyes read)
+    // what signing pays, or why it cannot yet, on the button's own row (clarity fix 8b: pinned to the sheet's foot the
+    // button covered the rows in landscape; Words theme 7: the gray button's reason sat under a phone's fold)
+    const getHead = el('small', 'pairhead'); getHead.id = 'signHead';
     const r = el('div', 'row signrow'); r.append(getHead, sign);
-    // the Legacy's share of the deed rows, under them (M7 part 3b), only in a life after a Convention
+    // the Legacy's share of the deeds from waves, under where they come from (M7 part 3b), only in a life after a Convention
     const legacyLine = el('p', 'uses', legacyDeedWords(legacyHeld(game), legacyDeedsPick(game))); legacyLine.id = 'charterLegacy'; legacyLine.hidden = !legacyLine.textContent;
-    sec('Charter', keepLine, shareLine, deedLine, now, r, prog, next, legacyLine);
+    // the button and what it pays first, so a phone shows them under the Convention's section too (Words theme 7); what
+    // signing resets follows, and the second tap guards the button
+    sec('Charter', r, from, next, legacyLine, keepLine, shareLine, deedLine, now);
     // the deeds held, and after signing
     const held = el('div', 'explain why'); held.id = 'deedsHeld';
     const have = rowOf(held), after = rowOf(held); after.r.id = 'deedsAfter';
@@ -957,10 +985,9 @@ export function perksSheet(ctx) {
       // one line says when the next deed comes: the first one opens the button, a later one is worth waiting for (fresh-eyes read of clarity fix 9)
       now.hidden = true;
       // "Best wave", so it never reads as the wave on the top bar after a lost boss (review of 2026.11.19-12)
-      set(wave.l, 'Best wave ' + town.bestWave); /* "For": how deeds are earned (review of 2026.11.20-7) */ set(wave.v, plural(p.wave, 'deed'));
-      set(coins.l, fmt(town.ownEarned) + ' coins earned here'); set(coins.v, plural(p.coins, 'deed'));
-      wave.r.hidden = !p.wave; coins.r.hidden = !p.coins; getHead.hidden = prog.hidden = !p.total;
-      set(next, (p.total ? 'Wait for wave ' + n.wave + ' or ' + fmt(n.coins) + ' coins earned here to get 1 more deed.' : 'You can sign at wave ' + n.wave + ' or at ' + fmt(n.coins) + ' coins earned here.'));
+      set(getHead, p.total ? payWords('Signing', p.total, 'deed') : signWhen(n, town.ownEarned));
+      set(from, deedFromWords(town, p)); from.hidden = !p.total;
+      set(next, p.total ? 'Wait for wave ' + n.wave + ' or ' + fmt(n.coins) + ' coins earned here to get 1 more deed.' : ''); next.hidden = !p.total;
       sign.disabled = !p.total;
       const more = d => plural(d, 'deed') + ' · ' + Math.round(DEEDS.income * 100 * d) + '% more coins'; // review of 2026.11.20-13: "2 deeds, 50% more coins" ran on
       set(have.l, 'You have'); set(have.v, c.deeds ? more(c.deeds) : 'No deeds yet');

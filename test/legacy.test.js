@@ -12,7 +12,8 @@ import { lockedRules } from '../src/core/map.js';
 import { nextStep } from '../src/core/goals.js';
 import { callConvention } from '../src/core/convention.js';
 import { legacyState, legacyToPick, pickLegacy, legacyPick, legacyDeedsPick, legacyPickDeeds } from '../src/core/legacy.js';
-import { deedStep } from '../src/core/charter.js';
+import { deedStep, deedParts } from '../src/core/charter.js';
+import { DEEDS } from '../src/data/perks.js';
 import { legacyDeedWords, legacyDeedsMore } from '../src/ui/sheets.js';
 import { tabs, dots } from '../src/core/reveal.js';
 import { founded, foundCost, foundInstitution, nodeCost, nodePrice, nodeBlock, buyNode } from '../src/core/tree.js';
@@ -201,18 +202,25 @@ test('a Legacy side shows a worked example before a pick, from the rule it chang
   assert.equal(legacyExample(g, 'trails', 'a'), 'Start Iron Ridge after wave 10 in Copper Gulch, not wave 20.');
   assert.equal(foundExample(g, 'trails', 'b'), null, 'Land Claims changes no wave');
   assert.equal(foundExample(g, 'statehouse', 'a'), null);
-  // Land Claims names the deeds row's total, which the row shows once it is picked
-  const before = legacyDeedsMore(4, legacyPickDeeds(g));
+  // Land Claims counts the deeds one best wave pays, without it and with it (Words theme 7: two shares read as a
+  // mismatch), from the charter's own count: a town at that wave pays the same once the side is picked
   const line = legacyExample(g, 'trails', 'b');
   const h = life(4, 'lg11'); pickLegacy(h, 'trails', 'b');
-  assert.equal(line, 'With your 4 Legacy, deeds from waves go from ' + before + ' to ' + legacyDeedsMore(4, legacyPickDeeds(h)) + '.');
-  assert.equal(line, 'With your 4 Legacy, deeds from waves go from 100% more to 200% more.');
+  const atWave = (game, w) => { const t = game.towns.gulch || game.addTown('gulch'); const old = t.bestWave; t.bestWave = w; const n = deedParts(t).wave; t.bestWave = old; return n; };
+  const w = DEEDS.wave + 2 * DEEDS.waveStep;
+  const past = (game) => atWave(game, w) - atWave(game, DEEDS.wave);
+  assert.equal(line, 'With your 4 Legacy, every 10 waves past wave ' + DEEDS.wave + ' pay ' + past(g) + ' deeds, or ' + past(h) + ' with Land Claims.');
+  assert.equal(line, 'With your 4 Legacy, every 10 waves past wave 33 pay 4 deeds, or 6 with Land Claims.');
+  // the two counts keep the side's share exactly (the read of Words theme 7: 5 and 7 did not)
+  assert.equal(past(h), past(g) * (1 + LEGACY_PERK.trails.b.deeds));
+  assert.ok(legacyDeedsMore(4, legacyPickDeeds(h)) === '200% more');
   // Capital Plans: the first upgrade and all of them together, with the side and without, each in Influence (Words theme 6)
   const full = INSTITUTIONS.length * NODE_COST.reduce((n, c) => n + c, 0);
   const cut = INSTITUTIONS.length * NODE_COST.reduce((n, c) => n + Math.round(c * (1 - LEGACY_PERK.statehouse.a.nodeOff)), 0);
   const count = INSTITUTIONS.reduce((n, i) => n + i.nodes.length, 0);
-  assert.equal(legacyExample(g, 'statehouse', 'a'), 'The first upgrade costs ' + Math.round(NODE_COST[0] * (1 - LEGACY_PERK.statehouse.a.nodeOff)) + ' Influence, not ' + NODE_COST[0] + '. All ' + count + ' cost ' + cut + ', not ' + full + '.');
-  assert.equal(legacyExample(g, 'statehouse', 'a'), 'The first upgrade costs 7 Influence, not 10. All 30 cost 588, not 900.');
+  assert.equal(legacyExample(g, 'statehouse', 'a'), 'All the Capital' + "'" + 's upgrades together cost ' + cut + ' Influence, not ' + full + '.');
+  assert.equal(legacyExample(g, 'statehouse', 'a'), 'All the Capital' + "'" + 's upgrades together cost 588 Influence, not 900.');
+  assert.ok(count === 30);
   assert.equal(legacyExample(g, 'statehouse', 'b'), '', 'Old Favors says its pot on its line');
   // still the same once picked: the example never counts the side twice
   const p = life(4, 'lg14'); pickLegacy(p, 'statehouse', 'a');

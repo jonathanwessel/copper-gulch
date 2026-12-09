@@ -1115,7 +1115,7 @@ async function run() {
         out.offered = CG.game.shared.charter.offered && !btn.hidden && btn.classList.contains('on');
         btn.click(); await wait(300);
         const sheet = document.getElementById('sheet');
-        out.sheet = !sheet.hidden && sheet.dataset.id === 'perks' && /Sign now and get/.test(sheet.textContent) && !document.getElementById('signCharter').disabled;
+        out.sheet = !sheet.hidden && sheet.dataset.id === 'perks' && /Signing\sgives\syou\s\d+\sdeeds?/.test(document.getElementById('signHead').textContent) && !document.getElementById('signCharter').disabled;
         // clarity fix 9: the two plain lines show, and with no deeds held After signing stays hidden (it would only say the deed line again)
         out.lines = ['charterKeep', 'charterDeed'].every(id => { const e = document.getElementById(id); return e && e.offsetHeight > 0 && e.textContent.length > 20; }) && document.getElementById('deedsAfter').hidden === !CG.game.shared.charter.deeds;
         // Sign the charter whole in view without a scroll, above the scroll fade (clarity fix 8b: below the fold in landscape)
