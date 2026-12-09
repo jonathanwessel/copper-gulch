@@ -11,6 +11,9 @@
 // It also gates the Tesla Coil's level-20 fork in the Mesa (FORK_SEEDS, 2026.12.03-4), and the shares (Market depth part
 // 3c1): each seed prints the shares the player parked its Radium save in, and fails shares that carry over SHARE_MOST of
 // the empire's coins (tools/shares.js). --noshares plays without the Stock Exchange, as before part 3c1.
+// node tools/radium-road.js --conv 45 --play 900 --tag T: the long-run bot to the first Convention's offer (M7), which keeps
+// .checks/conv-snap-N.json and gates the offer's time and the badges (every one but Pioneer earned by then); without
+// --play 900 it stops an hour into Radium Springs, long before the offer.
 // node tools/radium-road.js --seed N [--block] [--hours H] [--coins C] [--wave W] [--save M]: one seed. --block never
 // founds Radium Springs, to see when the Mesa era runs out of new things; --coins and --wave try another founding rule in
 // this process only, --save the minutes of income the save waits for.
@@ -132,6 +135,9 @@ if (arg('seed') == null) {
       // what the window's floor guards: the offer never comes while the era still has a new thing to show (the run stops
       // at the offer, so this reads the research levels left in every town then, the era's last new things)
       if (h != null && r.conv.left > 0) misses.push(`seed ${seed}: the Convention offered at ${h.toFixed(2)} h with ${r.conv.left} research levels still to do`);
+      // badges (M7, Juice and extras part 5): every one but Pioneer earned by the offer
+      if (r.conv) console.log(`     badges not earned at the offer: ${r.conv.badgesLeft && r.conv.badgesLeft.length ? r.conv.badgesLeft.join(' ') : 'none'}`);
+      if (r.conv && (!r.conv.badgesLeft || r.conv.badgesLeft.length)) misses.push(`seed ${seed}: the Convention offered with badges not earned: ${r.conv.badgesLeft ? r.conv.badgesLeft.join(' ') : 'not read'}`);
     }
   }
   for (const c of close) console.log('close ' + c);
@@ -230,7 +236,7 @@ if (arg('seed') == null) {
     if (out.shareSum) { const x = out.shareSum; console.log(`  shares: Stock Exchange ${x.founded == null ? 'never founded' : 'founded at ' + (x.founded / 3600).toFixed(2) + ' h'}, ${x.buys} bought (${Object.entries(x.towns).map(([id, n]) => id + ' ' + n).join(', ') || 'none'}) from ${x.first == null ? '-' : (x.first / 3600).toFixed(2) + ' h'}, sold at ${x.sold == null ? '-' : (x.sold / 3600).toFixed(2) + ' h'}, most parked ${k(x.park)}, trades net ${k(x.net)}, the shares added ${k(x.added)} to income, ${(x.part * 100).toFixed(1)}% of the empire's ${k(x.earned)}`); }
   // the long-run bot's game at the Convention's offer, kept for the Convention's own parts (2a2, 2a3)
   if (out.convSnap) fs.writeFileSync(path.join('.checks', 'conv-snap-' + SEED + '.json'), out.convSnap);
-  if (out.conv) console.log(`  the Convention offered at ${(out.conv.at / 3600).toFixed(2)} h: Radium's charter at its wave ${out.conv.wave} paid ${out.conv.paid}, ${out.conv.deeds} deeds held, purse ${k(out.conv.coins)}, ${k(out.conv.all)} a minute`);
+  if (out.conv) console.log(`  the Convention offered at ${(out.conv.at / 3600).toFixed(2)} h: Radium's charter at its wave ${out.conv.wave} paid ${out.conv.paid}, ${out.conv.deeds} deeds held, purse ${k(out.conv.coins)}, ${k(out.conv.all)} a minute, badges not earned ${out.conv.badgesLeft.join(' ') || 'none'}`);
   // the last new thing other than the bot's own charter (the Convention's charter is the offer, not a new thing)
   const newLast = out.rNew.filter(([, w]) => !w.startsWith('charter ')).slice(-1)[0] || null;
   console.log('result ' + JSON.stringify({ seed: SEED, conv: out.conv || null, newLast, fork,shares: out.shareSum || null, gc: out.gc ? out.gc.won : null, mesa: mesaAt, found, held: out.rHeld || 0, price: out.rPriceMin ?? null, w10: out.radium ? out.radium.w10 : null, air, jam, early: out.radium ? out.radium.breaches.filter(w => w <= 3) : [], log: out.rLog, lastNew, goals, firsts }));

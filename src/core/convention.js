@@ -4,8 +4,8 @@
    interface and the bus keep their reference to the game).
    It resets: every town and outpost, the Capital and its contracts, Influence, the Empire tree, laws, shares, the
    Airfield, the purse, deeds and the deed perk picks, and the goal strip (it leads the new life from Dry Creek again).
-   It keeps: Legacy, the explainers seen (game.shared.seen), the game's stats and clock, and the settings (those live
-   outside the game, in the interface's own options). Badges come with their own box (M7, the old-save bonus).
+   It keeps: Legacy, the explainers seen (game.shared.seen), the badges (game.shared.badges, src/core/badges.js), the
+   game's stats and clock, and the settings (those live outside the game, in the interface's own options).
    Each Legacy adds CONVENTION.income to the coins earned in every town, added up as deeds are, as the named source "Legacy".
    Each new life plays on its own random stream (the seed gets the life's number), so it never replays the last one.
    Empire-wide state: game.shared.legacy = { held, calls, offered, last: { deeds, legacy, at } | null }.
@@ -46,6 +46,8 @@ export function callConvention(game) {
   const deeds = deedsNow(game), old = L(game);
   const legacy = { held: old.held + paid, calls: old.calls + 1, offered: false, last: { deeds, legacy: paid, at: game.stats.steps }, picks: {}, favors: false };
   const seen = JSON.parse(JSON.stringify(game.shared.seen || {}));
+  // badges are kept for good (src/core/badges.js)
+  const badges = JSON.parse(JSON.stringify(game.shared.badges || { got: {} }));
   // the seed of the first life stays as it was; each later life adds its number, so its dice are its own
   const base = String(game.seed).replace(/~\d+$/, '');
   const next = new Game({ seed: base + '~' + legacy.calls, systems: game.systems, defs: game.defs });
@@ -55,6 +57,7 @@ export function callConvention(game) {
   Object.defineProperties(game, Object.getOwnPropertyDescriptors(next));
   Object.assign(game, keep);
   game.shared.seen = seen;
+  game.shared.badges = badges;
   game.shared.legacy = legacy;
   game.addTown(CONVENTION.start);
   game.bus.emit('convention:call', { deeds, legacy: paid, held: legacy.held });

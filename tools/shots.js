@@ -728,6 +728,62 @@ const CONV = [
     if (!up || !(price < 10) || !new RegExp('(^|\\D)' + price + '\\sInfluence').test(up.closest('.option').textContent)) { window.__tipMiss = 'the first upgrade at its lower price ' + price + ' (' + (up ? up.closest('.option').textContent.replace(/\s+/g, ' ') : 'none') + ')'; return; }
     const q = line.getBoundingClientRect(), s = card.getBoundingClientRect();
     if (q.top < s.top || q.bottom > s.bottom || q.left < s.left || q.right > s.right) window.__tipMiss = 'the Capital Plans line is not inside the card'; }],
+  // badges (Juice and extras part 5): the new life's Menu still lists the first life's badges, the bot's game's every badge
+  // its state showed when it loaded (all but Perfect boss wave, which the bot's play before badges never told)
+  ['conv-badges', async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); const g = CG.game;
+    CG.flyTo(g.active); for (let i = 0; i < 100 && !(!CG.map && CG.town && CG.town.frames > 3); i++) await wait(100);
+    CG.coach.dismiss(); CG.play.sheets.close(); CG.play.openMenu(); await wait(500);
+    const list = document.getElementById('badgeList'), sh = document.getElementById('sheet'), head = list && list.parentElement.querySelector('h3');
+    if (!list || !head || !/^Badges\s·\s18\sof\s19$/.test(head.textContent)) { window.__tipMiss = 'the kept badges on Menu (' + (head ? head.textContent : 'none') + ')'; return; }
+    if (sh.querySelector('.sec') !== list.parentElement) window.__tipMiss = 'Badges is not the first part of Menu'; }],
+];
+/* Badges (M7, Juice and extras part 5) in a new Gulch game: the Badges card after the war wagon, the banner a later badge
+   gets (a real boss wave played to its end with no raider through), and the Menu with both. */
+const BADGE_SHOTS = [
+  ['badges-card', async () => { const wait = ms => new Promise(r => setTimeout(r, ms));
+    const n = document.getElementById('newsOk'); if (n) n.click();
+    localStorage.clear(); document.getElementById('play').click();
+    for (let i = 0; i < 100 && !(window.CG && CG.coach && CG.town && CG.town.frames > 3); i++) await wait(100);
+    const g = CG.game, t = g.town, D = await import(new URL('src/core/defense.js', location.href).href);
+    // every other card seen, this one not yet, as in a game that has not met it (skipAll marks it seen too, and its
+    // banner then came over the card)
+    CG.coach.skipAll(); delete g.shared.seen.badges;
+    // Dry Creek won before the Gulch, as in every real game (third fresh-eyes read: with no Dry Creek the war wagon was
+    // earned and the bandit wagon, the first chip, not, which read as a boss skipped)
+    const O = await import(new URL('src/core/outpost.js', location.href).href); if (!g.towns.drycreek) O.grantOutpost(g, 'drycreek');
+    // the war wagon beaten: the town on wave 11 with its best 10 (rule 28), held so the shot stays still
+    D.setHold(g, t, true); t.bestWave = 10; t.wave = 11; t.t = Math.max(t.t, 300);
+    for (let i = 0; i < 16; i++) g.step();
+    if (!(g.shared.badges && g.shared.badges.got['boss:wagon'])) { window.__tipMiss = 'the war wagon badge'; return; }
+    delete g.shared.seen.badges; g.cardAt = null; CG.coach.wake();
+    for (let i = 0; i < 60 && CG.coach.current !== 'badges'; i++) await wait(100);
+    if (CG.coach.current !== 'badges') window.__tipMiss = 'the Badges card'; }],
+  ['badges-banner', async () => { const wait = ms => new Promise(r => setTimeout(r, ms));
+    const g = CG.game, t = g.town, D = await import(new URL('src/core/defense.js', location.href).href);
+    CG.coach.dismiss(); CG.coach.wake(false);
+    // wave 20, a boss wave, played to its end with its raiders off the road and none through
+    t.bestWave = 19; t.wave = 20; D.setHold(g, t, false); t.waves.phase = 'break'; t.waves.timer = 0;
+    if (!D.startWave(g, t)) { window.__tipMiss = 'wave 20 did not start'; return; }
+    t.waves.queue = []; t.waves.foes = []; t.waves.leaks = 0;
+    g.step(); D.setHold(g, t, true);
+    for (let i = 0; i < 30 && ![...document.querySelectorAll('.toast')].some(x => /New badge/.test(x.textContent)); i++) await wait(100);
+    const b = [...document.querySelectorAll('.toast')].find(x => /New badge/.test(x.textContent));
+    if (!b || !/^New badge\. Perfect boss wave\. You beat a boss wave with no raider getting through\.$/.test(b.textContent.trim())) window.__tipMiss = 'the badge banner (' + (b ? b.textContent : 'none') + ')'; }],
+  ['badges-menu', async () => { const wait = ms => new Promise(r => setTimeout(r, ms));
+    for (const x of document.querySelectorAll('.toast')) x.remove();
+    CG.play.openMenu(); await wait(500);
+    const list = document.getElementById('badgeList'), head = list && list.parentElement.querySelector('h3');
+    if (!list || !head || !/^Badges\s·\s4\sof\s19$/.test(head.textContent)) { window.__tipMiss = 'the Badges part of Menu (' + (head ? head.textContent : 'none') + ')'; return; }
+    // a tap on a chip not earned says what earns it, under the list (the chip on top where the tap lands)
+    const chip = list.querySelector('[data-badge="charter:ridge"]'); chip.scrollIntoView({ block: 'center' }); await wait(200);
+    const q = chip.getBoundingClientRect(), top = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+    if (top !== chip) { window.__tipMiss = 'the Iron Ridge charter chip is not on top'; return; }
+    chip.click(); await wait(200);
+    const how = document.getElementById('badgeHow');
+    if (!how || !/^Iron\sRidge\scharter\.\sNot\syet\.\sSign a charter in Iron\sRidge\.\sCharters open later in the game\.$/.test(how.textContent)) { window.__tipMiss = 'the chip line (' + (how ? how.textContent : 'none') + ')'; return; }
+    // and the line in view inside the sheet once tapped (second fresh-eyes read: in landscape it sat under the sheet's foot)
+    await wait(300); const sh = document.getElementById('sheet').getBoundingClientRect(), hq = how.getBoundingClientRect();
+    if (hq.top < sh.top || hq.bottom > sh.bottom) window.__tipMiss = 'the chip line is outside the sheet (' + Math.round(hq.top) + '-' + Math.round(hq.bottom) + ' in ' + Math.round(sh.top) + '-' + Math.round(sh.bottom) + ')'; }],
 ];
 // Radium Springs (M6b, Radium Springs part 1a): its map card in sight, founding it, its fissure, its buildings at a few
 // levels, the Tube Works card with its import and its power line, and the map with it open. A real late empire: the
@@ -884,7 +940,7 @@ const RADIUM = [
   }],
 ];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const ONLY = process.argv[3]; // optional: only this run (gulch, outpost, pioneer, ridge, falls, mesa, conv or radium)
+const ONLY = process.argv[3]; // optional: only this run (gulch, outpost, pioneer, badges, ridge, falls, mesa, conv or radium)
 
 fs.mkdirSync(dir, { recursive: true });
 const srv = await start(0), b = await chromium.launch(), wrote = [], errs = [];
@@ -1244,6 +1300,17 @@ try {
       for (let i = 0; i < 100 && !(await q.evaluate(() => !!(window.CG && CG.ready))); i++) await sleep(100);
       for (const [name, go] of PIONEER_SHOTS) {
         await q.evaluate(go); await sleep(1200);
+        if (process.env.SHOT_NAMES && !process.env.SHOT_NAMES.split(',').includes(name)) continue; // as in the Gulch run
+        const f = path.join(dir, `${name}-${size}.png`); await shot(q, f, size);
+      }
+      await q.close();
+    }
+    if (!ONLY || ONLY === 'badges') {
+      const q = await watch(await b.newPage({ viewport: { width, height } }), size);
+      await q.goto(srv.url + '?start=gulch');
+      for (let i = 0; i < 100 && !(await q.evaluate(() => !!(window.CG && CG.ready))); i++) await sleep(100);
+      for (const [name, go] of BADGE_SHOTS) {
+        await q.evaluate(go); await sleep(name === 'badges-banner' ? 300 : 1200);
         if (process.env.SHOT_NAMES && !process.env.SHOT_NAMES.split(',').includes(name)) continue; // as in the Gulch run
         const f = path.join(dir, `${name}-${size}.png`); await shot(q, f, size);
       }

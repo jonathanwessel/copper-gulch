@@ -2007,6 +2007,80 @@ async function run() {
     failed += bad.length ? 1 : 0;
   } finally { await bPi.close(); srvPi.close(); }
 
+  // Badges (M7, Juice and extras part 5): no Badges part on Menu before the first one; with every badge earned (the
+  // longest list, Pioneer too) the part is Menu's first, its count matches its chips, and every chip is whole inside the
+  // sheet with a gap to the next, at the narrowest phone turned both ways; a badge earned after the Badges card shows its
+  // banner (a real boss wave played to its end with no raider through).
+  const srvBd = await start(0), bBd = await chromium.launch();
+  try {
+    const bad = [];
+    for (const [width, height] of [[360, 780], [780, 360]]) {
+      const page = await bBd.newPage({ viewport: { width, height } }), errs = [];
+      page.on('pageerror', e => errs.push(e.message));
+      await page.goto(srvBd.url + '?coach=off&start=gulch'); await waitFor(page, () => window.CG && CG.ready);
+      await page.evaluate(() => { localStorage.clear(); const n = document.getElementById('newsOk'); if (n) n.click(); document.getElementById('play').click(); });
+      await waitFor(page, () => window.CG && CG.town && CG.town.frames > 3 && CG.play);
+      const none = await page.evaluate(async () => { CG.play.openMenu(); await new Promise(r => setTimeout(r, 300)); const x = !!document.getElementById('badgeList'); CG.play.sheets.close(); return x; });
+      if (none) bad.push(width + ': a Badges part with no badge earned');
+      const r = await page.evaluate(async () => {
+        const wait = ms => new Promise(r => setTimeout(r, ms)), B = await import(new URL('src/core/badges.js', location.href).href), Data = await import(new URL('src/data/badges.js', location.href).href);
+        const g = CG.game; for (const b of Data.BADGES) B.earnBadge(g, b.id, true);
+        CG.play.openMenu(); await wait(500);
+        const sh = document.getElementById('sheet'), list = document.getElementById('badgeList');
+        if (!list) return { miss: 'no Badges part' };
+        const head = list.parentElement.querySelector('h3').textContent, first = sh.querySelector('.sec') === list.parentElement;
+        const chips = [...list.querySelectorAll('.badge')], box = sh.getBoundingClientRect(), out = [], tight = [], cut = [];
+        for (const c of chips) {
+          const q = c.getBoundingClientRect();
+          if (q.left < box.left || q.right > box.right) out.push(c.dataset.badge);
+          // the text's own width against the chip's room (never scrollWidth, which rounds a cut away)
+          const rg = document.createRange(); rg.selectNodeContents(c); const tw = rg.getBoundingClientRect().width, cs = getComputedStyle(c);
+          if (tw > q.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2 + 0.5) cut.push(c.dataset.badge);
+          const nx = c.nextElementSibling; if (nx) { const p = nx.getBoundingClientRect(); if (Math.abs(p.top - q.top) < 2 && p.left - q.right < 4) tight.push(c.dataset.badge); }
+        }
+        return { head, first, n: chips.length, got: list.querySelectorAll('.badge.got').length, out, tight, cut };
+      });
+      if (r.miss) bad.push(width + ': ' + r.miss);
+      else {
+        if (!r.first) bad.push(width + ': Badges is not the first part of Menu');
+        if (r.head !== 'Badges · ' + r.got + ' of ' + r.n || r.n !== 20) bad.push(width + ': the heading "' + r.head + '" against ' + r.got + ' of ' + r.n + ' chips (want 20 with Pioneer)');
+        if (r.out.length) bad.push(width + ': chips past the sheet ' + r.out.join(' '));
+        if (r.cut.length) bad.push(width + ': chips whose name is cut ' + r.cut.join(' '));
+        if (r.tight.length) bad.push(width + ': chips with no gap to the next ' + r.tight.join(' '));
+      }
+      // a tap on a chip puts its line under the list, the chip proved on top where the tap lands, and the line in the sheet
+      const tap = await page.evaluate(async () => {
+        const list = document.getElementById('badgeList'), chip = list && list.querySelector('[data-badge="clean"]');
+        if (!chip) return 'no Perfect boss wave chip';
+        chip.scrollIntoView({ block: 'center' }); await new Promise(r => setTimeout(r, 200));
+        const q = chip.getBoundingClientRect(), top = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+        if (top !== chip) return 'the chip is under ' + (top ? top.className || top.tagName : 'nothing');
+        chip.click(); await new Promise(r => setTimeout(r, 150));
+        const how = document.getElementById('badgeHow'), sh = document.getElementById('sheet').getBoundingClientRect(), h = how.getBoundingClientRect();
+        if (how.textContent !== 'Perfect boss wave. You beat a boss wave with no raider getting through.') return 'the line read "' + how.textContent + '"';
+        if (h.left < sh.left || h.right > sh.right) return 'the line runs past the sheet';
+        return '';
+      });
+      if (tap) bad.push(width + ': ' + tap);
+      bad.push(...(await check(page)).map(b => width + ' badges: ' + b));
+      // the banner: the card seen, then a boss wave beaten with none through (the badge given back first)
+      const banner = await page.evaluate(async () => {
+        const wait = ms => new Promise(r => setTimeout(r, ms)), D = await import(new URL('src/core/defense.js', location.href).href);
+        const g = CG.game, t = g.town; CG.play.sheets.close(); delete g.shared.badges.got.clean; g.shared.seen.badges = true;
+        t.bestWave = 19; t.wave = 20; D.setHold(g, t, false); t.waves.phase = 'break'; t.waves.timer = 0;
+        if (!D.startWave(g, t)) return 'wave 20 did not start';
+        t.waves.queue = []; t.waves.foes = []; t.waves.leaks = 0; g.step(); D.setHold(g, t, true);
+        for (let i = 0; i < 30; i++) { const b = [...document.querySelectorAll('.toast')].find(x => /New badge/.test(x.textContent)); if (b) return b.textContent.trim(); await wait(100); }
+        return 'none';
+      });
+      if (banner !== 'New badge. Perfect boss wave. You beat a boss wave with no raider getting through.') bad.push(width + ': the banner read "' + banner + '"');
+      bad.push(...errs);
+      await page.close();
+    }
+    console.log('badges', bad.length ? 'FAIL ' + bad.join('; ') : 'ok');
+    failed += bad.length ? 1 : 0;
+  } finally { await bBd.close(); srvBd.close(); }
+
   // The phone home view frames the road (2026.11.26-4): in every town at the phone sizes, at least 95% of each lane
   // (from where its raiders come out) lies clear of the screen's left and right edges at home, so no raider walks half
   // off the screen. Seen red on 2026.11.26-3's camera: the Gulch 17% off the side, the Ridge 29%, Silver Falls 28%.

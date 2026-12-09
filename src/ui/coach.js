@@ -29,6 +29,7 @@ import { lawsCall } from '../core/laws.js';
 import { conventionOffered } from '../core/convention.js';
 import { legacyToPick } from '../core/legacy.js';
 import { pioneerHeld } from '../core/pioneer.js';
+import { badgeCount, firstBadgeLine, badgeDones } from '../core/badges.js';
 import { ordersOf } from '../core/orders.js';
 import { cardDue, playTime } from '../core/cards.js';
 
@@ -99,6 +100,9 @@ export function helper(town, game = null) {
     legacy: (game && game.shared.legacy && game.shared.legacy.held) || 0, // Legacy held, after a call
     legacyPick: game && game.shared.legacy ? legacyToPick(game) : 0, // Legacy pairs waiting for a pick (M7 part 2b)
     pioneer: game ? pioneerHeld(game) : 0, // deeds the old game's save gave this game (M7, Old-save bonus)
+    badges: game ? badgeCount(game) : 0, // badges earned (M7, Juice and extras part 5)
+    badgeFirst: game ? firstBadgeLine(game) : '', // the first one's line ("You beat the bandit wagon")
+    badgeDones: game ? badgeDones(game) : [], // what each one says, in the order they came
     lawsCall: !!game && lawsCall(game), // a pair of laws is open with no pick yet (M7, the top layer part 1)
     starved: Object.keys(town.starved || {}).find(id => town.level(id) > 0 && town.starved[id] === true) || null,
     // the first empty pad that is not a mortar pit, null when every one holds a tower

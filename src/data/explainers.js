@@ -15,7 +15,7 @@ import { BOOM } from '../core/market.js';
 import { DEEDS } from './perks.js';
 import { FOES, STAGE_AHEAD, JAM } from './foes.js';
 /* What a boss's card shows, the card its bar opens (src/ui/foe.js: health, armor, what it is weak to). */
-export const BOSS_CARD = 'Tap its bar at the top to see how hurt it is, its armor and what it is weak to.';
+export const BOSS_CARD ='Tap its bar at the top to see how hurt it is, its armor and what it is weak to.';
 export const EXPLAINERS = [
   // Dry Creek Outpost, where a new game starts
   {
@@ -442,6 +442,19 @@ export const EXPLAINERS = [
     text: 'You played the old Copper Gulch before, so this game starts with deeds. They give you more coins in every town. Tap your coins at the top and look for Deeds.',
     say: h => 'You played the old Copper Gulch before, so this game starts with ' + h.pioneer + (h.pioneer === 1 ? ' deed. It gives' : ' deeds. Together they give') + ' you ' + Math.round(DEEDS.income * h.pioneer * 100) + '% more coins in every town. Tap your coins at the top and look for Deeds.',
     when: h => h.pioneer > 0 && h.t > 2, at: () => ({ el: '#coins' }),
+  },
+  // badges (M7, Juice and extras part 5, src/core/badges.js): the first is the bandit wagon's at Dry Creek's wave 10,
+  // whose won card sends the player to the Gulch, so this card waits for a town and its first minutes' cards
+  {
+    id: 'badges', covers: ['system:badges'],
+    title: 'Badges',
+    // what a badge is, and that it stays (fresh-eyes read of the first badges build: "even when a town starts over" read
+    // as a warning to a player who never heard a town can start over, and "them all" beside one badge read as several)
+    // the second read: "2 badges so far" named none on the player's first badge card, and "keep them for good" read as a
+    // narrator, so the card names the first few and says how long they last
+    text: 'You earned a badge for something big you did. You keep your badges for the whole game. Tap Menu to see every badge.',
+    say: h => (h.badges === 1 ? h.badgeFirst + ' and earned a badge.' : h.badges <= 3 ? 'You earned ' + h.badges + ' badges. ' + h.badgeDones.slice(0, 3).join('. ') + '.' : 'You earned ' + h.badges + ' badges so far.') + ' You keep your badges for the whole game. Tap Menu to see every badge.',
+    when: h => h.badges > 0 && !h.outpost && h.t > 240, at: () => ({ el: '#menuBtn' }),
   },
   // Legacy perks (M7, the top layer part 2b): after the Your Legacy card, while a pair waits for a pick
   {

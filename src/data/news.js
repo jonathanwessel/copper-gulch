@@ -3,6 +3,14 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.08-9',
+    lines: [
+      'You now earn badges for big moments, like beating a boss, founding a town or signing a charter.',
+      'Tap Menu to see your badges. Tap one to see how you earn it. You keep them for the whole game.',
+      'The badges you already earned in this game are there too.',
+    ],
+  },
+  {
     v: '2026.12.08-8',
     lines: [
       'On the Perks sheet, Sign the charter now says how many deeds you get right beside it, and where they come from just under it.',

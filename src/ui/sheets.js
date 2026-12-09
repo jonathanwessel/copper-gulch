@@ -15,6 +15,8 @@ import { loadGame } from '../core/setup.js';
 import { SLOTS, activeSlot, slotSummary, importText, clearSave, backupSave } from './storage.js';
 import { conventionOffered, callConvention, legacyFor, legacyHeld, legacyMul, legacyDeedMul, nextLegacyDeeds } from '../core/convention.js';
 import { CONVENTION } from '../data/convention.js';
+import { badgeCount, badgeRows, badgeTally, badgeLine, badgeFirstOpen } from '../core/badges.js';
+import { BADGE } from '../data/badges.js';
 import { installButton } from './install.js';
 import { checkUpdates } from './update.js';
 import { GAME_VERSION } from '../version.js';
@@ -721,6 +723,31 @@ export function menuSheet(ctx) {
   const { game, view, toast, leave } = ctx;
   return body => {
     const sec = (name, ...kids) => { const s = el('div', 'sec'); s.append(el('h3', null, name), ...kids); body.append(s); return s; };
+
+    // Badges (M7, Juice and extras part 5, src/core/badges.js), first, from the first one earned: the Badges card sends the
+    // player here. Every group of the game, earned ones filled, the rest outlined; Pioneer only once earned.
+    // A tap on a chip says what earned it, or what earns it (fresh-eyes read of the first badges build: Charters and The
+    // Convention meant nothing to a new player, who could not tell how to get them); before a tap the line names the
+    // next one to go for.
+    if (game && badgeCount(game) > 0) {
+      const box = el('div', 'badges'), n = badgeTally(game), line = el('p', 'uses bhow'), name = el('b');
+      box.id = 'badgeList'; line.id = 'badgeHow';
+      const say = id => { const b = BADGE[id]; if (!b) return; name.textContent = (b.label || b.name) + '. '; line.replaceChildren(name, badgeLine(game, id)); for (const c of box.querySelectorAll('.badge')) c.setAttribute('aria-pressed', String(c.dataset.badge === id)); };
+      for (const gr of badgeRows(game)) {
+        const row = el('div', 'brow');
+        for (const b of gr.badges) {
+          const chip = el('button', 'badge' + (b.got ? ' got' : ''), b.name);
+          chip.type = 'button'; chip.dataset.badge = b.id; chip.setAttribute('aria-label', b.name + (b.got ? ', earned' : ', not yet'));
+          // the line comes into view with the tap (second fresh-eyes read: in landscape it sat under the sheet's foot)
+          chip.addEventListener('click', () => { say(b.id); line.scrollIntoView({ block: 'nearest' }); });
+          row.append(chip);
+        }
+        box.append(el('p', 'bgroup', gr.name), row);
+      }
+      box.append(line);
+      sec('Badges · ' + n.got + ' of ' + n.of, box);
+      say(badgeFirstOpen(game));
+    }
 
     // Graphics
     if (view && view.setQuality) {

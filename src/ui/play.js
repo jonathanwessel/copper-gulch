@@ -48,6 +48,8 @@ import { contractDone, contractMissed, capitalSheet, capitalReadyWords, newsToas
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 import { fmt, fmtDmg, fmtLive, sellsFor, perSecond, madeWords, oneOf, vaultCount, haveWords, modeState, darkGood } from './format.js';
 import { heart } from './heart.js';
+import { BADGE } from '../data/badges.js';
+import { badgeBanner } from '../core/badges.js';
 const cap = s => s[0].toUpperCase() + s.slice(1);
 /* Pixels the goal's tag stands above its building, on a stem, so its frame never covers the building it names. */
 const GOAL_LIFT = 18;
@@ -728,6 +730,9 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     game.bus.on('order:done', e => { if (!game.catching) toast(orderDone(e, e.town === town.id), 4000); }),
     game.bus.on('order:miss', e => { if (!game.catching && !e.gaveUp) toast(orderMissed(e, e.town === town.id), 5000); }),
     game.bus.on('arms:end', e => { if (e.town === town.id) toast('Your workers are back at work.', 2500); }),
+    // a new badge (M7, Juice and extras part 5): a short banner, once the Badges card has been seen; the ones before it
+    // are told by the card (the first two come together at Dry Creek's win, beside its won card: tools/badge-probe.js)
+    game.bus.on('badge', e => { if (!game.catching && BADGE[e.id] && (game.shared.seen || {}).badges) toast(badgeBanner(e.id), 3500, { kind: 'badge' }); }),
     // not over the open Research sheet, whose rows already show it (review of 2026.11.23-9)
     // an item that adds hearts says so, since the heart count at the top jumps (clarity fix 10, review: "hearts above 20 with no reason")
     game.bus.on('research:done', e => { if (e.town === town.id && sheets.current !== 'research') toast(researchDoneWords(town, e), 3000, { kind: 'here' }); }),

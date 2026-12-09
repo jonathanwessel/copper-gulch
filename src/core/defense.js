@@ -213,6 +213,8 @@ export function startWave(game, town, rush = 0) {
   // a called wave brings more raiders (RUSH.more): copies of its own, in order, so the random stream is untouched
   for (let i = 0, extra = Math.round(n * (wavesOf(town).rushMore ?? RUSH.more) * rush); i < extra; i++) q.push(q[i % n]);
   if (boss) q.push(boss);
+  // leaks: the raiders of this wave that got through, for the Perfect boss wave badge (src/core/badges.js)
+  ws.leaks = 0;
   ws.phase = 'wave'; ws.type = type; ws.queue = q; ws.size = q.length; ws.timer = 0; ws.age = 0; ws.gap = wavesOf(town).gap(w) * WAVE_TYPES[type].gap;
   game.bus.emit('wave:start', { town: town.id, wave: w, type, boss: bossWave(town, w) });
   return true;
@@ -440,7 +442,7 @@ export function fight(game, town, dt) {
     f.s += speedOf(f) * wavesOf(town).speed * (1 - slow) * dt;
     if (f.s >= laneOf(f).length && f.hp > 0) {
       const hp = FOES[f.kind].leak;
-      town.vault.hp -= hp; f.hp = 0; f.leaked = true;
+      town.vault.hp -= hp; f.hp = 0; f.leaked = true; ws.leaks = (ws.leaks || 0) + 1;
       if (FOES[f.kind].boss) ws.bossLeaked = true;
       game.bus.emit('leak', { town: town.id, foe: f.id, hp, boss: !!FOES[f.kind].boss });
     }
@@ -655,7 +657,8 @@ function waveEnd(game, town) {
   // a beaten wave mends the vault a little (GDD.md, Vault): a newcomer at a wall with a few hearts left climbs back
   // instead of spending every coin on towers while the vault never refills
   town.vault.hp = Math.min(town.vault.max, town.vault.hp + mendHits(town));
-  game.bus.emit('wave:clear', { town: town.id, wave: town.wave });
+  // clean: no raider of this wave got through (a wave saved before leaks were counted reads as not clean)
+  game.bus.emit('wave:clear', { town: town.id, wave: town.wave, clean: ws.leaks === 0, boss: bossWave(town, town.wave) });
   if (town.won) { Object.assign(ws, { phase: 'break', timer: Math.max(wavesOf(town).rest, (town.def.raid || 120) - (ws.age || 0)) }); return; } // light raids
   town.wave++;
   Object.assign(ws, { phase: 'break', timer: Math.max(wavesOf(town).rest, wavesOf(town).pace - (ws.age || 0)) });
@@ -709,7 +712,7 @@ function playRun(game, town, run) {
   ws.queue = []; ws.foes = []; ws.shells = []; ws.fires = [];
   for (const [t, what, x, boss] of run.ev) {
     if (what === 'k') { kill(game, town, { id: 0, kind: x }); continue; }
-    town.vault.hp -= x;
+    town.vault.hp -= x; ws.leaks = (ws.leaks || 0) + 1;
     if (boss) ws.bossLeaked = true;
     if (town.vault.hp <= 0) { fall(game, town, 'vault'); return t; }
   }

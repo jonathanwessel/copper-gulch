@@ -6,7 +6,7 @@
 import { GOALS } from '../data/goals.js';
 
 import { LAWS } from '../data/laws.js';
-export const SAVE_VERSION = 40;
+export const SAVE_VERSION = 41;
 
 /* MIGRATIONS[n] turns a version-n save into version n+1. Version 0 is the bare game object with no wrapper. */
 export const MIGRATIONS = {
@@ -323,6 +323,16 @@ export const MIGRATIONS = {
     g.shared = g.shared || {};
     g.shared.pioneer = { deeds: 0, ...(g.shared.pioneer || {}) };
     return { ...s, v: 40, game: g };
+  },
+  // v41: badges (M7, Juice and extras part 5, src/core/badges.js). No save before this version holds any. The badges its
+  // state already shows (bosses past, towns founded, charters signed, the Convention, Pioneer) are given when it loads,
+  // quietly, by the rule the game plays by (badges.load), so the migration keeps no second copy of that rule.
+  40: s => {
+    const g = s.game || {};
+    g.shared = g.shared || {};
+    const b = g.shared.badges = g.shared.badges || {};
+    b.got = b.got || {};
+    return { ...s, v: 41, game: g };
   },
 };
 

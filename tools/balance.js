@@ -28,6 +28,7 @@ import { RESEARCH as RESEARCH_DATA } from '../src/data/research.js';
 import { canHire, hireCost, hireForeman, setForeman, foremanWait, nextGain, wanted, importShort } from '../src/core/foremen.js';
 import { deedsFor, deedsHeld, signCharter, pickPerk, perkState } from '../src/core/charter.js';
 import { conventionOffered } from '../src/core/convention.js';
+import { checkBadges, badgesLeft } from '../src/core/badges.js';
 import { PERKS } from '../src/data/perks.js';
 import { FOES, WAVE_TYPES } from '../src/data/foes.js';
 import { TOWNS, TOWN_ORDER, laneDefs } from '../src/data/towns/index.js';
@@ -1345,7 +1346,10 @@ export function toRadium(seed, g, strategy, out, now, { log = null, saveMinutes 
       const left = Object.values(g2.towns).reduce((n, x) => n + itemsOf(x).reduce((m, id) => m + Math.max(0, RESEARCH_DATA[id].max - researchLevel(x, id)), 0), 0);
       const wave = x.bestWave, paid = signCharter(g2, x);
       if (!conventionOffered(g2)) throw new Error('the strip asked for a charter that did not bring the Convention: ' + x.id + ' paid ' + paid);
-      out.conv = { at: now(), wave, paid, left, town: x.id, deeds: deedsHeld(g2), coins: Math.round(g2.shared.purse.coins), all: Math.round(r.all || 0) };
+      // the badges the player has not earned at the offer, Pioneer left out (Juice and extras part 5: the active player
+      // earns every other one by now); read after a check, since the charter that brought the offer was this step
+      checkBadges(g2);
+      out.conv = { at: now(), wave, paid, left, town: x.id, deeds: deedsHeld(g2), coins: Math.round(g2.shared.purse.coins), all: Math.round(r.all || 0), badgesLeft: badgesLeft(g2) };
       out.convSnap = encode(g2, 0);
     }
     if (late && now() >= hour * 3600) {

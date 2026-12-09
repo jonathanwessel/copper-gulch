@@ -406,6 +406,17 @@ html.flat .tag { position: static; transform: none !important; }
 .coins { cursor: pointer; }
 .vaultbtn { display: inline-flex; flex-direction: row; justify-content: center; align-items: center; gap: 4px; min-height: 30px; padding: 0; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
 .uses { margin: 0; color: var(--muted); font-size: .9rem; }
+/* the Menu's badges (M7, Juice and extras part 5): earned ones filled copper with a medal mark (fresh-eyes read: an orange
+   outline alone read as selected), the rest dashed and dim; each is a button that puts its line under the list */
+.badges { display: grid; gap: 4px; }
+.badges .bgroup { margin: 4px 0 0; color: var(--muted); font-size: .8rem; }
+.badges .brow { display: flex; flex-wrap: wrap; gap: 6px; }
+.badge { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 3px 9px; font: inherit; font-size: .82rem; font-weight: 600; cursor: pointer; background: transparent; border: 2px dashed var(--bevel); color: var(--muted); }
+.badge.got { border-style: solid; border-color: var(--copper); color: var(--ink); background: var(--copper-lo); }
+.badge.got::before { content: ''; flex: none; width: 8px; height: 8px; background: var(--copper-hi); transform: rotate(45deg); }
+.badge[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 2px; } /* the chip the line below is about (third fresh-eyes read) */
+.badges .bhow { margin-top: 6px; }
+.badges .bhow b { color: var(--ink); }
 .warn { margin: 0; color: var(--bad); font-size: .9rem; }
 .pathnotes { display: grid; gap: 2px; } .pathnotes:empty { display: none; }
 /* a building a short line names, as a button that opens its card (Words theme 2 part 2b1): the line's own words and color, underlined, with a touch target round it */
