@@ -156,12 +156,16 @@ export function vaultCount(v) {
 export const haveWords = n => 'have ' + fmtLive(Math.max(0, n));
 /* A price over what you have, as every cost reads ("600 coins" over "have 10.0K", review of 2026.11.20-15: research
    and the Capital still wrote them on one line). Writes into a node as <b> and <small>, only when the words change. */
-export function priceOver(node, need, unit, have) {
-  const top = fmt(need) + ' ' + unit, low = haveWords(Math.floor(have)), sig = top + '|' + low;
+// note: a line right under the price, before what you have (Words theme 8: "10 without Capital Plans" under "have 8"
+// read apart from the price it changes)
+export function priceOver(node, need, unit, have, note = '') {
+  const top = fmt(need) + ' ' + unit, low = haveWords(Math.floor(have)), sig = top + '|' + low + '|' + note;
   if (node.dataset.p === sig) return;
   node.dataset.p = sig;
   const b = document.createElement('b'), s = document.createElement('small');
-  b.textContent = top; s.textContent = low; node.classList.add('pover'); node.replaceChildren(b, s);
+  b.textContent = top; s.textContent = low; node.classList.add('pover');
+  if (!note) { node.replaceChildren(b, s); return; }
+  const w = document.createElement('small'); w.className = 'without'; w.textContent = note; node.replaceChildren(b, w, s);
 }
 /* How long ago, from milliseconds: "just now", "5 min ago", "3 h ago", "2 days ago". */
 export function ago(ms) {

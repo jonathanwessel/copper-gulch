@@ -18,12 +18,12 @@ import { isOutpost } from '../core/economy.js';
 import { orderDone, orderMissed } from './sheets.js';
 import { airSheet, AIR_TITLE } from './air.js';
 import { createSheets, goodsSheet, menuSheet, researchSheet, perksSheet, foundSheet, placesSheet, autoSheet, armsSheet, clock, leftWord, armsClock, STOCK_LABEL, ARMS_NAME } from './sheets.js';
-import { charterOffered, perksToPick, deedsFor } from '../core/charter.js';
+import { charterOffered } from '../core/charter.js';
 import { researchOpen, labsRunning } from '../core/research.js';
 import { FOREMAN_LEVEL, SHARE, canHire, hasForeman, foremanOn, hireCost, hireForeman, setForeman, foremanWait } from '../core/foremen.js';
 import { autoOn, retryState } from '../core/automation.js';
 import { RESEARCH } from '../data/research.js';
-import { tabs, dots, look, lookGoods, lookPerks, stripGoods, stripFit, heldAfterLoss } from '../core/reveal.js';
+import { tabs, dots, look, lookGoods, lookPerks, stripGoods, stripFit } from '../core/reveal.js';
 /* How many chips the goods strip holds in two rows: its columns (the stylesheet's, or as many 84 px chips as fit beside
    a side card) times 2. */
 /* A phone turned sideways (the stylesheet's landscape max-height 500px): the strip keeps to one row there (review of
@@ -1177,8 +1177,9 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     armsBtn.hidden = !T.arms;
     paintArms();
     paintPlace();
-    // held after a loss, Resume waves is the one lit button (clarity fix 8f: Perks was gold beside it)
-    perksBtn.classList.toggle('on', !heldAfterLoss(town) && (perksToPick(game) > 0 || deedsFor(town) > 0));
+    // Perks has no on state, so it never wears the gold a switch that is on wears: its dot says a pick or a deed waits
+    // (Words theme 8: gold while its sheet was open in one scene and dark in another, and beside a goal naming it the gold
+    // read as the goal's mark; clarity fix 8f had already dimmed it beside Resume waves)
     if (cardAcc > .25 && openId) { cardAcc = 0; paintCard(false); }
     trimCard(); cardMore(); // five times a second, with the top bar
   }

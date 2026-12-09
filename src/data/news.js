@@ -3,6 +3,15 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.08-10',
+    lines: [
+      'The Perks button no longer turns gold. Its red dot shows when a perk or a deed waits for you.',
+      'The Convention on the Perks sheet now shows your deeds against the deeds you need for 1 more Legacy.',
+      'On the Capital card, each upgrade price now shows what it would cost without Capital Plans.',
+      'Capital Plans now shows one upgrade at its lower price, and how much Influence it saves in all.',
+    ],
+  },
+  {
     v: '2026.12.08-9',
     lines: [
       'You now earn badges for big moments, like beating a boss, founding a town or signing a charter.',

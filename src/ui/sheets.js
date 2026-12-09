@@ -31,7 +31,7 @@ import { isOutpost } from '../core/economy.js';
 import { TOWNS } from '../data/towns/index.js';
 import { canFound, foundTown, nextTowns, deedsOf, nodesHeld, foundRule } from '../core/empire.js';
 import { LEGACY_PERKS, LEGACY_PERK } from '../data/legacy.js';
-import { nodePrice, nodesTotal, nodesCount } from '../core/tree.js';
+import { nodePrice, nodesTotal, nodesCount, nodeExample } from '../core/tree.js';
 import { legacyState, pickLegacy, legacyDeedsPick, legacyPickDeeds, foundExample } from '../core/legacy.js';
 import { capitalNext, canFoundCapital } from '../core/capital.js';
 import { held, sellPrice } from '../core/stocks.js';
@@ -913,8 +913,11 @@ export function legacyExample(game, pairId, side) {
   // its form changed): the first upgrade's price and all of them together, with this side and without, from nodePrice
   if (x.nodeOff) {
     const mine = (game.shared.legacy && game.shared.legacy.picks) || {}, without = { ...mine, [pairId]: null }, withIt = { ...mine, [pairId]: side };
-    // the whole sum only (Words theme 7: "All 30" named no thing, and the first upgrade's rounded 7 against 10 read as 30%
-    // off, not 35%; the total keeps the share)
+    // one upgrade whose rounded price keeps the share exactly, then the total saved with no total beside it (Words theme
+    // 8: 588 against 900 is not 35%, and "the last 2 upgrades cost 65, not 100" read as a share on those two only), so it
+    // can be weighed against Old Favors' 150 Influence; else the whole sum (Words theme 7)
+    const s = nodeExample(game, withIt, without);
+    if (s) return 'So an upgrade priced at ' + s.without + ' Influence costs ' + s.with + '. All ' + s.count + ' upgrades together save you ' + s.saved + ' Influence.';
     return 'All the Capital' + String.fromCharCode(39) + 's upgrades together cost ' + nodesTotal(game, withIt) + ' Influence, not ' + nodesTotal(game, without) + '.';
   }
   return '';
@@ -924,7 +927,16 @@ export function legacyExample(game, pairId, side) {
 /* The heading over a pair that can be picked, on the deed and the Legacy perks alike (Words theme 6: "Pick one" over
    each pair read as one pick in all, with the pick note above it). */
 export const PAIR_PICK = 'Pick one of these two';
-export const LEGACY_PICK_NOTE = 'Picking costs no Legacy. You cannot change a pick until your next Convention.';
+/* What a Legacy pick costs and how long it stays, as two rows of the Legacy box, never a sentence (Words theme 8: "Picking
+   costs no Legacy. You cannot change a pick until your next Convention." read as prose about the interface). */
+// the reads of this box: "Picking costs / No Legacy" read as a broken sentence, and "A pick" alone as a noun with nothing
+// before it (or a pickaxe)
+export const LEGACY_PICK_ROWS = [['Picking a perk costs', 'Nothing'], ['A picked perk stays', 'Until your next Convention']];
+/* The Convention's row for the next Legacy, as have / need (Words theme 8: "At 50 deeds you get 1 more Legacy" read as
+   50 in all or 50 more, then "With 5 more deeds, calling gives you 5 Legacy" as one deed a Legacy, and "Get 5 more deeds"
+   as deeds the call pays, so after two wordings its form changed). [label, value] */
+export const legacyNextRow = game => ['Deeds for 1 more Legacy', deedsHeld(game) + ' / ' + nextLegacyDeeds(game)];
+const deedsHeld = game => (game.shared.charter && game.shared.charter.deeds) || 0;
 /* What an act pays, on the row of its button, the count inside the line (Words theme 7: "Sign now and get" ended its
    line with the deeds on the row below, read as the deeds held, the third read of it; one form for the charter and the
    Convention). */
@@ -960,8 +972,8 @@ export function perksSheet(ctx) {
       // the Legacy count is beside the button, so on a first call the row says only what it gives (never one fact twice)
       add(legacyAfterLabel(have), (have ? (pay + have) + ' Legacy · ' : '') + legacyMore(pay + have));
       add(LEGACY_DEEDS_ROW, legacyDeedsMore(pay + have));
-      const nx = el('p', 'uses', 'At ' + nextLegacyDeeds(game) + ' deeds you get 1 more Legacy.'); nx.id = 'legacyNext';
-      const s = sec('Convention · All your towns', el('p', 'uses', cw.reset), el('p', 'uses', cw.keep), el('p', 'uses', cw.legacy), r, rows, nx);
+      add(...legacyNextRow(game)).id = 'legacyNext';
+      const s = sec('Convention · All your towns', el('p', 'uses', cw.reset), el('p', 'uses', cw.keep), el('p', 'uses', cw.legacy), r, rows);
       s.id = 'conventionSec';
     }
     // in a life after a Convention the sheet opens in every place from the first minute, with only the Legacy perks until
@@ -997,7 +1009,9 @@ export function perksSheet(ctx) {
     const legacyLine = el('p', 'uses', legacyDeedWords(legacyHeld(game), legacyDeedsPick(game))); legacyLine.id = 'charterLegacy'; legacyLine.hidden = !legacyLine.textContent;
     // the button and what it pays first, so a phone shows them under the Convention's section too (Words theme 7); what
     // signing resets follows, and the second tap guards the button
-    sec('Charter', r, from, next, legacyLine, keepLine, shareLine, deedLine, now);
+    // the heading names its town (Words theme 8: under the Convention's "coins and deeds are gone", the Charter's "You keep
+    // your coins, your deeds" read as the same act)
+    sec('Charter · ' + town.def.name, r, from, next, legacyLine, keepLine, shareLine, deedLine, now);
     // the deeds held, and after signing
     const held = el('div', 'explain why'); held.id = 'deedsHeld';
     const have = rowOf(held), after = rowOf(held); after.r.id = 'deedsAfter';
@@ -1007,6 +1021,9 @@ export function perksSheet(ctx) {
     let sig = '';
     const paint = () => {
       { const s = charterShares(game, town); set(shareLine, s); if (shareLine.hidden !== !s) shareLine.hidden = !s; }
+      // the Legacy's deeds share is said once on the sheet (Words theme 8: this line and the Legacy box's Deeds from waves
+      // row said it twice): here only while the Convention's section hides that row
+      { const h = !legacyLine.textContent || !conventionOffered(game); if (legacyLine.hidden !== h) legacyLine.hidden = h; }
       const p = deedParts(town), n = nextDeed(town), c = game.shared.charter;
       // what signing pays is in Deeds, as the deeds now and after (review of 2026.11.19-12); this line only says when it opens
       // one line says when the next deed comes: the first one opens the button, a later one is worth waiting for (fresh-eyes read of clarity fix 9)
@@ -1061,8 +1078,10 @@ function legacySection(game, sec) {
   const box = el('div', 'goods perks'), rows = el('div', 'explain why'), line = el('div'), l = el('span', null, 'You have'), v = el('b');
   const dline = el('div'), dv = el('b');
   line.append(l, v); dline.append(el('span', null, LEGACY_DEEDS_ROW), dv); rows.append(line, dline);
-  const note = el('p', 'uses', LEGACY_PICK_NOTE); note.id = 'legacyNote';
-  const s = sec('Legacy · All your towns', rows, note, box); s.id = 'legacySec';
+  // what a pick costs and how long it stays, as rows of the same box (Words theme 8), while a pair is still to pick
+  const pickRows = LEGACY_PICK_ROWS.map(([a, b]) => { const x = el('div'); x.append(el('span', null, a), el('b', null, b)); rows.append(x); return x; });
+  rows.id = 'legacyRowsNow';
+  const s = sec('Legacy · All your towns', rows, box); s.id = 'legacySec';
   let sig = '';
   const paint = () => {
     const have = legacyHeld(game), t = have + ' Legacy · ' + legacyMore(have);
@@ -1071,7 +1090,10 @@ function legacySection(game, sec) {
     if (dv.textContent !== dt) dv.textContent = dt;
     // the Convention's section above says the Legacy held once it is offered again (never one fact twice on a card)
     const dup = conventionOffered(game);
-    if (rows.hidden !== dup) rows.hidden = dup;
+    for (const x of [line, dline]) if (x.hidden !== dup) x.hidden = dup;
+    const left = LEGACY_PERKS.some(p => { const st = legacyState(game, p.id); return st === 'open' || st === 'locked'; });
+    for (const x of pickRows) if (x.hidden !== !left) x.hidden = !left;
+    if (rows.hidden !== (dup && !left)) rows.hidden = dup && !left;
     // the towns founded too: Old Trails' example names the next town not yet founded
     const now = have + JSON.stringify((game.shared.legacy && game.shared.legacy.picks) || {}) + Object.keys(game.towns || {}).join();
     if (now === sig) return;

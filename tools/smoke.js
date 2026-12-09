@@ -1112,7 +1112,8 @@ async function run() {
         const wait = ms => new Promise(r => setTimeout(r, ms)), t = CG.game.town, btn = document.getElementById('perksBtn'), out = {};
         out.hiddenFirst = btn.hidden;
         const life = t.lifetime; t.lifetime = 9e4; await wait(600);
-        out.offered = CG.game.shared.charter.offered && !btn.hidden && btn.classList.contains('on');
+        // its dot, never the gold of a switch that is on (Words theme 8)
+        out.offered = CG.game.shared.charter.offered && !btn.hidden && btn.classList.contains('dot') && !btn.classList.contains('on');
         btn.click(); await wait(300);
         const sheet = document.getElementById('sheet');
         out.sheet = !sheet.hidden && sheet.dataset.id === 'perks' && /Signing\sgives\syou\s\d+\sdeeds?/.test(document.getElementById('signHead').textContent) && !document.getElementById('signCharter').disabled;
@@ -1920,7 +1921,7 @@ async function run() {
     }).catch(() => {});
     await sleep(800);
     if (!await waitFor(page, () => window.CG && CG.town && CG.town.frames > 5, 15000)) bad.push('the game did not come back after signing');
-    const after = await page.evaluate(() => { const g = CG.game, t = g.town; return { deeds: g.shared.charter.deeds, wave: t.wave, saw: t.level('saw'), coins: t.coins, perks: !document.getElementById('perksBtn').hidden, on: document.getElementById('perksBtn').classList.contains('on') }; });
+    const after = await page.evaluate(() => { const g = CG.game, t = g.town; return { deeds: g.shared.charter.deeds, wave: t.wave, saw: t.level('saw'), coins: t.coins, perks: !document.getElementById('perksBtn').hidden, on: document.getElementById('perksBtn').classList.contains('dot') }; });
     if (after.deeds !== 2 || after.wave !== 1 || after.saw || after.coins < 4e4) bad.push('signing did not start the town over with 2 deeds and the purse kept (' + JSON.stringify(after) + ')');
     if (!after.perks || !after.on) bad.push('the Perks button is not waiting for a pick');
     const pick = await page.evaluate(async () => {

@@ -38,6 +38,19 @@ export function nodeOff(game, picks = null) {
 export const nodePrice = (game, n, picks = null) => Math.max(1, Math.round(NODE_COST[n] * (1 - nodeOff(game, picks))));
 /* What every upgrade of every Capital building costs together with these picks (Capital Plans' worked example). */
 export const nodesTotal = (game, picks = null) => INSTITUTIONS.reduce((t, i) => t + i.nodes.reduce((u, _, n) => u + nodePrice(game, n, picks), 0), 0);
+/* Capital Plans' worked example (Words theme 8): the costliest single upgrade whose price with these picks and without
+   keeps the share off exactly (every price is rounded, so all 30 together read 588 against 900, not 585; PLAN.md rule 39),
+   and what all the upgrades together save, so the side can be weighed against a pot of Influence. { with, without, count,
+   saved }, or null when no upgrade keeps the share. */
+export function nodeExample(game, picks, without) {
+  const kept = 1 - nodeOff(game, picks), base = 1 - nodeOff(game, without);
+  let one = null;
+  for (let n = 0; n < NODE_COST.length; n++) {
+    const a = nodePrice(game, n, picks), b = nodePrice(game, n, without);
+    if (a !== b && Math.abs(a * base - b * kept) < 1e-6) one = { with: a, without: b };
+  }
+  return one && { ...one, count: nodesCount(), saved: nodesTotal(game, without) - nodesTotal(game, picks) };
+}
 /* How many upgrades the Capital's buildings have in all. */
 export const nodesCount = () => INSTITUTIONS.reduce((t, i) => t + i.nodes.length, 0);
 /* Influence the next upgrade of a branch costs, or null when every one is bought. */

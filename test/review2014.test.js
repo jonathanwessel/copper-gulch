@@ -38,7 +38,7 @@ test('a price comes first, with what you have under it', () => {
   assert.ok(play.includes("el('small', 'hv hn', haveWords(have))"));
   assert.ok(play.includes("pw.append(pc);")); // one price for the path and the level-20 fork, with no label since clarity fix 8be (test/words.test.js)
   assert.ok(sheets.includes("priceOver(x.price, need, 'coins', town.coins)")); // price over have since 2026.11.20-18
-  assert.ok(cap.includes('priceOver(small, need, unit, have)'));
+  assert.ok(cap.includes('priceOver(small, need, unit, have, note)'));
   assert.match(html, /\.costrow \.need \{ display: inline-flex; flex-direction: column;/);
   for (const s of ['have 400', 'Either path costs', '35 Influence · have 12']) assert.deepEqual(textIssues(s), [], s);
 });

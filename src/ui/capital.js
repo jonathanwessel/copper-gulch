@@ -9,7 +9,8 @@ import { CAPITAL_DEF, CAPITAL_ABOUT } from '../data/capital.js';
 import { INSTITUTIONS, boughtText, outpostWords } from '../data/institutions.js';
 import { isOutpost } from '../core/economy.js';
 import { capitalCalls } from '../core/map.js';
-import { treeOf, founded, nodesOf, nextNode, nodeCost, foundCost, foundBlock, nodeBlock, foundInstitution, buyNode, influenceFor, instShown, nodeOff } from '../core/tree.js';
+import { treeOf, founded, nodesOf, nextNode, nodeCost, foundCost, foundBlock, nodeBlock, foundInstitution, buyNode, influenceFor, instShown, nodeOff, nodePrice } from '../core/tree.js';
+import { LEGACY_PERKS } from '../data/legacy.js';
 import { stocksOpen, shareTowns, held, shareBonus, buyPrice, sellPrice, buyBlock, buyShare, sellShares, newsNow } from '../core/stocks.js';
 import { STOCKS, NEWS } from '../data/stocks.js';
 import { LAWS } from '../data/laws.js';
@@ -165,17 +166,22 @@ export function capitalPanel(game, { changed = () => {}, toast = () => {}, influ
 export const lostAsk = a => (a.got >= 1 ? 'Lose ' + fmt(Math.floor(a.got)) + ' sent?' : 'Tap again');
 
 /* "35 Influence" over "have 12", red when short. */
-function cost(small, have, need, unit) { priceOver(small, need, unit, have); // the price over what you have, as on every card (review of 2026.11.20-15)
+function cost(small, have, need, unit, note = '') { priceOver(small, need, unit, have, note); // the price over what you have, as on every card (review of 2026.11.20-15)
   small.classList.toggle('short', have + 1e-9 < need); }
 
 /* The Institutions tab: one row per institution. Not founded, what it does and Found. Founded, how many upgrades it has
    and the next one with Buy. */
-/* The Legacy's share off every upgrade, said where the prices are (bonuses never out of sight, M7 part 3c2), or '' with none. */
-export const plansWords = game => { const off = nodeOff(game); return off > 0 ? 'Capital Plans makes every upgrade cost ' + Math.round(off * 100) + '% less Influence.' : ''; };
+/* The price an upgrade would cost without the Legacy pick that takes a share off, under its price, naming the pick
+   ("10 without Capital Plans"), or '' with none (Words theme 8: a sentence over the tabs said the share and no price
+   showed it working; bonuses never out of sight, M7 part 3c2). n: the upgrade's place in its branch, from 0. */
+export function withoutWords(game, n) {
+  if (!(nodeOff(game) > 0)) return '';
+  const picks = (game.shared.legacy && game.shared.legacy.picks) || {};
+  const by = LEGACY_PERKS.map(p => picks[p.id] && p[picks[p.id]]).filter(x => x && x.nodeOff).map(x => x.name).join(' and ');
+  return '(' + fmt(nodePrice(game, n, {})) + ' without ' + by + ')';
+}
 function institutions(game, live, changed, toast) {
   const list = el('div', 'goods research');
-  const plans = plansWords(game);
-  if (plans) { const p = el('p', 'uses', plans); p.id = 'capPlans'; list.append(p); }
   const say = s => outpostWords(s, Object.values(game.towns).filter(isOutpost).map(t => t.def.short || t.def.name));
   for (const inst of INSTITUTIONS) {
     if (!instShown(game, inst.id)) continue; // the Stock Exchange shows once Thunder Mesa is founded
@@ -196,7 +202,7 @@ function institutions(game, live, changed, toast) {
         const b = el('button', 'btn small build', 'Upgrade'); b.dataset.node = inst.id; // Build, then Upgrade, as a town's buildings (review of 2026.11.20-8: Buy against Build)
         b.addEventListener('click', () => { if (buyNode(game, inst.id)) { toast(inst.name + ' upgraded. ' + say(node.about), 4000); changed(); } });
         row.append(txt, b);
-        live.push(() => { cost(small, game.shared.capital.influence, nodeCost(game, inst.id), 'Influence'); b.disabled = nodeBlock(game, inst.id) !== null; });
+        live.push(() => { cost(small, game.shared.capital.influence, nodeCost(game, inst.id), 'Influence', withoutWords(game, n)); small.dataset.without = inst.id; b.disabled = nodeBlock(game, inst.id) !== null; });
       }
     }
     list.append(row);

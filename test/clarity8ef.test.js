@@ -88,7 +88,8 @@ test('8f (2): the map card and the Vault sheet name the hits left the same way, 
   assert.ok(read('explain.js').includes("el('span', null, HITS_LEFT)"));
 });
 
-test('8f (4): the Perks glow waits while the town is held after a loss', () => {
+test('8f (4), Words theme 8: Perks never glows gold, so nothing beside Resume waves or a goal shines like a switch that is on', () => {
   const play = fs.readFileSync(new URL('../src/ui/play.js', import.meta.url), 'utf8');
-  assert.ok(play.includes("perksBtn.classList.toggle('on', !heldAfterLoss(town) &&"), 'one state with the dots');
+  assert.ok(!/perksBtn\.classList\.(toggle|add)\('on'/.test(play), 'Perks has no on state');
+  assert.ok(play.includes("perksBtn.classList.toggle('dot', D.perks)"), 'its dot says a pick or a deed waits');
 });

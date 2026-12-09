@@ -609,7 +609,10 @@ const CONV = [
     const gl = document.getElementById('goal'); if (!gl || gl.hidden || !/Tap Perks, then tap Call\sthe\sConvention/.test(gl.textContent)) window.__tipMiss = 'the call step (' + (gl ? gl.textContent.trim().slice(0, 60) : 'none') + ')'; }],
   ['conv-perks', async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); CG.play.openPerks(); await wait(500);
     const sec = document.getElementById('conventionSec'), b = document.getElementById('callConvention'), rows = document.getElementById('legacyRows');
-    if (!sec || !b || b.textContent !== 'Call the Convention' || !rows || !/Legacy\safter\scalling\s*100% more coins/.test(rows.textContent) || !/Calling\sgives\syou\s4\sLegacy/.test(sec.textContent) || /Call\snow/.test(sec.textContent) || !/At\s50\sdeeds/.test(sec.textContent)) { window.__tipMiss = 'the Convention section'; return; }
+    if (!sec || !b || b.textContent !== 'Call the Convention' || !rows || !/Legacy\safter\scalling\s*100% more coins/.test(rows.textContent) || !/Calling\sgives\syou\s4\sLegacy/.test(sec.textContent) || /Call\snow/.test(sec.textContent) || !/^Deeds\sfor\s1\smore\sLegacy4\d\s\/\s50$/.test(document.getElementById('legacyNext').textContent)) { window.__tipMiss = 'the Convention section (' + (document.getElementById('legacyNext') || {}).textContent + ')'; return; }
+    // Words theme 8: the Charter's heading names its town, and Perks never wears the gold of a switch that is on (printed, rule 31)
+    { const hs = [...document.querySelectorAll('#sheet .sec > h3')].map(h => h.textContent); if (!hs.includes('Charter · Radium Springs')) { window.__tipMiss = 'the Charter heading (' + hs.join(' / ') + ')'; return; } }
+    if (document.getElementById('perksBtn').classList.contains('on')) { window.__tipMiss = 'Perks is gold'; return; }
     // Words theme 7: the gray Sign the charter says why on its own row (on a phone its reason sat under the fold, under
     // the Convention's section): the reason beside the button everywhere, and whole in the sheet as it opens on a phone
     // (in landscape the Convention's section alone fills the short sheet, so the whole Charter section is a scroll away)
@@ -666,12 +669,12 @@ const CONV = [
     if (!sec || document.getElementById('signCharter') || !/You\shave\s*4 Legacy/.test(sec.textContent) || (sec.textContent.match(/Pick one/g) || []).length !== 2) { window.__tipMiss = 'the Legacy section (' + (sec ? sec.textContent.replace(/\s+/g, ' ').slice(0, 160) : 'none') + ')'; return; }
     // Words theme 5: Old Trails' worked example names the next town (Iron Ridge in a new life) and Land Claims the deeds
     // row's total, and one line says a pick costs no Legacy and stays (printed when found, rule 31)
-    const ex = document.querySelector('[data-example="trails:a"]'), ey = document.querySelector('[data-example="trails:b"]'), note = document.getElementById('legacyNote');
-    if (!ex || !/Start\sIron\sRidge\safter\swave\s10\sin\sCopper\sGulch,\snot\swave\s20/.test(ex.textContent) || !ey || !/With\syour\s4\sLegacy,\severy\s10\swaves\spast\swave\s33\spay\s4\sdeeds,\sor\s6\swith\sLand\sClaims/.test(ey.textContent) || !note || !/costs\sno\sLegacy/.test(note.textContent)) { window.__tipMiss = 'the worked examples (' + (ex ? ex.textContent : 'none') + ' / ' + (ey ? ey.textContent : 'none') + ' / ' + (note ? note.textContent : 'no note') + ')'; return; }
+    const ex = document.querySelector('[data-example="trails:a"]'), ey = document.querySelector('[data-example="trails:b"]'), note = document.getElementById('legacyRowsNow');
+    if (!ex || !/Start\sIron\sRidge\safter\swave\s10\sin\sCopper\sGulch,\snot\swave\s20/.test(ex.textContent) || !ey || !/With\syour\s4\sLegacy,\severy\s10\swaves\spast\swave\s33\spay\s4\sdeeds,\sor\s6\swith\sLand\sClaims/.test(ey.textContent) || !note || !/Picking\sa\sperk\scosts\s*Nothing/.test(note.textContent) || !/A\spicked\sperk\sstays\s*Until\syour\snext\sConvention/.test(note.textContent)) { window.__tipMiss = 'the worked examples (' + (ex ? ex.textContent : 'none') + ' / ' + (ey ? ey.textContent : 'none') + ' / ' + (note ? note.textContent : 'no note') + ')'; return; }
     // Words theme 6: Capital Plans' worked example (all its upgrades together, in Influence, since Words theme 7), and a heading that
     // says one pick in each pair (printed when found, rule 31)
     const ez = document.querySelector('[data-example="statehouse:a"]');
-    if (!ez || !/All\sthe\sCapital.s\supgrades\stogether\scost\s588\sInfluence,\snot\s900/.test(ez.textContent) || (sec.textContent.match(/Pick\sone\sof\sthese\stwo/g) || []).length !== 2) { window.__tipMiss = 'the Capital Plans example (' + (ez ? ez.textContent : 'none') + ')'; return; }
+    if (!ez || !/So\san\supgrade\spriced\sat\s60\sInfluence\scosts\s39\.\sAll\s30\supgrades\stogether\ssave\syou\s312\sInfluence\./.test(ez.textContent) || (sec.textContent.match(/Pick\sone\sof\sthese\stwo/g) || []).length !== 2) { window.__tipMiss = 'the Capital Plans example (' + (ez ? ez.textContent : 'none') + ')'; return; }
     const b = document.querySelector('[data-legacy-pick="trails:a"]'), q = b && b.getBoundingClientRect(), s = sh.getBoundingClientRect();
     if (!q || q.top < s.top || q.bottom > s.bottom || q.left < s.left || q.right > s.right) window.__tipMiss = 'the first Pick is not whole inside the sheet'; }],
   ['conv-legacy-confirm', async () => { const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -694,14 +697,17 @@ const CONV = [
     CG.openMap(); for (let i = 0; i < 60 && !(CG.mapui && CG.map && CG.map.frames > 10); i++) await wait(100);
     CG.flyTo('gulch'); for (let i = 0; i < 100 && !(!CG.map && CG.town && CG.game.active === 'gulch' && CG.town.frames > 3); i++) await wait(100);
     CG.coach.dismiss(); CG.coach.wake(false); CG.play.openPerks(); await wait(500);
-    const line = document.getElementById('charterLegacy'), sh = document.getElementById('sheet'), rows = sh && sh.querySelector('.charterline');
-    if (!line || line.hidden || !/Your Legacy gives you 100% more deeds from waves/.test(line.textContent)) { window.__tipMiss = 'the Charter Legacy line (' + (line ? line.textContent : 'none') + ')'; return; }
+    const cl = document.getElementById('charterLegacy'), sh = document.getElementById('sheet'), rows = sh && sh.querySelector('.charterline');
+    // Words theme 8: the deeds share is said once on the sheet, in the Legacy box (the Charter's line said it a second time)
+    const box = document.getElementById('legacyRowsNow'), line = box && [...box.children].find(x => /Deeds\sfrom\swaves/.test(x.textContent));
+    if (!cl || !cl.hidden || !line || line.hidden || !/100% more/.test(line.textContent) || [...sh.querySelectorAll('*')].filter(e => e.offsetParent && [...e.childNodes].some(n => n.nodeType === 3 && /100% more deeds|Deeds from waves/.test(n.textContent))).length !== 1) { window.__tipMiss = 'the deeds share once (' + (line ? line.textContent : 'none') + (cl && !cl.hidden ? ' and ' + cl.textContent : '') + ')'; return; }
+    { const hs = [...sh.querySelectorAll('.sec > h3')].map(h => h.textContent); if (!hs.includes('Charter · Copper Gulch')) { window.__tipMiss = 'the Charter heading (' + hs.join(' / ') + ')'; return; } }
     // Words theme 7: what signing pays on the button's row, and where it comes from on one line under it (printed, rule 31)
     const head = document.getElementById('signHead');
     if (!rows || !/^For\sbest\swave\s38\.$/.test(rows.textContent) || !head || !/^Signing\sgives\syou\s3\sdeeds$/.test(head.textContent)) { window.__tipMiss = 'the deed lines (' + (head ? head.textContent : 'none') + ' / ' + (rows ? rows.textContent : 'none') + ')'; return; }
     line.scrollIntoView({ block: 'center' }); await wait(300);
     const q = line.getBoundingClientRect(), s = sh.getBoundingClientRect();
-    if (q.top < s.top || q.bottom > s.bottom) window.__tipMiss = 'the Charter Legacy line is not inside the sheet'; }],
+    if (q.top < s.top || q.bottom > s.bottom) window.__tipMiss = 'the Legacy deeds row is not inside the sheet'; }],
   // Capital Plans (M7 part 3c2): picked with two taps in the new life, then the Capital built later in it (the Gulch at 38
   // from conv-charter, the Ridge at the Capital's wave 30 with its best the same, rule 28, a Market Board founded), and its
   // card's Buildings tab with the share off said above the prices and the first upgrade at its lower price
@@ -721,13 +727,14 @@ const CONV = [
     const oldMap = CG.map, oldUi = CG.mapui; CG.openMap(); for (let i = 0; i < 80 && !(CG.map && CG.map !== oldMap && CG.mapui !== oldUi && CG.map.frames > 5); i++) await wait(100); await wait(300);
     CG.mapui.openSite('capital'); for (let i = 0; i < 30 && !document.getElementById('capTabInst'); i++) await wait(100);
     const tab = document.getElementById('capTabInst'); if (!tab) { window.__tipMiss = 'no Buildings tab on the Capital card'; return; }
-    tab.click(); for (let i = 0; i < 30 && !document.getElementById('capPlans'); i++) await wait(100);
-    const line = document.getElementById('capPlans'), card = document.getElementById('mapCard'), up = card && card.querySelector('[data-node="market"]');
-    const off = Math.round(T.nodeOff(g) * 100), price = T.nodeCost(g, 'market');
-    if (!line || !new RegExp('Capital Plans makes every upgrade cost\\s' + off + '% less Influence').test(line.textContent)) { window.__tipMiss = 'the Capital Plans line (' + (line ? line.textContent : 'none') + ')'; return; }
+    tab.click(); for (let i = 0; i < 30 && !document.querySelector('[data-without="market"] .without'); i++) await wait(100);
+    // Words theme 8: no share sentence over the tabs, the price without Capital Plans under the upgrade's own (printed, rule 31)
+    const line = document.querySelector('[data-without="market"] .without'), card = document.getElementById('mapCard'), up = card && card.querySelector('[data-node="market"]');
+    const price = T.nodeCost(g, 'market'), base = T.nodePrice(g, T.nodesOf(g, 'market'), {});
+    if (!line || line.textContent !== '(' + base + ' without Capital Plans)' || /makes\severy\supgrade/.test(card.textContent)) { window.__tipMiss = 'the price without Capital Plans (' + (line ? line.textContent : 'none') + ')'; return; }
     if (!up || !(price < 10) || !new RegExp('(^|\\D)' + price + '\\sInfluence').test(up.closest('.option').textContent)) { window.__tipMiss = 'the first upgrade at its lower price ' + price + ' (' + (up ? up.closest('.option').textContent.replace(/\s+/g, ' ') : 'none') + ')'; return; }
     const q = line.getBoundingClientRect(), s = card.getBoundingClientRect();
-    if (q.top < s.top || q.bottom > s.bottom || q.left < s.left || q.right > s.right) window.__tipMiss = 'the Capital Plans line is not inside the card'; }],
+    if (q.top < s.top || q.bottom > s.bottom || q.left < s.left || q.right > s.right) window.__tipMiss = 'the price without Capital Plans is not inside the card'; }],
   // badges (Juice and extras part 5): the new life's Menu still lists the first life's badges, the bot's game's every badge
   // its state showed when it loaded (all but Perfect boss wave, which the bot's play before badges never told)
   ['conv-badges', async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); const g = CG.game;
