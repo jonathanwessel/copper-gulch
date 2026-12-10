@@ -1,4 +1,4 @@
-// node tools/perf.js [--dpr 2] [--throttle 4] [--seconds 6] [--tier low|med|high] [--town gulch|drycreek|ridge|falls|empire|falls-empire|mesa-empire|radium-empire|map] [--limit 33] [--pre "js run before the case"] [--eval "js run in the page first"] [--report "js read after"] [--profile] [--script ms] [--calls n]
+// node tools/perf.js [--dpr 2] [--throttle 4] [--seconds 6] [--tier low|med|high] [--town gulch|drycreek|ridge|falls|empire|falls-empire|mesa-empire|radium-empire|map] [--limit 33] [--pre "js run before the case"] [--eval "js run in the page first"] [--report "js read after"] [--profile] [--script ms] [--calls n] [--near]
 //   [--ab "on => js" [--each "js"] [--rounds 4]]: an A/B of one change inside one page (see AB below)
 //   [--at s] [--warm s]: the fight's moment, and the uncounted frames before the measure (1 s)
 // calls is the median frame's draw calls, callsMax the most in any frame (a shadow redraw), which --calls gates.
@@ -24,6 +24,7 @@ import { start } from './serve.js';
 import { chromium } from './cdp.js';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
+const NEAR = process.argv.includes('--near'); // the close look (Sharper part 2), see below
 // --at s: the game seconds a town case steps its wave before measuring (every case but the map)
 const AT = +arg('at', 3);
 // --warm s: frames drawn under the throttle before the measure, not counted (default 1)
@@ -184,6 +185,9 @@ try {
   // the fixed fight: the wave stepped to AT game seconds, (gameAt in the output proves the clock held while the case was built)
   if (FIXED) await p.evaluate(AT => { const g = CG.game; for (let k = 0; k < AT * 4; k++) Object.getPrototypeOf(g).advance.call(g, .25); }, AT);
   if (EVAL) await p.evaluate(EVAL);
+  // --near: the camera close on the town's middle, where the close look's props, crews and walkers draw (Sharper part
+  // 2); the case fails when the close look never came on. Its raiders may be off screen there, so smoothness is not read.
+  if (NEAR) await p.evaluate(() => { const r = CG.town.rig, c = CG.town.board.center; r.atHome = false; r.t.x = r.c.x = c.x; r.t.z = r.c.z = c.z; r.t.dist = r.c.dist = 8; });
   // --rise: a build goes up in its scaffold every 1.2 s through the measure (Juice part 1: the frame with a build going
   // up), each one placed as a real first build is (the merged mesh made again as it starts and as it settles)
   if (process.argv.includes('--rise')) await p.evaluate(() => {
@@ -234,7 +238,7 @@ try {
     // to 83 on one fixed Mesa fight (the perf headroom box, 2026-12-09: 23 of 336 frames redrew it, 71-83 calls there
     // and 57-70 on the rest). The --calls gate reads the most.
     const cs = calls.slice().sort((a, b) => a - b), callsMedian = cs[cs.length >> 1] ?? s.calls, callsMax = cs[cs.length - 1] ?? s.calls;
-    return { towns: Object.keys(CG.game.towns).length, inPlay: CG.game.active, frames: times.length, median: q(.5), script: script[script.length >> 1], p90: q(.9), fps: 1000 / q(.5), calls: callsMedian, callsMax, triangles: s.triangles, size: s.w + 'x' + s.h, tier: s.tier, foesAt, gameAt, foes: CG.game.town.waves.foes.length, smooth: { samples: jumps.length, medianJump: +jmed.toFixed(2), maxJump: +jmax.toFixed(2), stillFrames: +still.toFixed(2), worst } };
+    return { towns: Object.keys(CG.game.towns).length, inPlay: CG.game.active, frames: times.length, median: q(.5), script: script[script.length >> 1], p90: q(.9), fps: 1000 / q(.5), calls: callsMedian, callsMax, triangles: s.triangles, size: s.w + 'x' + s.h, tier: s.tier, foesAt, gameAt, foes: CG.game.town.waves.foes.length, near: CG.town ? CG.town.board.near : null, smooth: { samples: jumps.length, medianJump: +jmed.toFixed(2), maxJump: +jmax.toFixed(2), stillFrames: +still.toFixed(2), worst } };
   }, [SECONDS, WARM]);
   // --ab "on => js": flips the page between two states (on false, then true) in windows of --seconds, in the order
   // ABBA ABBA, and prints each side's median frame and script part. Runs one after another move about 1.5 ms with the
@@ -324,7 +328,7 @@ try {
 } finally { await b.close(); srv.close(); }
 out.startTier = startTier;
 // a pass needs the frame time, no automatic step-down below the tier the phone started at, and smooth motion
-const sm = out.smooth, jerky = TOWN === 'map' ? null : sm.samples < 20 ? 'too few frames with a raider on screen to judge smoothness'
+const sm = out.smooth, jerky = TOWN === 'map' || NEAR ? null : sm.samples < 20 ? 'too few frames with a raider on screen to judge smoothness'
   : sm.stillFrames > .3 ? `the raider stood still on ${Math.round(sm.stillFrames * 100)}% of frames (it moves in steps)`
   : sm.maxJump > 3 * sm.medianJump ? `a raider jumped ${sm.maxJump} px in one frame, over 3 times the median ${sm.medianJump} px` : null;
 const SCRIPT = +arg('script', 0); // --script ms: the median script part of a frame must stay under it too
@@ -334,9 +338,10 @@ const CALLS = +arg('calls', 0), manyCalls = CALLS && out.callsMax >= CALLS; // -
 // a fixed fight whose clock ran while the case was built starts later than AT plus the call's own step: a broken case
 const loose = FIXED && out.gameAt > AT + 1 ? `the clock ran while the case was built (game time ${out.gameAt} s at the measure, not ${AT})` : null;
 const fewRises = process.argv.includes('--rise') && !(out.rises >= 3);
-const ok = out && !fewRises && !loose && !errs.length && out.median <= LIMIT && !slowScript && !manyCalls && out.tier === startTier && !jerky;
+const farLook = NEAR && out.near !== true ? 'the close look never came on with the camera close' : null;
+const ok = out && !farLook && !fewRises && !loose && !errs.length && out.median <= LIMIT && !slowScript && !manyCalls && out.tier === startTier && !jerky;
 console.log(JSON.stringify({ ...out, median: +out.median.toFixed(1), script: +out.script.toFixed(1), p90: +out.p90.toFixed(1), fps: +out.fps.toFixed(1), dpr: DPR, throttle: THROTTLE }));
-console.log(ok ? 'ok' : fewRises ? 'FAIL only ' + out.rises + ' builds went up while it measured' : loose ? 'FAIL ' + loose : errs.length ? 'FAIL the page threw: ' + errs[0].split('\n').filter((l, i) => !i || /ERROR/.test(l)).slice(0, 6).join(' | ') : manyCalls ? `FAIL ${out.callsMax} draw calls in a frame, not fewer than ${CALLS}` : slowScript ? `FAIL the script part of a frame is ${out.script.toFixed(1)} ms, over ${SCRIPT} ms` : jerky ? 'FAIL not smooth: ' + jerky : out.tier !== startTier ? `FAIL frames were slow enough to step down from ${startTier} to ${out.tier}` : `FAIL median frame ${out.median.toFixed(1)} ms is over ${LIMIT} ms`);
+console.log(ok ? 'ok' : farLook ? 'FAIL ' + farLook : fewRises ? 'FAIL only ' + out.rises + ' builds went up while it measured' : loose ? 'FAIL ' + loose : errs.length ? 'FAIL the page threw: ' + errs[0].split('\n').filter((l, i) => !i || /ERROR/.test(l)).slice(0, 6).join(' | ') : manyCalls ? `FAIL ${out.callsMax} draw calls in a frame, not fewer than ${CALLS}` : slowScript ? `FAIL the script part of a frame is ${out.script.toFixed(1)} ms, over ${SCRIPT} ms` : jerky ? 'FAIL not smooth: ' + jerky : out.tier !== startTier ? `FAIL frames were slow enough to step down from ${startTier} to ${out.tier}` : `FAIL median frame ${out.median.toFixed(1)} ms is over ${LIMIT} ms`);
 // gates within 10% of their limit print "close", like the bots' gate margins (2026.11.21-3: the Silver Falls script
 // part sat at 9.5 ms against 10 and read 8.9-10.8 run to run, so a change that cost nothing seemed to break it)
 for (const [name, v, lim] of [['frame', out.median, LIMIT], ['script', out.script, SCRIPT], ['draw calls', out.callsMax, CALLS]]) if (lim && v <= lim && v > lim * .9) console.log(`close ${name} ${+v.toFixed(1)} against ${lim}`);

@@ -16,6 +16,7 @@ import { Life } from './life.js';
 import { waterCut, crossings, bridgePlan, RAMP } from './bridge-plan.js';
 import { Militia } from './militia.js';
 import { makeAirfield, AIRFIELD } from './air.js';
+import { Detail } from './detail.js';
 import '../assets/models/ridge.js'; // adds the Iron Ridge and Pine Hollow recipes to makeBuilding
 import '../assets/models/falls.js'; // and the Silver Falls and Sandy Bend ones
 import '../assets/models/mesa.js'; // and Thunder Mesa's
@@ -136,6 +137,8 @@ export class Board {
     this.group.add(this.life.group);
     // Call to arms: the workers by the road while they fight (src/render/militia.js), on every tier
     this.militia = new Militia(this, height); this.group.add(this.militia.group);
+    // the close-up detail (Sharper part 2): props, lamp posts and tower crews, drawn only while the camera is close
+    this.detail = new Detail(this); this.group.add(this.detail.group); this.near = false;
     this.vault = town.def.store === 'stockpile' ? makeStockpile() : makeVault(1); this.vault.position.set(B.vault[0], 0, B.vault[1]); this.vault.rotation.y = 0; this.group.add(this.vault);
     // the Airfield's site (Thunder Mesa): surveyed until it is built (setAir), with an invisible tap box over it
     this.air = null; this.airBuilt = null;
@@ -166,7 +169,10 @@ export class Board {
   }
 
   /* Make each plot's model match the town: rebuilt only when a plot's tier (or built/locked state) changes. */
-  sync() { const built = id => this.town.level(id) > 0; for (const id of Object.keys(this.def.plots)) this.place(id); this.blobs.sync(built); this.life.sync(built); if (this.mergeDirty) this.mergeBuildings(); }
+  sync() { const built = id => this.town.level(id) > 0; for (const id of Object.keys(this.def.plots)) this.place(id); this.blobs.sync(built); this.life.sync(built); if (this.mergeDirty) this.mergeBuildings(); if (this.lod !== 'low') this.detail.syncBuildings(); }
+  /* The close look (src/render/detail-plan.js, nearNow): the props and crews show, and the walkers wear their close
+     build (src/render/life.js). */
+  setNear(on) { on = !!on && this.lod !== 'low'; if (on === this.near) return; this.near = on; this.detail.setNear(on); this.life.near = on; }
   /* Draw every building's still parts as one mesh per material (about 3 draw calls for the whole town instead of 2 or 3
      a building, and the same again in the shadow map). Each building keeps its own model for taps (three's raycaster
      reads hidden meshes too) and for its moving parts, which stay their own meshes; only its still meshes stop drawing.
@@ -194,7 +200,10 @@ export class Board {
     const [x, z] = this.def.plots[id];
     // every model stays on its plot, clear of the pads beside it (review of 2026.11.21-2: the Logging Camp reached 1.09)
     const bx = new THREE.Box3().setFromObject(b.obj), reach = Math.max(-bx.min.x, bx.max.x, -bx.min.z, bx.max.z);
-    if (reach > FIT) { b.obj.scale.setScalar(FIT / reach); b.top *= FIT / reach; }
+    const fit = reach > FIT ? FIT / reach : 1;
+    if (reach > FIT) { b.obj.scale.setScalar(fit); b.top *= fit; }
+    // the model's reach from the plot's middle, for the close look's props (src/render/detail.js)
+    const box = { x0: bx.min.x * fit, x1: bx.max.x * fit, z0: bx.min.z * fit, z1: bx.max.z * fit };
     b.obj.position.set(x, 0, z);
     if (key === 'lock') b.obj.scale.setScalar(.85);
     b.obj.traverse(o => { o.userData.plot = id; if (o.isMesh) this.pickables.push(o); });
@@ -204,7 +213,7 @@ export class Board {
     this.group.add(b.obj);
     // its still meshes, drawn in the board's merged mesh (mergeBuildings)
     const still = []; b.obj.traverse(o => { if (o.isMesh && !moving.has(o)) still.push(o); });
-    this.bld[id] = { ...b, key, level, born: cur ? 0 : 1, still };
+    this.bld[id] = { ...b, key, level, born: cur ? 0 : 1, still, box };
     if (key !== 'lot' && key !== 'lock') this.rise.start(id, this.bld[id], true, this.dust);
     this.mergeDirty = true;
   }

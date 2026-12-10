@@ -16,6 +16,7 @@ import { pickTarget, pickFoe, pickWorker, hitPx, project } from './pick.js';
 import { Planes } from './air.js';
 import { airBuilt, planesOver } from '../core/air.js';
 import { calmMotion } from './motion.js';
+import { nearNow } from './detail-plan.js';
 
 const _a = new THREE.Vector3(), _wl = new THREE.Vector3();
 /* onZoomOut: the player zoomed out past the farthest view (opens the empire map); flyIn: dive in from above. */
@@ -159,7 +160,9 @@ export function startTownView(canvas, game, { onTap = () => {}, onFrame = () => 
     board.life.eye = v.cam.position;
     board.update(dt, t, id => !town.starved[id], rig.c, town.waves.foes.length > 0);
     const towers = stepped || !lastTowers ? town.towers.map(x => x.spot + x.kind + x.level + x.path + (x.fork || '')).join() : lastTowers;
-    if (towers !== lastTowers) { battle.sync(); lastTowers = towers; }
+    if (towers !== lastTowers) { battle.sync(); lastTowers = towers; board.detail.syncTowers(town.towers); }
+    // the close look shows while the camera is close (src/render/detail-plan.js); the low tier never draws it
+    board.setNear(nearNow(board.near, rig.c.dist, v.tier));
     if (stepped) board.setAir(airBuilt(game));
     planes.follow(rig.c.x, rig.c.z, dt); planes.zoom(rig.c.dist); planes.update(dt, planesOver(game, town));
     if (rig.leaning && (api.paused || calmMotion())) rig.settle(); // a pause (a tip card, the player's) or calm motion stops the lean where it is

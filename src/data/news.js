@@ -3,6 +3,14 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.10-6',
+    lines: [
+      'Pinch in close on a town. Each building now has a pile of what it makes, a barrel or crate, and a lamp post.',
+      'Up close, people walk with swinging arms and legs, and some carry a pick or a bucket.',
+      'Each tower has a worker beside it and a stack of the things it shoots.',
+    ],
+  },
+  {
     v: '2026.12.10-5',
     lines: [
       'To arms now shows the coins your town really sells in that time, so it matches the coins a second at the top.',

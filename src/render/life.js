@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { Kit, MAT } from './kit.js';
 import { WalkGrid, walkNodes, tumbleLane, blocker, seeded, birdSize } from './life-plan.js';
 import { makePath, pointAt } from '../core/path.js';
+import { limbSwing } from './detail-plan.js';
 
 // how many of each by graphics tier (the wagon is one); low keeps a few, so a weak phone still sees a town that lives
 export const LIFE = {
@@ -37,6 +38,37 @@ const person = () => geo(k => {
   k.box(0, .27, 0, .08, .08, .08, 'skin');                                                     // head
   k.cyl(0, .34, 0, .085, .015, 'bark', { seg: 8, ao: false }); k.cyl(0, .35, 0, .045, .045, 'bark', { seg: 8, ao: false }); // hat
 });
+/* The close build (Sharper part 2, src/render/detail-plan.js): a round head under a hat with a brim and a band, a belt,
+   a neckerchief, and arms and legs of their own that swing as the person walks; one in three carries a pick, one in
+   three a bucket. Each limb is built where it hangs, then moved so its shoulder or hip is the origin it turns about. */
+const SHOULDER = .265, HIP = .135, ARM_X = .085, LEG_X = .035;
+const limb = (make, px, py) => { const g = geo(make); g.translate(-px, -py, 0); return g; };
+const nearTorso = () => geo(k => {
+  k.box(0, .135, 0, .13, .135, .08, '#ffffff');      // shirt
+  k.box(0, .25, 0, .15, .025, .075, '#ffffff');      // shoulders
+});
+const nearHead = () => geo(k => {
+  k.box(0, .135, 0, .136, .022, .086, 'black', { ao: false }); k.box(0, .138, .044, .03, .016, .004, 'gold', { ao: false }); // belt and buckle
+  k.box(0, .262, .022, .06, .022, .03, 'paintR', { ao: false });                                                          // neckerchief
+  k.ball(0, .312, 0, .052, 'skin', { det: 1, ao: false });                                                                // head
+  // a brim of 0.1 hid the whole person from the game's camera, a walking hat (the first close shots)
+  k.cyl(0, .348, 0, .078, .012, 'bark', { seg: 10, ao: false }); k.cyl(0, .358, 0, .05, .052, 'bark', { seg: 10, r2: .043, ao: false }); // hat
+  k.cyl(0, .359, 0, .052, .012, 'black', { seg: 10, ao: false });                                                         // its band
+});
+const nearArm = () => limb(k => k.box(ARM_X, SHOULDER - .12, 0, .036, .12, .042, '#ffffff'), ARM_X, SHOULDER);
+const nearHand = () => limb(k => k.box(ARM_X, SHOULDER - .15, 0, .032, .032, .036, 'skin', { ao: false }), ARM_X, SHOULDER);
+const nearLeg = () => limb(k => { k.box(LEG_X, 0, 0, .05, HIP, .06, 'denim'); k.box(LEG_X, -.005, .008, .056, .03, .076, 'black', { ao: false }); }, LEG_X, HIP);
+// carried in the right hand: a pick hanging head down at the side, or a bucket. The first pick lay along the forearm,
+// pointing ahead, and read as a rifle (fresh-eyes read of the close shots), which in a game of raiders reads as one.
+const nearPick = () => limb(k => {
+  k.box(ARM_X, SHOULDER - .245, 0, .014, .1, .014, 'woodL', { ao: false });
+  // a dark head wider than the hand, so it reads as a pick, not a stick (second read of the close shots)
+  k.box(ARM_X, SHOULDER - .265, 0, .026, .032, .17, 'iron', { ao: false });
+}, ARM_X, SHOULDER);
+const nearBucket = () => limb(k => {
+  k.cyl(ARM_X, SHOULDER - .25, 0, .032, .06, 'tin', { r2: .04, seg: 8, ao: false });
+  k.torus(ARM_X, SHOULDER - .19, 0, .035, .004, 'iron', { ry: Math.PI / 2, ts: 8, ao: false });
+}, ARM_X, SHOULDER);
 const weedGeo = () => geo(k => {
   k.ball(0, 0, 0, .1, '#8a6438', { det: 1, ao: false });
   for (let i = 0; i < 6; i++) k.torus(0, 0, 0, .14 + (i % 3) * .015, .011, i % 2 ? '#b08850' : '#9a7444', { rx: i * 1.1, ry: i * .7, rs: 3, ts: 9, ao: false });
@@ -73,6 +105,7 @@ function wagonModel() {
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
 const HIDE = new THREE.Matrix4().makeScale(0, 0, 0);
+const _l = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
 
 export class Life {
   /* board: the Board; height(x, z): the ground there; roadY(x, z): how high the road stands (bridges). */
@@ -86,6 +119,19 @@ export class Life {
     this.body = mesh(person(), MAT.solid, MAXF);
     for (let i = 0; i < MAXF; i++) this.cloth.setColorAt(i, _c.set(SHIRTS[i % SHIRTS.length]));
     this.cloth.instanceColor.needsUpdate = true;
+    // the close build, drawn instead while the camera is close (this.near, set by the board): torso and arms take the
+    // shirt's color, the rest keep their own
+    this.near = false;
+    this.nTorso = mesh(nearTorso(), MAT.solid, MAXF); this.nTorso.name = 'life:folk-near';
+    this.nHead = mesh(nearHead(), MAT.solid, MAXF);
+    this.nArm = mesh(nearArm(), MAT.solid, MAXF * 2); this.nHand = mesh(nearHand(), MAT.solid, MAXF * 2);
+    this.nLeg = mesh(nearLeg(), MAT.solid, MAXF * 2);
+    this.nPick = mesh(nearPick(), MAT.solid, MAXF); this.nBucket = mesh(nearBucket(), MAT.solid, MAXF);
+    for (let i = 0; i < MAXF; i++) { this.nTorso.setColorAt(i, _c.set(SHIRTS[i % SHIRTS.length])); this.nArm.setColorAt(i * 2, _c); this.nArm.setColorAt(i * 2 + 1, _c); }
+    this.nTorso.instanceColor.needsUpdate = true; this.nArm.instanceColor.needsUpdate = true;
+    this.nearMeshes = [this.nTorso, this.nHead, this.nArm, this.nHand, this.nLeg, this.nPick, this.nBucket];
+    this.pairs = new Set([this.nArm, this.nHand, this.nLeg]); // two a person: left at 2i, right at 2i + 1
+    for (const m of this.nearMeshes) { m.visible = false; for (let i = 0; i < m.count; i++) m.setMatrixAt(i, HIDE); }
     this.weedM = mesh(weedGeo(), MAT.solid, MAXW); this.weedM.name = 'life:weeds';
     const birdMat = new THREE.MeshBasicMaterial({ color: '#2b2428', side: THREE.DoubleSide }); birdMat.userData.own = true;
     this.birdM = mesh(birdGeo(), birdMat, MAXB); this.birdM.name = 'life:birds';
@@ -129,6 +175,26 @@ export class Life {
     }
     return this.routes.get(k);
   }
+  /* Person i is indoors: hidden in both builds. */
+  hideFolk(i) {
+    this.cloth.setMatrixAt(i, HIDE); this.body.setMatrixAt(i, HIDE);
+    for (const m of this.nearMeshes) if (this.pairs.has(m)) { m.setMatrixAt(i * 2, HIDE); m.setMatrixAt(i * 2 + 1, HIDE); } else m.setMatrixAt(i, HIDE);
+  }
+  /* Person f in the close build, placed by M (where they stand, their turn and size): each limb swings about its
+     shoulder or hip with the walk's phase (limbSwing), and the tool follows the right hand. */
+  placeNear(f, M) {
+    // one swing a stride: the body bobs twice in it (|sin ph| in update), once on each foot
+    const i = f.i, w = limbSwing(f.ph);
+    this.nTorso.setMatrixAt(i, M); this.nHead.setMatrixAt(i, M);
+    const put = (mesh, j, x, y, a) => { _l.makeRotationX(a).setPosition(x, y, 0); _m2.multiplyMatrices(M, _l); mesh.setMatrixAt(j, _m2); };
+    put(this.nArm, i * 2, -ARM_X, SHOULDER, w.armL); put(this.nHand, i * 2, -ARM_X, SHOULDER, w.armL);
+    const armR = i % 3 === 0 ? w.armR * .4 : w.armR; // the hand with the pick swings less, and the pick with it
+    put(this.nArm, i * 2 + 1, ARM_X, SHOULDER, armR); put(this.nHand, i * 2 + 1, ARM_X, SHOULDER, armR);
+    put(this.nLeg, i * 2, -LEG_X, HIP, w.legL); put(this.nLeg, i * 2 + 1, LEG_X, HIP, w.legR);
+    // a pick-carrier holds the arm half still, so the pick does not windmill
+    if (i % 3 === 0) put(this.nPick, i, ARM_X, SHOULDER, armR); else this.nPick.setMatrixAt(i, HIDE);
+    if (i % 3 === 1) put(this.nBucket, i, ARM_X, SHOULDER, w.armR * .5); else this.nBucket.setMatrixAt(i, HIDE);
+  }
   walkOf(pts) { const p = makePath(pts); p.h = pts.map(([x, z]) => Math.max(-.05, this.height(x, z))); return p; }
 
   /* dt, t: seconds; fighting: a wave is on the road. */
@@ -145,10 +211,10 @@ export class Life {
     // a mesh draws only up to its last one out, and not at all when everyone is indoors (perf: an idle draw still costs)
     let lastF = -1, lastW = -1;
     for (const f of this.folk) {
-      if (f.i >= Math.min(n.folk, this.nodes.length + 1) || this.nodes.length < 2) { this.cloth.setMatrixAt(f.i, HIDE); this.body.setMatrixAt(f.i, HIDE); f.walk = null; continue; }
+      if (f.i >= Math.min(n.folk, this.nodes.length + 1) || this.nodes.length < 2) { this.hideFolk(f.i); f.walk = null; continue; }
       if (!f.walk) {
         f.wait -= dt;
-        if (f.wait > 0 || fighting) { this.cloth.setMatrixAt(f.i, HIDE); this.body.setMatrixAt(f.i, HIDE); continue; }
+        if (f.wait > 0 || fighting) { this.hideFolk(f.i); continue; }
         const from = (f.at && this.nodes.find(x => x.id === f.at)) || this.nodes[Math.floor(R() * this.nodes.length)];
         const to = this.nodes.filter(x => x !== from)[Math.floor(R() * (this.nodes.length - 1))];
         const w = to && this.route(from, to);
@@ -161,8 +227,8 @@ export class Life {
       if (fighting) f.out = Math.max(0, f.out - dt * 1.2);
       f.s += dt * f.speed * (fighting ? 2 : 1);
       const w = f.walk;
-      if (f.out <= 0) { f.at = f.to; f.walk = null; f.wait = 2 + R() * 4; this.cloth.setMatrixAt(f.i, HIDE); this.body.setMatrixAt(f.i, HIDE); continue; }
-      if (f.s >= w.length) { f.at = f.to; f.walk = null; f.wait = 2 + R() * 6; this.cloth.setMatrixAt(f.i, HIDE); this.body.setMatrixAt(f.i, HIDE); continue; }
+      if (f.out <= 0) { f.at = f.to; f.walk = null; f.wait = 2 + R() * 4; this.hideFolk(f.i); continue; }
+      if (f.s >= w.length) { f.at = f.to; f.walk = null; f.wait = 2 + R() * 6; this.hideFolk(f.i); continue; }
       let [x, z] = pointAt(w, f.s); const [x2, z2] = pointAt(w, Math.min(w.length, f.s + .2));
       // each keeps to their own side of the way, so two on one walk pass instead of standing in each other
       const L = Math.hypot(x2 - x, z2 - z) || 1, off = f.side * Math.min(1, f.s / .5, (w.length - f.s) / .5);
@@ -173,9 +239,12 @@ export class Life {
       const grow = Math.min(1, f.s / .3, (w.length - f.s) / .3, f.out) * SIZE; // in and out of the door
       f.ph += dt * f.speed * 22;
       _p.set(x, y + Math.abs(Math.sin(f.ph)) * .02, z); _e.set(0, f.yaw, Math.sin(f.ph) * .06); _q.setFromEuler(_e); _s.setScalar(Math.max(.001, grow));
-      _m.compose(_p, _q, _s); this.cloth.setMatrixAt(f.i, _m); this.body.setMatrixAt(f.i, _m); lastF = f.i;
+      _m.compose(_p, _q, _s); lastF = f.i;
+      if (this.near) this.placeNear(f, _m); else { this.cloth.setMatrixAt(f.i, _m); this.body.setMatrixAt(f.i, _m); }
     }
-    for (const m of [this.cloth, this.body]) { m.count = lastF + 1; m.visible = lastF >= 0; if (m.visible) m.instanceMatrix.needsUpdate = true; }
+    // the far build or the close one draws, never both; each mesh only up to the last person out
+    for (const m of [this.cloth, this.body]) { m.count = lastF + 1; m.visible = !this.near && lastF >= 0; if (m.visible) m.instanceMatrix.needsUpdate = true; }
+    for (const m of this.nearMeshes) { m.count = (lastF + 1) * (this.pairs.has(m) ? 2 : 1); m.visible = this.near && lastF >= 0; if (m.visible) m.instanceMatrix.needsUpdate = true; }
     // tumbleweeds: roll east with the wind in gusts, bouncing, then rest a while before the next
     this.weeds.forEach((w, i) => {
       if (i >= n.weeds) { this.weedM.setMatrixAt(i, HIDE); w.lane = null; return; }

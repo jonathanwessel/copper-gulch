@@ -242,6 +242,20 @@ async function run() {
         return { picked: B.pickables.some(o => own.has(o)) || (B.hits || []).some(o => own.has(o)), folk, wagon: L.wagon.obj.visible };
       });
       if (life.picked || (!life.folk && !life.wagon)) bad.push('the town life is missing or can be tapped: ' + JSON.stringify(life));
+      // the close look (Sharper part 2): pinched in close, the props and tower crews show and the walkers wear their close
+      // build; back at the home view none of it draws, and none of it can be tapped. A weak phone (low tier) never shows it.
+      const close = await page.evaluate(async () => {
+        const tv = CG.town, B = tv.board, r = tv.rig, c = B.center, D = B.detail, L = B.life;
+        const verts = o => { let n = 0; if (o) o.traverse(m => { if (m.isMesh) n += m.geometry.attributes.position.count; }); return n; };
+        r.atHome = false; r.t.x = c.x; r.t.z = c.z; r.t.dist = 8;
+        await new Promise(res => setTimeout(res, 1500));
+        const own = new Set(); D.group.traverse(o => own.add(o));
+        const near = { on: B.near, shown: D.group.visible, props: verts(D.props), farFolk: L.cloth.visible, picked: B.pickables.some(o => own.has(o)) || (B.hits || []).some(o => own.has(o)), dist: +r.c.dist.toFixed(1) };
+        r.reset(); await new Promise(res => setTimeout(res, 2000));
+        return { tier: tv.view.tier, near, home: { on: B.near, shown: D.group.visible, nearFolk: L.nTorso.visible, dist: +r.c.dist.toFixed(1) } };
+      });
+      if (close.tier === 'low' ? close.near.on : (!close.near.on || !close.near.shown || !(close.near.props > 0) || close.near.farFolk || close.near.picked)) bad.push('the close look is missing, can be tapped or draws the far walkers: ' + JSON.stringify(close));
+      if (close.home.on || close.home.shown || close.home.nearFolk) bad.push('the close look draws at the home view: ' + JSON.stringify(close));
       // the buildings' still parts draw as one merged mesh, rebuilt at a level mark, and every building still taps (part 3b)
       bad.push(...(await mergeCheck(page)).map(x => 'merged buildings: ' + x));
       // buildings that grow (M5b part 3): every building at every level mark builds, stands taller from level 50, and
