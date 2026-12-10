@@ -7,14 +7,16 @@
    - Keep trying the boss (opened with Auto-towers, owner 2026-11-17: "the town drops back and keeps playing, so
      Auto-towers can upgrade until it breaks through the gate"): after any loss, a boss that got through or a vault that
      fell, in play or away, the town never sits on hold. It plays the last wave it beat again and again, for its bounty,
-     until a tower has gone up a level (or a new one stands) since the loss, then tries the wave it lost again. One coin
+     until a tower has gone up a level (or a new one stands) since the loss, then tries the wave it lost again; at its
+     wall (the second loss in a row with no new best wave) it waits for WALL_UPS levels, as the player is asked. One coin
      loss per try, and every try meets stronger towers. Until 2026.11.22-2 it held its waves while it waited, and from
      about hour 3 of the idle run the Gulch sat on hold 45-60 minutes an hour and earned nothing (the idle Gulch wall).
    Each buys only when the price is at most AUTO.share of the coins on hand, so half the purse always stays.
    State: game.shared.auto[town id] = { towers, research, retry, wait, last, boss, raids, fell } where fell (optional,
    0 when missing) is the lowest wave lost since the last step (set from the 'breach' event), and raids (a won outpost
    only, optional, 0 when missing) is its breaches at the last raise (raidsHeld) and boss is the try in progress
-   { wave, power, at, tries, go } (power: the town's tower levels when it lost; go: auto:retry was sent for this try); it survives a charter (the switches are the
+   { wave, power, at, tries, go, need } (power: the town's tower levels when it lost; go: auto:retry was sent for this try;
+   need: the levels it waits for, retryNeed, missing in older saves for 1); it survives a charter (the switches are the
    player's settings). It keeps working out of play and while time away is caught up.
    Events: 'auto:set' { town, kind, on }, 'auto:tower' { town, spot, level }, 'auto:research' { town, id, level },
    'auto:retry' { town, wave, tries }.
@@ -23,7 +25,8 @@
 import { AUTO } from '../data/automation.js';
 import { PATH_LEVEL } from '../data/towers.js';
 import { founded } from './tree.js';
-import { forkNext, towerCost, canPay, upgradeTower, setHold, bossWave, wavesOf, lanesOf } from './defense.js';
+import { forkNext, towerCost, canPay, upgradeTower, setHold, bossWave, wavesOf, lanesOf, WALL } from './defense.js';
+import { WALL_UPS } from './goals.js';
 import { itemsOf, researchLevel, researchBlock, researchCost, startResearch } from './research.js';
 import { hasForeman, foremanOn, setForeman } from './foremen.js';
 import { armsOpen, armsBlock, callToArms } from './arms.js';
@@ -99,6 +102,16 @@ export const lostBoss = town => !!(town.waves && town.waves.autoHold && town.los
    plain wave (Evaluation 2, 2026-11-19: in the 24 h idle run the Gulch's vault fell on wave 26-33 while away on every
    seed, and the town sat on hold for the whole day while Auto-towers kept raising its towers). */
 export const lostTry = town => !!(town.waves && town.waves.autoHold && town.lost);
+/* The tower levels a try waits for, set at the loss: one after a first loss, and WALL_UPS at the town's wall (it lost
+   WALL times in a row with no new best wave, town.wall from fall in src/core/defense.js), the same count the strip asks
+   of a player there (Evaluation 3 fix 3f: "make 8 tower upgrades" on the wall's card beside Auto's "Tries again after a
+   tower goes up a level" read as two rules for one wall). */
+export const retryNeed = town => { const w = town.wall; return w && w.best === (town.bestWave || 0) && (w.n || 1) >= WALL ? WALL_UPS : 1; };
+/* A try's tower levels so far and the levels it waits for: [done, need], done never past need. */
+export function retryUps(game, town) {
+  const b = autoOf(game, town).boss, need = (b && b.need) || (lostTry(town) ? retryNeed(town) : 1);
+  return [b && !lostTry(town) ? Math.max(0, Math.min(need, towerPower(town) - b.power)) : 0, need];
+}
 /* The town in play just lost its boss and will try again by itself. */
 export const willRetry = (game, town) => autoOn(game, town, 'retry') && lostTry(town);
 /* Where a try stands: null (no try, or the switch is off), 'again' (playing the last wave it beat again until a tower
@@ -108,7 +121,7 @@ export function retryState(game, town) {
   if (!autoOn(game, town, 'retry') || town.won) return null;
   const a = autoOf(game, town).boss;
   if (!a && !lostTry(town)) return null;
-  if (a && !lostTry(town) && towerPower(town) > a.power) return 'climb';
+  if (a && !lostTry(town) && towerPower(town) >= a.power + (a.need || 1)) return 'climb';
   const b = towerBlock(game, town);
   return b === 'off' || b === 'none' || b === 'path' ? 'stuck' : 'again';
 }
@@ -121,14 +134,14 @@ function retry(game, town, a) {
   a.fell = 0;
   if (w) {
     const same = a.boss && a.boss.wave === w;
-    a.boss = { wave: w, power: towerPower(town), at: town.t, tries: same ? a.boss.tries + 1 : 1, go: false };
+    a.boss = { wave: w, power: towerPower(town), at: town.t, tries: same ? a.boss.tries + 1 : 1, go: false, need: retryNeed(town) };
     if (town.waves.autoHold) setHold(game, town, false); // it keeps playing: the wave before the lost one comes again
   }
   const b = a.boss, ws = town.waves;
   if (!b) return;
   if (town.wave > b.wave) { a.boss = null; return; } // beaten
   if (ws.phase !== 'break' || ws.hold || town.wave !== b.wave) return;
-  if (towerPower(town) <= b.power) town.wave = againWave(b); // no tower went up yet: the last wave it beat comes again
+  if (towerPower(town) < b.power + (b.need || 1)) town.wave = againWave(b); // not enough tower levels yet: the last wave it beat comes again
   else if (!b.go) { b.go = true; game.bus.emit('auto:retry', { town: town.id, wave: b.wave, tries: b.tries }); }
 }
 

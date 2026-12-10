@@ -10,7 +10,8 @@ import { foundTown } from '../src/core/empire.js';
 import { foundCapital } from '../src/core/capital.js';
 import { foundInstitution } from '../src/core/tree.js';
 import { setHold, wavesOf } from '../src/core/defense.js';
-import { autoOf, autoOpen, autoOn, setAuto, retryState, towerPower, towerEvery } from '../src/core/automation.js';
+import { autoOf, autoOpen, autoOn, setAuto, retryState, towerPower, towerEvery, retryNeed, retryUps } from '../src/core/automation.js';
+import { WALL_UPS } from '../src/core/goals.js';
 import { siteInfo } from '../src/core/map.js';
 import { lostCard, lostToast } from '../src/ui/lost.js';
 import { CAPITAL_DEF } from '../src/data/capital.js';
@@ -98,6 +99,30 @@ test('On, the town plays the wave before the lost one again until a tower goes u
   assert.equal(G.waves.hold, false);
   run(g, 10 * 60);
   assert.equal(breaches(ev).length, 2, 'still one loss per try');
+  // the second loss in a row is its wall: it waits for the 8 tower upgrades the strip asks of a player there
+  // (Evaluation 3 fix 3f: one level for Auto beside 8 for the player read as two rules for one wall)
+  assert.equal(a.boss.need, WALL_UPS);
+  assert.deepEqual(retryUps(g, G), [0, WALL_UPS]);
+  G.towers[0].level++;
+  assert.equal(retryState(g, G), 'stuck', 'one level is not enough at the wall');
+  assert.deepEqual(retryUps(g, G), [1, WALL_UPS]);
+  run(g, 5 * 60);
+  assert.equal(starts(ev, 10), 2, 'the boss does not come back after one level');
+  G.towers[0].level += WALL_UPS - 1;
+  assert.equal(retryState(g, G), 'climb');
+  assert.deepEqual(retryUps(g, G), [WALL_UPS, WALL_UPS]);
+  for (let i = 0; i < 4 * 60 * 4 && starts(ev, 10) < 3; i++) g.step(.25);
+  assert.equal(starts(ev, 10), 3, 'it met the boss again after 8 levels');
+});
+
+test('a new best wave starts the count again: the next loss waits for one level', () => {
+  const { g, G } = gulch('r2b', weak());
+  G.wall = { best: G.bestWave, n: 1 };
+  assert.equal(retryNeed(G), 1);
+  G.wall = { best: G.bestWave, n: 2 };
+  assert.equal(retryNeed(G), WALL_UPS);
+  G.wall = { best: G.bestWave - 1, n: 5 };
+  assert.equal(retryNeed(G), 1, 'a new best wave since those losses');
 });
 
 test('the words while it plays a wave again', () => {
@@ -201,6 +226,30 @@ test('On, a vault that fell on a plain wave while away plays the wave before it 
   assert.deepEqual(retryStat(g, G), { label: 'Back from wave 14', value: 'Upgrade a tower', sub: 'Then it tries wave 14 again' });
   G.towers[0].level++;
   assert.equal(retryStat(g, G), null, 'only while it plays back up');
+});
+
+test('at its wall every line counts the 8 tower upgrades the try waits for (Evaluation 3 fix 3f)', async () => {
+  const { fall } = await import('../src/core/defense.js');
+  const { retryStat, lostToast, lostCard, retryWaitWords, retryLine } = await import('../src/ui/lost.js');
+  const { g, G } = gulch('r13', weak());
+  G.wave = 14; G.bestWave = 13;
+  setAuto(g, G, 'retry', true); setAuto(g, G, 'towers', true);
+  autoOf(g, G).wait = 1e9;
+  fall(g, G, 'vault'); g.step(.25);
+  assert.equal(retryWaitWords(g, G), 'a tower goes up a level', 'a first loss waits for one level');
+  G.wave = 14; fall(g, G, 'vault');
+  // at the loss itself, before the try is set up
+  assert.equal(lostToast(G, false, g), 'The vault in Copper Gulch fell. It tries again after 8 tower upgrades.');
+  assert.equal(lostCard(G, g).lines[1], 'The war wagon comes back after 8 tower upgrades.');
+  g.step(.25);
+  assert.equal(retryState(g, G), 'again');
+  assert.equal(retryWaitWords(g, G), '8 tower upgrades');
+  assert.deepEqual(retryStat(g, G), { label: 'Back from wave 14', value: '0 / 8 upgrades', sub: 'Then it tries wave 14 again' });
+  G.towers[0].level += 3;
+  assert.equal(retryWaitWords(g, G), '5 more tower upgrades');
+  assert.equal(retryStat(g, G).value, '3 / 8 upgrades');
+  setAuto(g, G, 'towers', false);
+  assert.equal(retryLine(g, G), 'Play Copper Gulch and make 5 more tower upgrades. Then it fights wave 14 again.');
 });
 
 test('On, a vault that fell in play moves the try down, so a wave it cannot beat is not played in a loop', async () => {

@@ -120,7 +120,7 @@ export function audit() {
   const manifest = JSON.parse(read('manifest.webmanifest'));
   for (const i of manifest.icons) if (!fs.existsSync(path.join(root, i.src))) problems.push('manifest icon missing: ' + i.src);
   for (const m of read('index.html').matchAll(/(?:href|src)="([^"#:]+)"/g)) if (!fs.existsSync(path.join(root, m[1]))) problems.push('index.html links a missing file: ' + m[1]);
-  problems.push(...chainRules(), ...explainerRules(), ...mapRules(), ...textRules(), ...tapRules(), ...nameRules(), ...capRules(), ...modelRules(), ...swallowRules(), ...meterRules(), ...articleRules(), ...bufferRules(), ...memoRules(), ...toolRules());
+  problems.push(...versionRules(), ...chainRules(), ...explainerRules(), ...mapRules(), ...textRules(), ...tapRules(), ...nameRules(), ...capRules(), ...modelRules(), ...swallowRules(), ...meterRules(), ...articleRules(), ...bufferRules(), ...memoRules(), ...toolRules());
   return { problems, unlisted };
 }
 
@@ -180,6 +180,20 @@ export function toolRules(plan = fs.existsSync(path.join(root, 'PLAN.md')) ? rea
     for (const m of line.matchAll(/tools\/([A-Za-z0-9_-]+\.(?:js|mjs|html))/g)) if (!has('tools/' + m[1])) out.push('PLAN.md:' + (i + 1) + ' an open box names tools/' + m[1] + ', which does not exist');
   });
   return [...new Set(out)];
+}
+/* The version is stamped in three files at once (tools/bump-version.js): src/version.js (GAME_VERSION and GAME_NEWS),
+   sw.js (VERSION) and version.json (version and notes). 2026.12.10-8 stamped them by hand and left GAME_NEWS on the
+   last release's note, found only by a grep before the shots. Each file is given as its text. */
+export function versionRules(ver = read('src/version.js'), sw = read('sw.js'), json = read('version.json')) {
+  const out = [], v = (ver.match(/GAME_VERSION = '([^']+)'/) || [])[1], news = (ver.match(/GAME_NEWS = '([^']*)'/) || [])[1];
+  const s = (sw.match(/const VERSION = '([^']+)'/) || [])[1];
+  let j = null;
+  try { j = JSON.parse(json); } catch { out.push('version.json does not parse'); }
+  if (!v) out.push('src/version.js has no GAME_VERSION');
+  if (s !== v) out.push('sw.js VERSION ' + s + ' is not GAME_VERSION ' + v);
+  if (j && j.version !== v) out.push('version.json version ' + j.version + ' is not GAME_VERSION ' + v);
+  if (j && news !== undefined && j.notes !== news) out.push('version.json notes are not GAME_NEWS (stamp with tools/bump-version.js)');
+  return out;
 }
 export function swallowRules() {
   const out = [], code = /\/\/[^'"`]*; *(this\.|const |let |if \(|for \(|return\b|[a-zA-Z_]+\.[a-zA-Z_]+ *(=|\())/;

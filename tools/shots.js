@@ -455,6 +455,10 @@ const RIDGE = [
   // Keep trying the boss on, right after the war wagon got through: the sheet says what it waits for, then the map badge
   ['auto-retry', async () => { const A = await import('./src/core/automation.js'), G = CG.game.town; A.setAuto(CG.game, G, 'retry', true); if (!G.towers.length) G.towers.push({ spot: 0, kind: 'crossbow', level: 1, path: null, cd: 0, spent: 0, pulses: 0 }); for (const k of Object.keys(G.goods)) { G.goods[k] = Math.max(G.goods[k], 5000); G.sell[k] = false; } A.autoOf(CG.game, G).wait = 30; G.wave = 18; Object.assign(G.waves, { hold: true, autoHold: true, phase: 'break', timer: 0, queue: [], foes: [] }); G.lost = { why: 'boss', wave: 20, back: 18, coins: 900, at: G.t }; CG.play.sheets.close(); CG.play.openAuto(); }],
   ['map-retry', async () => { CG.play.sheets.close(); CG.openMap(); for (let i = 0; i < 40 && !(CG.map && CG.map.frames > 5); i++) await new Promise(r => setTimeout(r, 100)); CG.mapui.openSite('gulch'); }],
+  // Evaluation 3 fix 3f: the same try at the Gulch's wall (its second loss in a row with no new best wave) waits for the
+  // 8 tower upgrades the strip asks of a player there. Play sets the try's count from town.wall at the loss, so the
+  // scene sets both, and the try's levels from now (the last scene of its run, so nothing after it reads them).
+  ['map-retry-wall', async () => { const A = await import('./src/core/automation.js'), G = CG.game.towns.gulch, a = A.autoOf(CG.game, G); G.wall = { best: G.bestWave || 0, n: 2 }; if (a.boss) Object.assign(a.boss, { tries: 2, need: 8, power: A.towerPower(G) }); CG.mapui.openSite('gulch'); await new Promise(r => setTimeout(r, 400)); const b = document.querySelector('#mapRetry'); if (!b || !/\/\s8\supgrades/.test(b.textContent)) window.__tipMiss = 'the wall count on the map card (' + (b ? b.textContent : 'no retry box') + ')'; }],
 ];
 // Silver Falls: in sight on the map with its deeds rule, then founded: both entrances, the river with boats and the
 // bridges, the power card, the ironclad steamer, and Sandy Bend

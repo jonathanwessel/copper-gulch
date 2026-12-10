@@ -3,6 +3,14 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.10-8',
+    lines: [
+      'After two losses in a row, Auto now waits for 8 tower upgrades before it fights the boss again. That is the same 8 the goal asks of you.',
+      'The town card on the map counts them, like 3 / 8 upgrades.',
+      'When a vault falls, the town card now says it was rebuilt.',
+    ],
+  },
+  {
     v: '2026.12.10-7',
     lines: [
       'A building card now says what its two switches do together, like Keeps 32 for towers, sells the rest.',

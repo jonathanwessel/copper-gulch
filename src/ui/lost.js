@@ -3,22 +3,29 @@
    { why: 'vault' | 'boss', wave, back, coins }. */
 import { FOES } from '../data/foes.js';
 import { fmt } from './format.js';
-import { willRetry, retryState, autoOf } from '../core/automation.js';
+import { willRetry, retryState, autoOf, retryNeed, retryUps } from '../core/automation.js';
 import { bossWave, atWall, nextBoss } from '../core/defense.js';
 import { WALL_UPS, wallUpsDone } from '../core/goals.js';
 
 /* The upgrades a town at its wall still asks for, as the strip counts them (RESUME_WALL): "8 tower upgrades", "3 more
    tower upgrades" (clarity fix 8ai: "upgrade its towers 8 times" read as 8 upgrades or 8 each)
    (clarity fix 8g: the card said "Tap towers and upgrade them" while the strip right under it counted 0 / 8 upgrades). */
-export function wallUpsWords(town) {
-  const done = wallUpsDone(town), n = WALL_UPS - done;
-  return n <= 0 ? '' : n + (done ? ' more' : '') + (n === 1 ? ' tower upgrade' : ' tower upgrades');
-}
+export function wallUpsWords(town) { return upsWords(WALL_UPS - wallUpsDone(town), wallUpsDone(town)); }
+const upsWords = (n, done) => (n <= 0 ? '' : n + (done ? ' more' : '') + (n === 1 ? ' tower upgrade' : ' tower upgrades'));
 
 /* Keep trying the boss never holds: it climbs back to the wave before the one lost and plays there until a tower goes
    up a level. The line says what brings the boss back, with no wave number (review of 2026.11.23-7: "goes back up to
    wave 19 and stays there" was flagged a second time after its rewording, so by the twice-flagged rule it went). */
-const AGAIN = 'It tries again after a tower goes up a level.';
+/* What a try waits for (retryNeed, retryUps in src/core/automation.js): a tower going up a level after a first loss,
+   and at the town's wall the same count the strip asks of a player there, "8 tower upgrades" (Evaluation 3 fix 3f).
+   need: given at the loss itself, when the try is not set up yet. */
+function waitWords(game, town, need = null) {
+  const [done, n] = need ? [0, need] : retryUps(game, town);
+  return n <= 1 ? 'a tower goes up a level' : upsWords(n - done, done);
+}
+const again = (game, town) => 'It tries again after ' + waitWords(game, town, retryNeed(town)) + '.';
+/* The Auto sheet's line while a try waits: what it waits for, counted. */
+export const retryWaitWords = (game, town) => waitWords(game, town);
 
 /* The boss the town meets next (nextBoss): Thunder Mesa's war wagon at wave 10, its pirate airship after. */
 export const bossName = town => ((FOES[nextBoss(town)] || FOES.wagon).name).toLowerCase();
@@ -28,7 +35,7 @@ const storeOf = town => town.def.store || 'vault';
    Keep trying the boss on says it tries again by itself. */
 export function lostToast(town, here = false, game = null, onMap = false) {
   const l = town.lost || { why: 'vault', back: town.wave };
-  if (game && willRetry(game, town)) return (l.why === 'boss' ? 'The ' + bossName(town) + ' got through in ' + town.def.name + '.' : 'The ' + storeOf(town) + ' in ' + town.def.name + ' fell.') + ' ' + AGAIN;
+  if (game && willRetry(game, town)) return (l.why === 'boss' ? 'The ' + bossName(town) + ' got through in ' + town.def.name + '.' : 'The ' + storeOf(town) + ' in ' + town.def.name + ' fell.') + ' ' + again(game, town);
   if (here) return (l.why === 'boss' ? 'The ' + bossName(town) + ' got through while you were away.' : 'Your ' + storeOf(town) + ' fell while you were away.')
     + ' You dropped back to wave ' + l.back + '. Tap Resume waves when you are ready.';
   // which town and where to go, not what happened: the map card says that (review of 2026.11.20-15: one loss told three ways)
@@ -45,16 +52,17 @@ export function lostToast(town, here = false, game = null, onMap = false) {
    happened, and what to do. The waves are on hold until the player taps Resume waves or Call now. */
 export function lostCard(town, game = null) {
   const l = town.lost || { wave: town.wave, back: town.wave, coins: 0 };
-  const again = game && willRetry(game, town);
+  const retry = game && willRetry(game, town);
   // a fallen vault holds the town in play only at its wall (atWall: the second loss in a row with no new best wave)
   // a boss that gets in loses its wave with hits left, which the Vault sheet does not say, so the card says it once
   // (clarity fix 8k: "The war wagon got through." beside a vault that loses only at 0 hits left)
-  const what = l.why === 'boss' ? 'The ' + bossName(town) + ' got through. That loses the wave, even with hits left.' : 'Your ' + storeOf(town) + ' fell again.';
+  // the vault is whole again at once, so the card says so beside the wave bar's full Hits left (Evaluation 3 fix 3f)
+  const what = l.why === 'boss' ? 'The ' + bossName(town) + ' got through. That loses the wave, even with hits left.' : 'Your ' + storeOf(town) + ' fell again and was rebuilt.';
   return {
     title: 'Wave ' + l.wave + ' lost',
     lines: [what + ' You dropped back to wave ' + l.back + (l.coins > 0 ? ' and lost ' + fmt(l.coins) + ' coins.' : '.'),
       // what to do next is the goal strip's (clarity fix 8ac: the card said the strip's step again under it)
-      again ? 'The ' + bossName(town) + ' comes back after a tower goes up a level.' : 'Your waves are on hold.'],
+      retry ? 'The ' + bossName(town) + ' comes back after ' + waitWords(game, town, retryNeed(town)) + '.' : 'Your waves are on hold.'],
   };
 }
 /* The line on the town's map card while it tries its boss again (Keep trying the boss): playing the last wave it beat
@@ -63,7 +71,7 @@ export function retryLine(game, town) {
   const st = retryState(game, town), a = autoOf(game, town).boss, here = town.def.short || town.def.name;
   const w = a ? a.wave : (town.lost || {}).wave, what = w && !bossWave(town, w) ? 'wave ' + w : 'the ' + bossName(town);
   if (st === 'climb') return here + (what.startsWith('wave') ? ' fights ' + what + ' again.' : ' fights ' + what + ' again at wave ' + w + '.');
-  if (st === 'stuck') return 'Play ' + here + ' and upgrade a tower one level. Then it fights ' + what + ' again.';
+  if (st === 'stuck') { const [done, n] = retryUps(game, town); return 'Play ' + here + (n <= 1 ? ' and upgrade a tower one level.' : ' and make ' + upsWords(n - done, done) + '.') + ' Then it fights ' + what + ' again.'; }
   // the loss and what it does now (review of 2026.11.20-18: the line never said the town lost)
   // it keeps fighting meanwhile, so the line never reads as waiting beside Fighting (review of 2026.11.23-9)
   // it names Auto, whose switch does this, so a town beside it On hold after the same loss reads as the switch off,
@@ -85,11 +93,15 @@ export function retryStat(game, town) {
   // contradiction and did not say who tries or what to tap, so the value is what the player can tap, and the sub why;
   // the fresh-eyes read of the first build still saw "Lost wave 20" beside "Fighting wave 18" with nothing saying the
   // town went back (the fifth flag), so the label says it went back, and the sub names the wave
-  return w ? { label: 'Back from wave ' + w, value: 'Upgrade a tower', sub: 'Then it tries wave ' + w + ' again' } : null;
+  // at its wall the try waits for the strip's count, shown as the strip shows it (Evaluation 3 fix 3f)
+  const [done, n] = retryUps(game, town);
+  return w ? { label: 'Back from wave ' + w, value: n <= 1 ? 'Upgrade a tower' : done + ' / ' + n + ' upgrades', sub: 'Then it tries wave ' + w + ' again' } : null;
 }
 /* The warning line on the town's map card while its waves are on hold: what happened and the wave it went back to
    (review of 2026.11.20-4: "got through. The vault is full again." read as a contradiction). */
-const whatHappened = town => ((town.lost || {}).why === 'boss' ? 'The ' + bossName(town) + ' got through.' : 'The ' + storeOf(town) + ' fell.');
+// a fallen vault is whole again at once, so the line says so beside the card's full Hits left (Evaluation 3 fix 3f: "The
+// vault fell. Back to wave 18." beside "Hits left 16" did not say it was mended)
+const whatHappened = town => ((town.lost || {}).why === 'boss' ? 'The ' + bossName(town) + ' got through.' : 'The ' + storeOf(town) + ' fell and was rebuilt.');
 export function lostLine(town) {
   const l = town.lost || { why: 'vault' };
   // at its wall (lost twice with no new best wave between) it asks for upgrades first, as the strip there does

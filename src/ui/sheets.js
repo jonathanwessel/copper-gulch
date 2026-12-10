@@ -43,7 +43,7 @@ import { INSTITUTION, INSTITUTIONS } from '../data/institutions.js';
 import { AUTO } from '../data/automation.js';
 import { ARMS } from '../data/arms.js';
 import { armsBlock, armsLoss, callToArms, militia, armsWait } from '../core/arms.js';
-import { bossName } from './lost.js';
+import { bossName, retryWaitWords } from './lost.js';
 const upFirst = s => s[0].toUpperCase() + s.slice(1);
 import { ordersOf, takeOrder, giveUpOrder } from '../core/orders.js';
 import { ORDERS } from '../data/orders.js';
@@ -635,7 +635,7 @@ export function autoSheet(game, town, openResearch = null) {
       const rs = retryState(game, town), bw = a.boss ? a.boss.wave : 0;
       const yLine = !autoOpen(game, 'retry') ? 'Build the ' + INSTITUTION[AUTO.opens.retry].name + ' at the Capital first.'
         : !a.retry ? ''
-        : rs === 'again' ? 'Tries again after a tower goes up a level' // the reason (review of 2026.11.20-13: "On hold for now" gave none)
+        : rs === 'again' ? 'Tries again after ' + retryWaitWords(game, town) // the reason (review of 2026.11.20-13: "On hold for now" gave none); at its wall the strip's count (fix 3f)
         : rs === 'stuck' ? (a.towers ? 'Tries again once Auto-towers can upgrade' : 'Turn on Auto-towers, or upgrade a tower yourself')
         : rs === 'climb' ? 'Trying wave ' + bw + ' again' + (a.boss.tries > 1 ? ' · try ' + a.boss.tries : '')
         : 'Ready if a boss gets through';
