@@ -3,6 +3,14 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.09-1',
+    lines: [
+      'When a boss comes onto the road, the camera moves to show it for a moment. Its health bar slides in at the top.',
+      'Drag the map at any time and the camera stops moving on its own.',
+      'Menu has a new Motion setting. Pick Calm to keep the camera still when a boss comes.',
+    ],
+  },
+  {
     v: '2026.12.08-10',
     lines: [
       'The Perks button no longer turns gold. Its red dot shows when a perk or a deed waits for you.',

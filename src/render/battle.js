@@ -345,6 +345,10 @@ export class Battle {
       if (key === 'sky') u.lowK = Math.min(1, (u.lowK || 0) + (f.low ? dt * 1.2 : 0));
       u.obj.position.set(x, key === 'sky' ? this.skyY + (LOW_Y - this.skyY) * (u.lowK || 0) + Math.sin(t * 1.3 + u.phase * .1) * .06 : key === 'river' ? -.05 + Math.sin(t * 2.2 + u.phase) * .015 : this.river ? bridgeLift(polyDist(x, z, this.river).d) : 0, z);
       u.obj.rotation.y = Math.atan2(x2 - x, z2 - z); u.obj.visible = s >= this.hideS[f.lane || 0];
+      // a boss coming out of its entrance (Juice part 2): one first seen inside it tells the view once, as it comes out
+      // (every lane hides its raiders a little way in: 0.6, and 2.2 in the sky's clouds)
+      if (u.boss && u.out === undefined) u.out = !(s < this.hideS[f.lane || 0]);
+      if (u.boss && !u.out && u.obj.visible) { u.out = true; if (this.onBossOut) this.onBossOut(f.id); }
       // the steamer folds its stack back to pass under a bridge
       if (u.obj.userData.stack) { const want = key === 'river' && polyDist(x, z, this.roadPts).d < 1.3 ? -1.35 : 0, st = u.obj.userData.stack; st.rotation.x += (want - st.rotation.x) * Math.min(1, dt * 5); }
       const walk = f.frozenT > 0 ? 0 : (f.slowT > 0 ? .5 : 1), d = u.obj.userData;

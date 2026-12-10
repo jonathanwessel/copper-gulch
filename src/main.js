@@ -12,8 +12,11 @@ import { createAudio, soundsFor } from './audio/audio.js';
 import { moodOf } from './audio/tunes.js';
 import { createSpeech } from './audio/speech.js';
 import { bossWave } from './core/defense.js';
+import { paintMotion } from './render/motion.js';
 
 initInstall();
+// calm motion (src/render/motion.js): the page wears html.calm while it is on
+paintMotion();
 // music and sound (src/audio/): made on the first tap or key, silent while the app is hidden
 const audio = createAudio();
 for (const ev of ['pointerdown', 'keydown', 'touchend']) document.addEventListener(ev, () => audio.start(), { capture: true, passive: true });

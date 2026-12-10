@@ -51,9 +51,22 @@ const SCREENS = [
   ['boss-stage', async () => { const w = window.__boss; if (w) w.hp = w.max * .44; await new Promise(r => setTimeout(r, 900)); }],
   ['boss-card', async () => { const b = document.getElementById('bossBar'); if (b && !b.hidden) b.click(); await new Promise(r => setTimeout(r, 300)); }],
   ['boss-down', async () => { CG.play.close(); const w = window.__boss; if (w) w.hp = -1; for (let i = 0; i < 40 && !document.querySelector('#bossBar.gone'); i++) await new Promise(r => setTimeout(r, 30)); }],
+  // the boss's entrance (Juice part 2): a war wagon comes out of the canyon, the camera leans toward it and its bar is
+  // in. The shot waits for the lean at its height and fails when it never comes (rule 22)
+  ['boss-lean', async () => {
+    const t = CG.game.town, ws = t.waves, wait = ms => new Promise(r => setTimeout(r, ms));
+    CG.play.close(); await wait(1800); // the last wagon's bar has gone
+    for (let i = 0; i < 30 && ws.phase !== 'wave'; i++) { const c = document.getElementById('callWave'); if (c && !c.disabled) c.click(); await wait(100); }
+    const max = 48000, w = { id: ws.nextId++, kind: 'wagon', lane: 0, hp: max, max, s: .2, slow: 0, slowT: 0, frozenT: 0, poison: 0, poisonT: 0, rot: 0, eat: 0, brittle: 0 };
+    ws.foes.push(w); window.__leanBoss = w;
+    for (let i = 0; i < 150 && !(CG.town.leanState().k > .97); i++) await wait(20);
+    if (!(CG.town.leanState().k > .97)) window.__tipMiss = 'the camera lean toward the war wagon (' + JSON.stringify(CG.town.leanState().k) + ')';
+  }],
   // the workers called to arms (roadmap review 2026.11.22-9): a tap on a pair by the road opens their card
   ['workers', async () => {
     const t = CG.game.town, v = CG.town, wait = ms => new Promise(r => setTimeout(r, ms)), cv = document.getElementById('view');
+    // boss-lean's wagon leaves the road, and the camera is the scene's (the cleanup of the scene before, rule 22)
+    if (window.__leanBoss) { t.waves.foes = t.waves.foes.filter(f => f !== window.__leanBoss); window.__leanBoss = null; v.rig.settle(); }
     t.arms = { t: 30, cd: 300, clock: 0 }; await wait(800);
     const id = Object.keys(t.def.board.plots || {}).filter(k => t.level(k) > 0).find(k => { const q = v.projectWorker(k); return q && q.x > 30 && q.x < cv.clientWidth - 30 && q.y > 200 && q.y < cv.clientHeight - 260; });
     if (id) CG.play.openWorker(id); await wait(400);
@@ -164,6 +177,8 @@ const SCREENS = [
     CG.play.close(); CG.play.sheets.close(); CG.play.openGoods(); await wait(200); }],
   ['order-run', async () => { const wait = ms => new Promise(r => setTimeout(r, ms)), g = CG.game, t = g.town, st = g.shared.orders.towns[t.id]; st.active = { id: 3, good: 'ore', need: 240, got: 96, coins: 505, minutes: 4, time: 480, left: 377, rush: false, age: 0 }; CG.play.sheets.close(); CG.play.openGoods(); await wait(200); }],
   ['menu', () => { CG.play.openMenu(); }],
+  // the Motion row (Juice part 2), under the Menu's fold: scrolled into view, so a read sees it
+  ['menu-motion', async () => { const m = document.getElementById('motionSeg'); if (!m) { window.__tipMiss = 'the Motion row'; return; } m.scrollIntoView({ block: 'center' }); await new Promise(r => setTimeout(r, 200)); }],
   ['research', () => { const t = CG.game.town; t.flags['open:research'] = true; t.coins = 5000; t.research = { saws: 2 }; t.lab = { id: 'walls', left: 14, total: 20 }; CG.play.openResearch(); }],
   // the Perks sheet the first time: no deeds yet, the charter pays 1 for the coins earned here (clarity fix 9)
   ['perks-first', async () => { CG.play.sheets.close(); const g = CG.game, t = g.town; Object.assign(g.shared.charter, { deeds: 0, offered: true, perks: {} }); t.lifetime = Math.max(t.lifetime, 9e4); (await import(new URL('src/core/charter.js', location.href).href)).applyAll(g); CG.play.openPerks(); }],

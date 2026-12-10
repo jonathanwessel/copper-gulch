@@ -22,6 +22,7 @@ import { checkUpdates } from './update.js';
 import { GAME_VERSION } from '../version.js';
 import { setStock, RESERVE } from '../core/defense.js';
 import { setSwitch } from './switch.js';
+import { motion, setMotion } from '../render/motion.js';
 import { fmt, fmtLive, ago, goodsLine, levelsDone, priceNote, priceLabel, haveWords, priceOver, MODE_LINES, MODE_WORDS, modePic, modeState, boomClock, each } from './format.js';
 import { RESEARCH } from '../data/research.js';
 import { itemsOf, researchLevel, researchCost, researchTime, researchBlock, startResearch, queueResearch, researchOpen, labsRunning } from '../core/research.js';
@@ -760,6 +761,21 @@ export function menuSheet(ctx) {
       }
       paint();
       sec('Graphics', row, el('p', 'uses', 'Low runs smoothest. High looks best.'));
+    }
+
+    // Motion (Juice part 2): Calm keeps the camera still when a boss comes out; until one is picked, the device's own
+    // reduce motion setting decides (src/render/motion.js)
+    {
+      const row = el('div', 'seg'); row.id = 'motionSeg';
+      const paint = () => { for (const b of row.children) b.setAttribute('aria-pressed', String(b.dataset.m === motion())); };
+      for (const [k, name] of [['full', 'Full'], ['calm', 'Calm']]) {
+        const b = btn(name, 'btn small'); b.dataset.m = k;
+        b.addEventListener('click', () => { setMotion(k); paint(); });
+        row.append(b);
+      }
+      paint();
+      // both choices say what they do (fresh-eyes read of 2026.12.09-1: Full had no line)
+      sec('Motion', row, el('p', 'uses', 'Full moves the camera to show each boss. Calm keeps it still.'));
     }
 
     // Sound: the Music and Sound sliders, and Voice where the device has its own voice to read the explainer cards

@@ -172,6 +172,10 @@ html.no3d body { background: var(--bg); }
   background: var(--line); color: var(--ink); border: 2px solid var(--bad); box-shadow: 3px 3px 0 rgba(22, 15, 11, .5); font: inherit; font-size: .8rem; line-height: 1.15; text-align: left; cursor: pointer;
 }
 .bossbar[hidden] { display: none; }
+/* it slides in when a boss comes (Juice part 2): transform and opacity only, so nothing is laid out again */
+.bossbar.enter { animation: bossIn .3s ease-out; }
+@keyframes bossIn { from { transform: translateX(-28px); opacity: 0; } }
+html.calm *, html.calm *::before, html.calm *::after { animation: none !important; transition: none !important; }
 .bossbar .foepic { display: block; width: 28px; height: 28px; image-rendering: pixelated; }
 .bossbar .btext { display: grid; gap: 3px; min-width: 0; }
 .bossbar .brow { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 16px; } /* the stage picture is 16 px, so the bar keeps one height with it, before it and once the boss is down */

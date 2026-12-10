@@ -93,7 +93,11 @@ export function bossBar(town, { store = 'vault', onTap = () => {} } = {}) {
     }
     const label = [v.name, 'Health ' + v.health.text, v.armor && 'Armor ' + v.armor, v.stage].filter(Boolean).join('. ');
     if (bar.getAttribute('aria-label') !== label) bar.setAttribute('aria-label', label);
-    if (bar.hidden) bar.hidden = false;
+    // it slides in as it shows (Juice part 2), by transform and opacity only, so nothing else on the top bar moves; calm
+    // motion stops the animation (html.calm in index.html)
+    // (a hidden bar has no box, so showing it starts the animation afresh)
+    if (bar.hidden) { bar.hidden = false; bar.classList.add('enter'); }
   };
+  bar.addEventListener('animationend', () => bar.classList.remove('enter'));
   return { el: bar, update, get boss() { return f; } };
 }

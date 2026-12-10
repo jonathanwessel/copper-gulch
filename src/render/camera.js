@@ -13,6 +13,7 @@
    the selected thing, the camera slides it into the free part, and slides back when the card closes, unless the
    player has moved the map in between. */
 import { camRoom } from './cam-room.js';
+import { leanK, leanOut, leanPose, LEAN } from './lean-plan.js';
 import * as THREE from 'three';
 
 const _cam = new THREE.PerspectiveCamera(), _ray = new THREE.Raycaster(), _v2 = new THREE.Vector2(), _hit = new THREE.Vector3();
@@ -70,12 +71,47 @@ export class CameraRig {
     this.c = { ...this.home };      // where it is
     this.v = { x: 0, z: 0 };
     this.min = 6; this.max = 42;
+    // the boss's entrance (lean-plan.js): { get, age, p } while the camera leans toward a boss, the state drawn while it
+    // does, and how many leans have started (smoke)
+    this.leaning = null; this.drawn = { ...this.home }; this.leans = 0;
     this.bind();
   }
+  /* Lean toward a boss coming out of its entrance: get() gives its ground point { x, z } each frame, or null once it is
+     gone. Not while a card is open. False when it does not start. */
+  lean(get) {
+    if (this.view.cover) return false;
+    this.settle();
+    const p = get();
+    if (!p) return false;
+    // the free part's middle, between the top bar and the goods strip, as a ground offset from the camera's own middle:
+    // read once here, never in the frame (no layout in the frame loop)
+    const r = this.el.getBoundingClientRect(), H = r.height || innerHeight, W = r.width || innerWidth;
+    const lo = this.view.low && this.view.low.t > r.top + H * .4 ? this.view.low.t : r.top + H;
+    // (the camera looks at its own middle, so that point sits in the screen's middle)
+    const g = this.ground(r.left + W / 2, (r.top + Math.min(H * .45, this.view.top) + lo) / 2);
+    const m = g ? { x: g.x - this.c.x, z: g.z - this.c.z } : null;
+    this.leaning = { get, age: 0, p: { x: p.x, z: p.z }, m }; this.leans++;
+    // the room round the boss a selected thing gets (camRoom): the Gulch's canyon lies at the edge a pan reaches, and
+    // the first phone shots left the wagon under its bar (2026.12.09-1). It stays after a hand back, so a drag from
+    // the leaned view never snaps to the old edge; the home view (reset) or the next lean clears it
+    this.leanAt = { x: p.x, z: p.z };
+    return true;
+  }
+  /* How far the camera leans now (0 when it does not). */
+  leanNow() { return this.leaning ? leanK(this.leaning.age) : 0; }
+  /* Hand the camera back: the view stays where the lean has it, as the camera's own, and the lean stops. Anything else
+     that moves the camera calls it first, so nothing jumps. */
+  settle() {
+    if (!this.leaning) return;
+    const k = leanK(this.leaning.age);
+    if (k > 0) { leanPose(this.c, this.leaning.p, k, this.drawn, this.leaning.m); this.clamp(this.drawn); Object.assign(this.c, this.drawn); Object.assign(this.t, this.drawn); }
+    this.leaning = null;
+  }
   reset() {
+    this.settle();
     // ease back the short way round, however many turns the map has had
     this.c.yaw = this.home.yaw + Math.atan2(Math.sin(this.c.yaw - this.home.yaw), Math.cos(this.c.yaw - this.home.yaw));
-    Object.assign(this.t, this.home); this.flick = null; this.atHome = true; this.slid = null;
+    Object.assign(this.t, this.home); this.flick = null; this.atHome = true; this.slid = null; this.leanAt = null;
   }
   /* What the home view should show: a center and a width in world units. When it grows, the camera eases out to it. */
   frame(x, z, w, d) {
@@ -86,6 +122,7 @@ export class CameraRig {
   }
   /* What covers the board: top, the lower edge of the top bar; cover, the open card's box { l, t, r, b } or null. */
   setView(top, cover, low = null, beside = null) {
+    if (cover) this.settle(); // a card opened: the camera is the card's now
     this.view.cover = cover; this.view.low = low; // low: the goods strip's box at the bottom, or null
     // beside: { l, t } when the top bar's left column ends higher than its side column, the free board left of the side
     // column (l, its left edge) from t down (clarity fix 8v: a short phone's card rises beside the side column)
@@ -338,7 +375,8 @@ export class CameraRig {
   /* Slide the map so world point p lands on screen point (x, y) (client pixels): a tip card's spotlight whose pad sat
      under the top bar (clarity fix 10, review 10: the Mortar card's box lay on Hold waves, its pit hidden under it). */
   slideTo(p, x, y) {
-    const q = this.proj(this.t, p.x, p.y, p.z), g1 = this.ground(q.x, q.y, this.t), g2 = this.ground(x, y, this.t);
+    this.settle();
+    const q =this.proj(this.t, p.x, p.y, p.z), g1 = this.ground(q.x, q.y, this.t), g2 = this.ground(x, y, this.t);
     if (!g1 || !g2) return false;
     this.t.x += g1.x - g2.x; this.t.z += g1.z - g2.z;
     // off home, as after a pan: a refit (the top bar's height changing as the town opens) no longer puts it back
@@ -373,7 +411,7 @@ export class CameraRig {
     // while a card is open the view may also go as far round the selected thing (review of 2026.11.20-7: a pit at the
     // town's west edge could not slide clear of the screen's edge)
     // more room round a selection the farther the camera stepped back (camRoom, clarity fix 8ab)
-    const { lx, hx, lz, hz } = camRoom(cx, cz, r, this.keepAt, s.dist, this.home.dist);
+    const { lx, hx, lz, hz } = camRoom(cx, cz, r, this.keepAt || this.leanAt, s.dist, this.home.dist);
     s.x = Math.max(lx, Math.min(hx, s.x));
     s.z = Math.max(lz, Math.min(hz, s.z));
     s.dist = Math.max(this.min, Math.min(this.max, s.dist));
@@ -403,6 +441,7 @@ export class CameraRig {
     el.addEventListener('pointerdown', e => {
       pts.set(e.pointerId, [e.clientX, e.clientY]);
       try { el.setPointerCapture(e.pointerId); } catch (err) { /* synthetic events */ }
+      this.settle(); // a finger takes the camera back at once, from where the lean had it
       this.hold();
       if (pts.size === 1) this.pulled = false;
       if (pts.size === 1) down = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, moved: false, turn: e.button === 2 || e.shiftKey, vx: 0, vy: 0, t: performance.now(), g: this.ground(e.clientX, e.clientY) };
@@ -448,7 +487,7 @@ export class CameraRig {
     for (const ev of ['pointerup', 'pointercancel']) el.addEventListener(ev, up);
     el.addEventListener('contextmenu', e => e.preventDefault());
     el.addEventListener('wheel', e => { // zoom toward the pointer
-      e.preventDefault(); this.gestures++; this.atHome = false;
+      e.preventDefault(); this.settle(); this.gestures++; this.atHome = false;
       if (this.onZoomOut) { // three turns out at the farthest view open the map
         if (e.deltaY > 0 && this.c.dist >= this.max - .01) { if (++this.pull >= 3) { this.pull = 0; this.onZoomOut(); return; } } else this.pull = 0;
       }
@@ -468,6 +507,15 @@ export class CameraRig {
     this.clamp(this.t);
     const k = 1 - Math.pow(.0001, dt); // frame-rate independent easing
     for (const key of ['x', 'z', 'yaw', 'pitch', 'dist']) this.c[key] += (this.t[key] - this.c[key]) * k;
-    pose(this.cam, this.c);
+    const L = this.leaning;
+    if (L) {
+      L.age += Math.min(dt, .1);
+      // it follows the boss; once the boss is gone it eases home from where it is
+      const p = L.get();
+      if (p) { L.p.x = p.x; L.p.z = p.z; } else if (!L.lost) { L.lost = true; L.age = leanOut(L.age); }
+      if (L.age >= LEAN.t) this.leaning = null;
+    }
+    if (this.leaning) { leanPose(this.c, this.leaning.p, leanK(this.leaning.age), this.drawn, this.leaning.m); this.clamp(this.drawn); pose(this.cam, this.drawn); }
+    else pose(this.cam, this.c);
   }
 }

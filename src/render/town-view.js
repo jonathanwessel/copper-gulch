@@ -15,6 +15,7 @@ import { Selection } from './select.js';
 import { pickTarget, pickFoe, pickWorker, hitPx, project } from './pick.js';
 import { Planes } from './air.js';
 import { airBuilt, planesOver } from '../core/air.js';
+import { calmMotion } from './motion.js';
 
 const _a = new THREE.Vector3(), _wl = new THREE.Vector3();
 /* onZoomOut: the player zoomed out past the farthest view (opens the empire map); flyIn: dive in from above. */
@@ -44,6 +45,12 @@ export function startTownView(canvas, game, { onTap = () => {}, onFrame = () => 
     const moving = foe && (!wk || foe.px <= wk.px) ? { px: foe.px, out: { foe: foe.id } } : wk ? { px: wk.px, out: { worker: wk.id } } : null;
     onTap(moving && moving.px < hp ? moving.out : hit, x, y);
   } });
+  // the boss's entrance (Juice part 2): the camera leans toward a boss as it comes out, unless motion is calm, the game
+  // is paused or a card is open (the rig says no then)
+  battle.onBossOut = id => {
+    if (api.paused || calmMotion()) return;
+    rig.lean(() => { const u = battle.foes.get(id); return u && u.obj.visible ? u.obj.position : null; });
+  };
   let warmed = false, raf = 0, last = performance.now(), frames = 0, t = 0, lastLevels = '', lastTowers = '', lastStep = -1;
   /* The sun's shadow map is drawn only when something that casts a shadow changes: a building or tower built or
      raised, a tower head turning (at most every third frame), an entrance sinking as the camera turns, the graphics
@@ -126,6 +133,9 @@ export function startTownView(canvas, game, { onTap = () => {}, onFrame = () => 
     /* Stop drawing and free the GPU memory; lose: also let go of the GPU context (the canvas is being replaced). */
     /* Builds going up now (smoke): effects running, scaffolds standing, builds not yet placed. */
     riseState: () => board.rise.state(),
+    /* The boss's entrance (smoke): how far the camera leans now, how many leans have started, and the camera's own
+       state against the one drawn. */
+    leanState: () => ({ k: rig.leanNow(), on: !!rig.leaning, leans: rig.leans, own: { ...rig.c }, drawn: rig.leaning ? { ...rig.drawn } : { ...rig.c } }),
     stop(lose = false) { offBuild(); cancelAnimationFrame(raf); planes.dispose(); selection.dispose(); battle.dispose(); board.dispose(); v.dispose(); if (lose) v.renderer.forceContextLoss(); },
   };
   function frame(now) {
@@ -152,6 +162,7 @@ export function startTownView(canvas, game, { onTap = () => {}, onFrame = () => 
     if (towers !== lastTowers) { battle.sync(); lastTowers = towers; }
     if (stepped) board.setAir(airBuilt(game));
     planes.follow(rig.c.x, rig.c.z, dt); planes.zoom(rig.c.dist); planes.update(dt, planesOver(game, town));
+    if (rig.leaning && (api.paused || calmMotion())) rig.settle(); // a pause (a tip card, the player's) or calm motion stops the lean where it is
     rig.update(dt);
     battle.update(dt, t, v.cam, game.clock.alpha, game.stats.steps);
     selection.update(t);
