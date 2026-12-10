@@ -1138,7 +1138,7 @@ async function run() {
         out.lines = ['charterKeep', 'charterDeed'].every(id => { const e = document.getElementById(id); return e && e.offsetHeight > 0 && e.textContent.length > 20; }) && document.getElementById('deedsAfter').hidden === !CG.game.shared.charter.deeds;
         // Sign the charter whole in view without a scroll, above the scroll fade (clarity fix 8b: below the fold in landscape)
         { const bd = sheet.querySelector('.sheetbody'), sg = document.getElementById('signCharter'); bd.scrollTop = 0; await wait(80); const a = bd.getBoundingClientRect(), b = sg.getBoundingClientRect(); out.signInView = b.height > 20 && b.top >= a.top - 1 && b.bottom <= a.bottom - 6 && b.bottom <= innerHeight; if (!out.signInView) out.signAt = [Math.round(b.top), Math.round(b.bottom), Math.round(a.top), Math.round(a.bottom)].join(); }
-        out.pairs = [...document.querySelectorAll('#sheet .pair .pairhead')].filter(h => /^Needs/.test(h.textContent)).length === 1 && /Needs 1 deed/.test(sheet.textContent); // one locked pair at a time (review of 2026.11.20-10)
+        out.pairs = [...document.querySelectorAll('#sheet .pair .pairhead')].filter(h => /Needs\s/.test(h.textContent)).length === 1 && /Needs 1 deed/.test(sheet.textContent); // one locked pair at a time (review of 2026.11.20-10)
         t.lifetime = life;
         return out;
       });
@@ -1946,7 +1946,7 @@ async function run() {
       document.getElementById('perksBtn').click(); await wait(300);
       const go = document.querySelector('#sheet [data-perk="trade:a"]'); go.click(); await wait(100);
       const once = g.shared.charter.perks.trade; document.querySelector('#sheet [data-perk="trade:a"]').click(); await wait(400);
-      return { once: once === undefined, picked: g.shared.charter.perks.trade === 'a', counts: g.town.mods.factor('prod') > 1.19, shown: /Your perk/.test(document.getElementById('sheet').textContent), held: /You have\s*2 deeds/.test(document.getElementById('deedsHeld').textContent) };
+      return { once: once === undefined, picked: g.shared.charter.perks.trade === 'a', counts: g.town.mods.factor('prod') > 1.19, shown: /Your\sfirst\sdeed\sperk/.test(document.getElementById('sheet').textContent), held: /You have\s*2 deeds/.test(document.getElementById('deedsHeld').textContent) };
     });
     for (const [k, v] of Object.entries(pick)) if (!v) bad.push('perk pick: not ' + k);
     bad.push(...(await check(page)).map(b => 'charter: ' + b), ...errs);

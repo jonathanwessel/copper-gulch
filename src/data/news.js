@@ -3,6 +3,14 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.10-4',
+    lines: [
+      'The Convention part of Perks now shows two lists side by side. Gone has what starts over, and After calling has what you get and keep.',
+      'It also says every 10 deeds you hold give 1 Legacy, and how many more coins you make once your deeds come back.',
+      'Each pair of perks now says which perk of yours it is, like Your first Legacy perk, and Picked once you pick.',
+    ],
+  },
+  {
     v: '2026.12.10-3',
     lines: [
       'When the goal says to build on a lot, like the Sawmill lot, that empty lot now shows its name, so you can tell it from the others.',

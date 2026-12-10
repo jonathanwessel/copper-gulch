@@ -875,7 +875,7 @@ export const slotWords = (s, live) => (TOWN_NAMES[s.town] || 'Town') + ' · Wave
 
 /* The Charter's two plain lines on the Perks sheet (clarity fix 9): what signing takes and keeps, then what a deed does. */
 export const charterWords = name => ({
-  keep: name + ' starts over at wave 1 with no buildings, goods or research. You keep your coins, your deeds and your other towns.',
+  keep: name + ' starts over at wave 1 with no buildings, goods or research. Signing keeps your coins, your deeds and your other towns.',
   deed: 'Each deed gives you ' + Math.round(DEEDS.income * 100) + '% more coins in every town.',
 });
 /* What a charter does to the town's shares (Market depth part 3a), only while the player holds some: they sell first,
@@ -886,12 +886,34 @@ export const charterShares = (game, town) => {
 };
 /* The Convention's plain lines on the Perks sheet (M7, the top layer part 2a3): what calling it starts over and keeps,
    then what a Legacy does. */
+// Evaluation 3 fix 3d (REVIEW.md theme 3, 2026-12-10): the section read as a loss, since nothing said Legacy comes from
+// deeds and the gone list left out research, Influence, the Capital and the Airfield. After five words themes on these
+// lines its form changed (rule: a line that reads two ways after two rewordings): one line on where Legacy comes from,
+// then two lists side by side, Gone and You keep (conventionLists), the deeds' coins and the Legacy's in one unit.
 export const conventionWords = () => ({
-  reset: 'You start over in Dry Creek. Your other towns, coins, deeds, perks, laws and shares are gone.',
-  keep: 'You keep your Legacy forever. You get new deeds as you sign charters again.',
-  // the coins and the deeds from waves (M7 part 3b), each share from its own data
-  legacy: 'Each Legacy gives you ' + Math.round(CONVENTION.income * 100) + '% more coins in every town and ' + Math.round(CONVENTION.waveDeeds * 100) + '% more deeds from waves.',
+  reset: 'You start over in Dry Creek.',
+  source: 'Every ' + CONVENTION.perDeeds + ' deeds you hold give 1 Legacy, which you keep forever.',
+  // the coins and the deeds from waves (M7 part 3b), each share from its own data (the tip card says it; the sheet's
+  // You keep list gives the totals)
+  legacy: 'Each Legacy gives you ' + Math.round(CONVENTION.income * 100) + '% more coins in all your towns and ' + Math.round(CONVENTION.waveDeeds * 100) + '% more deeds from waves.',
 });
+/* The Convention's two lists (fix 3d): every big thing a call resets (callConvention keeps only the Legacy, badges,
+   stats, the cards seen and the settings, GDD.md), and what it keeps, the Legacy as its totals after the call and the
+   Legacy perk pairs it opens. The deeds' coins and the Legacy's coins are in one unit, so the trade can be weighed. */
+export function conventionLists(game) {
+  const deeds = deedsHeld(game), total = legacyHeld(game) + legacyFor(game);
+  const perks = LEGACY_PERKS.filter(p => p.need <= total).length;
+  return {
+    gone: [deeds + (deeds === 1 ? ' deed' : ' deeds') + ' · ' + Math.round(DEEDS.income * 100 * deeds) + '% more coins', 'Every town and outpost', 'Coins and Influence', 'Research, laws and shares', 'The Capital and the Airfield', 'Your deed perks'],
+    // the read of this box's shots: 1125% gone against 100% kept read as a pure loss, with nothing on what comes back
+    again: deeds > 0 ? 'With ' + deeds + ' deeds again, you make ' + Math.round((legacyMul(total) / legacyMul(legacyHeld(game)) - 1) * 100) + '% more coins than now.' : '',
+    keep: [total + ' Legacy · ' + legacyMore(total), legacyDeedsMore(total) + ' deeds from waves', ...(perks ? [perks + (perks === 1 ? ' Legacy perk' : ' Legacy perks') + ' to pick'] : []), 'Badges and stats', 'Settings'],
+  };
+}
+/* A pair's heading names which perk of yours it is (fix 3d: "Your perk Old Trails" over "Pick one of these two" read as
+   a swap of the first for one of the next two). i: the pair's place in its list; need: the locked pair's need. */
+const ORDINAL = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth'];
+export const pairHead = (i, st, need = '', kind = 'deed') => 'Your ' + ORDINAL[i] + ' ' + kind + ' perk' + (st === 'locked' ? ' · Needs ' + need : st === 'open' ? ' · ' + PAIR_PICK : ' · Picked');
 /* The charter section's Legacy line (M7 part 3b): the deeds a town's waves pay are counted with the Legacy in, so the
    section says so (bonuses never stack out of sight); empty in a life with no Legacy. */
 // with Land Claims picked it names both sources and says their total, which multiply (the fresh-eyes read of 2026.12.08-2:
@@ -902,9 +924,6 @@ export const legacyMore = n => Math.round((legacyMul(n) - 1) * 100) + '% more co
 /* The deeds part on a row of its own under each coins row (fresh-eyes read of 2026.12.07-8: "100% more coins" named half
    of the Legacy, and both parts on one row ran off a phone's side). */
 export const LEGACY_DEEDS_ROW = 'Deeds from waves';
-/* The coins row after a call names its source on a first call, where its value does not (Words theme 4: beside the
-   deeds' "1125% more coins" a bare "After calling" read as either bonus). */
-export const legacyAfterLabel = have => have ? 'After calling' : 'Legacy after calling';
 // extra: the share a picked side adds (Land Claims), so the row shows the total after a pick
 export const legacyDeedsMore = (n, extra = 0) => Math.round((legacyDeedMul(n) * (1 + extra) - 1) * 100) + '% more';
 /* A Legacy side's worked example under its line, before it is picked (Words theme 5: Old Trails' line read two ways in
@@ -979,17 +998,23 @@ export function perksSheet(ctx) {
     if (conventionOffered(game)) {
       const cw = conventionWords(), call = btn('Call the Convention', 'btn small primary', 'callConvention');
       confirmTap(call, 'Tap again to call', () => { backupSave(game); if (callConvention(game) > 0) leave('convention'); });
-      const pay = legacyFor(game), have = legacyHeld(game);
+      const pay = legacyFor(game);
       // "Calling gives you", never "Call now" (Words theme 7: beside the wave bar's Call now it read as one button)
       const r = el('div', 'row signrow'); r.append(el('small', 'pairhead', payWords('Calling', pay, 'Legacy')), call);
       const rows = el('div', 'explain why'); rows.id = 'legacyRows';
       const add = (l, v) => { const x = el('div'); x.append(el('span', null, l), el('b', null, v)); rows.append(x); return x; };
-      if (have) add('You have', have + ' Legacy · ' + legacyMore(have));
-      // the Legacy count is beside the button, so on a first call the row says only what it gives (never one fact twice)
-      add(legacyAfterLabel(have), (have ? (pay + have) + ' Legacy · ' : '') + legacyMore(pay + have));
-      add(LEGACY_DEEDS_ROW, legacyDeedsMore(pay + have));
       add(...legacyNextRow(game)).id = 'legacyNext';
-      const s = sec('Convention · All your towns', el('p', 'uses', cw.reset), el('p', 'uses', cw.keep), el('p', 'uses', cw.legacy), r, rows);
+      // Gone and You keep side by side (fix 3d); what Legacy held now is in the You keep list's total, beside the pay row
+      const ls = conventionLists(game), lists = el('div', 'convlists');
+      for (const [id, head, items] of [['convGone', 'Gone', ls.gone], ['convKeep', 'After calling', ls.keep]]) {
+        const col = el('div'); col.id = id; const ul = el('ul');
+        for (const t of items) ul.append(el('li', null, t));
+        col.append(el('b', null, head), ul); lists.append(col);
+      }
+      // what comes back, at the foot of the You keep box: that column is the shorter one, so the line adds no height and
+      // Sign the charter's reason stays whole on a phone (its shot check, read red with the line under the lists)
+      if (ls.again) { const again = el('p', 'again', ls.again); again.id = 'convAgain'; lists.lastChild.append(again); }
+      const s = sec('Convention · All your towns', el('p', 'uses', cw.reset + ' ' + cw.source), r, rows, lists);
       s.id = 'conventionSec';
     }
     // in a life after a Convention the sheet opens in every place from the first minute, with only the Legacy perks until
@@ -1061,10 +1086,10 @@ export function perksSheet(ctx) {
       // only the next locked pair, so a new player meets one perk at a time (review of 2026.11.20-10: Charter, Deeds and
       // perks all arrived on one card)
       let shownLocked = 0;
-      for (const pair of PERKS) {
+      for (const [i, pair] of PERKS.entries()) {
         const st = perkState(game, pair.id), box = el('div', 'pair'); box.dataset.pair = pair.id;
         if (st === 'locked' && shownLocked++) continue;
-        box.append(el('small', 'pairhead', st === 'locked' ? 'Needs ' + plural(pair.need, 'deed') : st === 'open' ? PAIR_PICK : 'Your perk'));
+        box.append(el('small', 'pairhead', pairHead(i, st, plural(pair.need, 'deed'))));
         for (const side of ['a', 'b']) {
           const x = pair[side], row = el('div', 'option'), txt = el('div');
           txt.append(el('b', null, x.name), el('span', null, x.about)); row.append(txt);
@@ -1114,10 +1139,10 @@ function legacySection(game, sec) {
     const now = have + JSON.stringify((game.shared.legacy && game.shared.legacy.picks) || {}) + Object.keys(game.towns || {}).join();
     if (now === sig) return;
     sig = now; box.replaceChildren();
-    for (const pair of LEGACY_PERKS) {
+    for (const [i, pair] of LEGACY_PERKS.entries()) {
       const st = legacyState(game, pair.id), p = el('div', 'pair'); p.dataset.legacy = pair.id;
       // a locked pair names its need beside the Legacy held (have / need)
-      p.append(el('small', 'pairhead', st === 'locked' ? 'Needs ' + pair.need + ' Legacy · You have ' + have : st === 'open' ? PAIR_PICK : 'Your perk'));
+      p.append(el('small', 'pairhead', pairHead(i, st, pair.need + ' Legacy · You have ' + have, 'Legacy')));
       for (const side of ['a', 'b']) {
         const x = pair[side], row = el('div', 'option'), txt = el('div');
         txt.append(el('b', null, x.name), el('span', null, x.about)); row.append(txt);

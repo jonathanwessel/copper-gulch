@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EXPLAINERS } from '../src/data/explainers.js';
-import { conventionWords, charterWords, legacyAfterLabel } from '../src/ui/sheets.js';
+import { conventionWords, charterWords } from '../src/ui/sheets.js';
 import { LEGACY_PERKS } from '../src/data/legacy.js';
 import { textIssues } from '../tools/audit.js';
 
@@ -23,11 +23,10 @@ test('the tip card does not repeat the Goal bar', () => {
 });
 
 test('the Legacy names its own source, and the gone deeds never read as coming back', () => {
-  assert.match(legacyAfterLabel(0), /^Legacy /);
   assert.doesNotMatch(charterWords('Radium Springs').deed, /Legacy/);
-  for (const t of [tip, cw.legacy, cw.keep]) assert.doesNotMatch(t, /on top of your deeds|Deeds come back/, t);
+  for (const t of [tip, cw.legacy, cw.source]) assert.doesNotMatch(t, /on top of your deeds|Deeds come back/, t);
   assert.doesNotMatch(newLife, /^You called/);
   // Land Claims' line never reads as getting half your deeds (M7 part 3c changed its effect to more deeds from waves)
   assert.doesNotMatch(LEGACY_PERKS[0].b.about, /half/);
-  for (const t of [tip, newLife, cw.reset, cw.keep, cw.legacy]) assert.deepEqual(textIssues(t), [], t);
+  for (const t of [tip, newLife, cw.reset, cw.source, cw.legacy]) assert.deepEqual(textIssues(t), [], t);
 });

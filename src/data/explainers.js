@@ -422,7 +422,9 @@ export const EXPLAINERS = [
   {
     id: 'convention', covers: ['system:convention'],
     title: 'The Convention',
-    text: 'When you call it, you start over in Dry Creek. Your other towns, coins, deeds, perks, laws and shares are gone. You get Legacy you keep forever. Each Legacy gives you 25% more coins in every town and 25% more deeds from waves.',
+    // Evaluation 3 fix 3d: where Legacy comes from, and the Perks sheet lists what goes and what stays (the short gone list
+    // here left out research, Influence, the Capital and the Airfield)
+    text: 'When you call it, you start over in Dry Creek. Every 10 deeds you hold give 1 Legacy, which you keep forever. Each Legacy gives you 25% more coins in all your towns and 25% more deeds from waves. Tap Perks to see what goes and what you get.',
     when: h => h.convention && !h.outpost && h.t > 3, at: () => ({ el: '#perksBtn' }),
   },
   // the new life's first card after a call (fresh-eyes read of 2026.12.07-3: Dry Creek with 21 coins and no word of what happened)
