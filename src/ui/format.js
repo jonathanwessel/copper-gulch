@@ -62,6 +62,18 @@ export function goodsLine({ have, kept = 0, selling = true, price = 0, open = fa
   // phone, and a price beside "122 kept for towers" read as selling what is kept)
   return fmtLive(n) + ' in stock' + saved;
 }
+/* What a building card's two switches do together, now, in one line under them (Evaluation 3 fix 3c item 5: "Sell spare
+   timber Always" right above "Save timber for towers On" read as two switches that fight in three stretches, after
+   five wordings of the stock switch, so by the twice-flagged rule the card says what happens instead of a sixth
+   wording). No stock count, which moves every second; only the kept amount, which moves with the towers. Empty while
+   it does not sell (the Save switch hides then too). */
+export function sellsNow({ mode, have = 0, kept = 0, keepOn = true }) {
+  if (mode === 'off') return '';
+  if (!keepOn || kept < 1) return 'Keeps none for towers.';
+  // the read of fix 3c: "Keeps all of it for towers now." beside Always still read as a fight, so it says why nothing sells
+  if (have + 1e-9 <= kept) return 'Keeps all of it for towers. None to sell yet.';
+  return 'Keeps ' + fmtLive(kept) + ' for towers, ' + (mode === 'always' ? 'sells the rest.' : 'the rest is spare.');
+}
 /* The price at the front of a good's price bar, always the price in one form: "2 coins each", "7 coins per 10" or
    "Almost 0 coins each" (review of 2026.11.20-7: the label changed between "Price" and a price, and "Almost 0" sat where
    Top or High sit). The bar's end word is only ever how high it stands (priceWord). An open breakdown has no total row. */

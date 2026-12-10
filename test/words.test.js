@@ -319,6 +319,8 @@ test('the laws words (M7, the top layer part 1)', async () => {
   assert.equal(lawOpenToast({ pair: 'army' }), 'A new law is open. Tap Map, then Capital, then Laws.');
   assert.equal(lawOpenToast({ pair: 'army' }, true), 'A new law is open. Tap Capital, then Laws.');
   const g = { towns: { mesa: { bestWave: 14 } }, shared: { capital: { open: true }, laws: { picked: {}, seen: [] } } };
-  assert.equal(nextLawWords(g), 'Beat wave 20 in Thunder Mesa to open the next pair of laws. Your best there is wave 14.');
+  assert.equal(nextLawWords(g), 'Beat wave 20 in Thunder Mesa to open the next pair of laws. It has beaten up to wave 14 so far.');
+  g.towns.mesa.bestWave = 0;
+  assert.equal(nextLawWords(g), 'Beat wave 20 in Thunder Mesa to open the next pair of laws. It has not beaten a wave yet.');
   for (const l of LAWS) for (const s of ['a', 'b']) assert.deepEqual(textIssues(l[s].about), [], l[s].about);
 });

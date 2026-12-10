@@ -13,9 +13,23 @@ test('the Mesa names Tar Seep for its crude oil and rubber before any has moved'
   assert.ok(!Object.keys(g.towns.mesa.drawn || {}).length, 'nothing drawn yet');
   const f = outpostFeeds(g, 'mesa').find(x => x.from === 'tarseep');
   assert.ok(f, 'Tar Seep feeds the Mesa');
-  assert.deepEqual([...f.goods].sort(), ['oil', 'rubber']);
-  assert.match(feedLine(f, 'mesa'), /^Tar Seep sends .*crude oil.* and rubber when Thunder Mesa runs low\.$/);
+  // fix 3c item 1: only what it makes now (its Oil Well), the rubber once its Rubber Grove stands
+  assert.deepEqual(f.goods, ['oil']);
+  assert.deepEqual(f.later.map(x => x.good), ['rubber']);
+  assert.match(feedLine(f, 'mesa'), /^Tar Seep sends crude oil when Thunder Mesa runs low\.$/);
+  g.towns.tarseep.buildings.rubbergrove = 1;
+  const f2 = outpostFeeds(g, 'mesa').find(x => x.from === 'tarseep');
+  assert.match(feedLine(f2, 'mesa'), /^Tar Seep sends crude oil and rubber when Thunder Mesa runs low\.$/);
   assert.deepEqual(outpostFeeds(g, 'tarseep'), [], 'an outpost has no feeds of its own');
+});
+
+test('a good an outpost does not make yet names the building that would make it (fix 3c item 1)', () => {
+  const g = newGame('3c1', 'gulch'); g.addTown('radium'); g.addTown('glowrock');
+  const f = outpostFeeds(g, 'radium').find(x => x.from === 'glowrock');
+  assert.deepEqual(f.goods, [], 'Glowrock has only its Bauxite Quarry, and Radium Springs uses no bauxite');
+  assert.equal(feedLine(f, 'radium'), 'Glowrock sends pitchblende once you build its Glowrock Shaft.');
+  g.towns.glowrock.buildings.glowshaft = 1;
+  assert.equal(feedLine(outpostFeeds(g, 'radium').find(x => x.from === 'glowrock'), 'radium'), 'Glowrock sends pitchblende when Radium Springs runs low.');
 });
 
 test('an outpost not open yet is not named', () => {

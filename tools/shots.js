@@ -88,6 +88,11 @@ const SCREENS = [
   ['pad', async () => {
     const wait = ms => new Promise(r => setTimeout(r, ms));
     CG.play.close(); CG.coach.dismiss();
+    // a player in the Gulch met Goods in Dry Creek, so its button is out (fix 3c item 4, rule 47: this run's test start
+    // never held Dry Creek, and pad-tip's skipAll brought Goods out between two controller shots, so LB and RB stepped
+    // through buttons that moved; the core keeps a fresh Gulch without it, test/reveal.test.js). Set in place: the coach
+    // holds this very object, and a new one left pad-tip and arms-tip with no card (the first run of fix 3c)
+    CG.game.shared.seen.goods = true;
     const pad = { id: 'stub', index: 0, connected: true, mapping: 'standard', buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] };
     window.__pad = { real: navigator.getGamepads && navigator.getGamepads.bind(navigator) };
     navigator.getGamepads = () => [pad]; const e = new Event('gamepadconnected'); e.gamepad = pad; dispatchEvent(e);
@@ -197,7 +202,15 @@ const SCREENS = [
   }],
   // the wave bar (owner, 2026-11-19): the raiders card from the wave number, then the bar twice a few seconds apart, to
   // show it keeps its width while the timer runs, and the quiet building tags
-  ['wave-card', () => { CG.play.close(); CG.play.sheets.close(); CG.play.openWave(); }],
+  // the To arms tip card, as a player meets it the first time the button shows (fix 3c item 6: no shot ever held it,
+  // since every scene dismisses the coach, and the first-hour read took To arms for a button no card explains)
+  ['arms-tip', async () => {
+    const g = CG.game, wait = ms => new Promise(r => setTimeout(r, ms));
+    CG.play.sheets.close(); CG.coach.skipAll(); delete g.shared.seen.arms; g.cardAt = null; CG.coach.wake();
+    for (let i = 0; i < 60 && CG.coach.current !== 'arms'; i++) await wait(100);
+    if (CG.coach.current !== 'arms') window.__tipMiss = 'the To arms card';
+  }],
+  ['wave-card', () => { CG.coach.dismiss(); CG.play.close(); CG.play.sheets.close(); CG.play.openWave(); }],
   ['bar-1', () => { CG.play.sheets.close(); const ws = CG.game.town.waves; Object.assign(ws, { phase: 'break', hold: false, timer: Math.max(ws.timer, 20) }); }],
   ['bar-2', async () => { await new Promise(r => setTimeout(r, 3000)); }],
   // dots on Goods (a new good) and Research (nothing running, an item can be paid)
@@ -754,6 +767,15 @@ const CONV = [
     CG.play.sheets.close(); CG.coach.dismiss();
     if (!g.towns.gulch) g.addTown('gulch');
     const t = g.towns.gulch; t.bestWave = 38; t.wave = 38; g.shared.charter.offered = true;
+    // what a player at wave 38 has built (fix 3c item 2, rule 28: an empty Gulch read "Wave 38 in 0:34", a state no
+    // player can reach), with each tower's spend counted as its levels' list price
+    Object.assign(t.buildings, { camp: 14, mine: 12, pit: 11, saw: 10, smelter: 9, kiln: 8, toolsmith: 6 });
+    { const D = await import('./src/core/defense.js');
+      for (const [i, k, L] of [[2, 'crossbow', 10], [3, 'cannon', 9], [5, 'crossbow', 9], [8, 'frost', 7], [9, 'still', 8], [11, 'cannon', 8], [12, 'mortar', 6]]) {
+        if (D.towerAt(t, i) || !D.fitsSpot(t, i, k)) continue;
+        let spent = 0; for (let l = 0; l < L; l++) spent += D.towerCost(t, k, l).coins;
+        t.towers.push({ spot: i, kind: k, level: L, spent, path: L >= 5 ? 'a' : null, fork: null, cd: 0, pulses: 0 });
+      } }
     // to the Gulch through the map, as conv-call goes to Radium Springs (flyTo flies from the map)
     CG.openMap(); for (let i = 0; i < 60 && !(CG.mapui && CG.map && CG.map.frames > 10); i++) await wait(100);
     CG.flyTo('gulch'); for (let i = 0; i < 100 && !(!CG.map && CG.town && CG.game.active === 'gulch' && CG.town.frames > 3); i++) await wait(100);

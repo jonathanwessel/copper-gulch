@@ -270,7 +270,10 @@ function sharesList(game, live, changed) {
 export const nextLawWords = game => {
   const n = nextLaw(game), t = n && game.towns[n.town];
   if (!n) return '';
-  return 'Beat wave ' + n.wave + ' in ' + townName(n.town) + ' to open the next pair of laws.' + (t ? ' Your best there is wave ' + (t.bestWave || 0) + '.' : '');
+  // what it has beaten, never "best" beside a map label's lower wave after a loss (fix 3c item 3: "lost wave 20", "Wave
+  // 18 On hold" and "Your best there is wave 19" read as three answers twice, so the line changed form)
+  return 'Beat wave ' + n.wave + ' in ' + townName(n.town) + ' to open the next pair of laws.'
+    + (t ? (t.bestWave ? ' It has beaten up to wave ' + t.bestWave + ' so far.' : ' It has not beaten a wave yet.') : '');
 };
 /* The toast when a later pair of laws opens (the 'laws:open' event): the first pair has its tip card instead, so it
    gets no toast (a card and a toast would say it twice). On the map the Capital is in view, so it starts there. */

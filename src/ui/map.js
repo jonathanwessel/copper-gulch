@@ -63,7 +63,12 @@ export const vaultHits = t => { const v = t.vault || { hp: 0, max: 0 }; return S
 const list = xs => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
 const goodsLower = gs => list(gs.map(g => GOODS[g].name.toLowerCase()));
 /* A town card's line for an outpost that tops it up (outpostFeeds). */
-export const feedLine = (f, id) => shortOf(f.from) + ' sends ' + goodsLower(f.goods) + ' when ' + shortOf(id) + ' runs low.'; // names the town (fresh-eyes read of 2026.11.27-9: "this town" read as the outpost)
+// It names the town (fresh-eyes read of 2026.11.27-9: "this town" read as the outpost), and only goods the outpost makes
+// now. With none yet, it names the building there that would make the first (fix 3c item 1); one line either way, so
+// the card keeps its height (rule 18).
+export const feedLine = (f, id) => f.goods.length
+  ? shortOf(f.from) + ' sends ' + goodsLower(f.goods) + ' when ' + shortOf(id) + ' runs low.'
+  : shortOf(f.from) + ' sends ' + goodsLower([f.later[0].good]) + ' once you build its ' + BUILDINGS[f.later[0].plot].name + '.';
 /* What a place makes, in the same words on its card before and after it opens: its top goods, or every good it makes. */
 export const makesWords = id => TOWNS[id].makesText || goodsLower(makesOf(id));
 

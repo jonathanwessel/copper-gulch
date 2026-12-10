@@ -172,12 +172,18 @@ const outpostsMaking = (game, g) => Object.values(game.towns).filter(o => isOutp
 /* The open outposts that top a town up (src/core/economy.js, feed): [{ from, goods }] for each outpost that makes a
    good this town's buildings use, whether or not any has moved yet, in the order the towns open. A town's map card names
    them (clarity fix 8z: the Mesa's card named no line for Tar Seep's crude oil and rubber until a workshop ran low).
-   An outpost has none. */
+   An outpost has none. goods: the ones it makes now (a built maker there); later: [{ good, plot }] for a good whose
+   maker there is not built yet (fix 3c item 1: Radium's card said "Glowrock sends pitchblende" while Glowrock had only
+   its Bauxite Quarry, and its bar showed bauxite alone). */
 export function outpostFeeds(game, id) {
   const t = game.towns[id];
   if (!t || isOutpost(t)) return [];
   const uses = new Set(); for (const b of Object.keys(TOWNS[id].board.plots)) for (const g of Object.keys((BUILDINGS[b] && BUILDINGS[b].inputs) || {})) uses.add(g);
-  return TOWN_ORDER.filter(o => o !== id && isOutpost(game.towns[o])).map(o => ({ from: o, goods: makesOf(o).filter(g => uses.has(g)) })).filter(x => x.goods.length);
+  const makerOf = (o, g) => Object.keys(TOWNS[o].board.plots).find(p => BUILDINGS[p] && BUILDINGS[p].makes === g);
+  return TOWN_ORDER.filter(o => o !== id && isOutpost(game.towns[o])).map(o => {
+    const all = makesOf(o).filter(g => uses.has(g)), built = g => game.towns[o].level(makerOf(o, g)) > 0;
+    return { from: o, goods: all.filter(built), later: all.filter(g => !built(g)).map(g => ({ good: g, plot: makerOf(o, g) })) };
+  }).filter(x => x.goods.length || x.later.length);
 }
 
 /* Links that have carried goods: town to town by route (to.shipped) and outpost to town (to.drawn).

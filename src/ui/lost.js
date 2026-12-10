@@ -36,7 +36,9 @@ export function lostToast(town, here = false, game = null, onMap = false) {
   // on the map, the label opens the card, which says what happened, in one step (Words theme 2 part 2b2: "Tap Thunder Mesa to see it" did
   // not say whether it showed the town or the wave)
   if (atWall(town)) return town.def.name + ' lost ' + (l.wave ? 'wave ' + l.wave : 'a wave') + ' again. Its waves are on hold.' + (onMap ? ' Tap ' + (town.def.short || town.def.name) + ' to see what happened.' : '');
-  return town.def.name + ' lost ' + (l.wave ? 'wave ' + l.wave : 'a wave') + '.'
+  // the wave it went back to, so the lost wave and the label's lower wave read as one story (fix 3c item 3)
+  const back = l.wave && l.back && l.back < l.wave ? ' and went back to wave ' + l.back : '';
+  return town.def.name + ' lost ' + (l.wave ? 'wave ' + l.wave : 'a wave') + back + '.'
     + (onMap ? ' Tap ' + (town.def.short || town.def.name) + ' to see what happened.' : ' Tap Map to go there.'); // one step: the map card says the rest (lostLine). Review of 2026.11.19-9: four steps in one toast
 }
 /* The card when the boss gets through in the town in play (boss waves are gates, owner rule 2026-11-17): what

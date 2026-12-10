@@ -46,7 +46,7 @@ import { workerCard } from './worker.js';
 import { contractDone, contractMissed, capitalSheet, capitalReadyWords, newsToast, lawOpenToast } from './capital.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-import { fmt, fmtDmg, fmtLive, sellsFor, perSecond, madeWords, oneOf, vaultCount, haveWords, modeState, darkGood } from './format.js';
+import { fmt, fmtDmg, fmtLive, sellsFor, perSecond, madeWords, oneOf, vaultCount, haveWords, modeState, darkGood, sellsNow } from './format.js';
 import { heart } from './heart.js';
 import { BADGE } from '../data/badges.js';
 import { badgeBanner } from '../core/badges.js';
@@ -387,7 +387,7 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     const used = L && !isGrid(b.makes) ? usedBy(town, b.makes) : { ids: [] };
     const usedText = usedLine(used, g);
     if (usedEl) setText(usedEl, usedText);
-    const now = [id, L, why, why ? madeText : !!(made && made.lacking), used.ids.join(), wait && wait.why + wait.good + downBy(wait), Math.round(grid.made * 10), Math.round(grid.want * 10), cost(town, id), town.coins >= cost(town, id), String(town.starved[id] || ''), missing(town, id).length, town.sell[b.makes], kept, keepOn, hasForeman(town, id), foremanOn(town, id), canHire(town, id) && town.coins >= hireCost(town, id)].join();
+    const now = [id, L, why, why ? madeText : !!(made && made.lacking), used.ids.join(), wait && wait.why + wait.good + downBy(wait), Math.round(grid.made * 10), Math.round(grid.want * 10), cost(town, id), town.coins >= cost(town, id), String(town.starved[id] || ''), missing(town, id).length, town.sell[b.makes], kept, keepOn, (town.goods[b.makes] || 0) + 1e-9 <= kept, hasForeman(town, id), foremanOn(town, id), canHire(town, id) && town.coins >= hireCost(town, id)].join();
     if (!force && now === sig) return;
     sig = now;
     card.replaceChildren();
@@ -470,6 +470,8 @@ export function mountPlay(root, game, viewApi, shell = {}) {
       kr.append(ks);
     }
     if (kr.children.length) card.append(kr);
+    // what the two switches do together now, in one line under them (fix 3c item 5, sellsNow)
+    if (kr.querySelector('#keepTowers')) { const sn = el('p', 'uses sellsnow', sellsNow({ mode, have: town.goods[b.makes] || 0, kept, keepOn })); sn.id = 'sellsNow'; card.append(sn); }
     // a foreman: hired once the building reaches level 10, then it buys levels by itself until switched off
     if (L >= FOREMAN_LEVEL || hasForeman(town, id)) {
       const fr = el('div', 'row keeprow');

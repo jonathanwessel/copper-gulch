@@ -3,6 +3,14 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.10-7',
+    lines: [
+      'A building card now says what its two switches do together, like Keeps 32 for towers, sells the rest.',
+      'When a town loses a wave, the message says which wave it went back to. The Laws card says how far that town has beaten.',
+      'A town card on the map names only goods its outposts make now. A good they cannot make yet names the building to build there.',
+    ],
+  },
+  {
     v: '2026.12.10-6',
     lines: [
       'Pinch in close on a town. Each building now has a pile of what it makes, a barrel or crate, and a lamp post.',

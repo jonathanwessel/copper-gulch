@@ -32,7 +32,7 @@ test('a level row names every level it adds', () => {
 test('the lost toast on the map says what a tap on the town shows, in one step', () => {
   const town = { def: { name: 'Thunder Mesa', short: 'Thunder Mesa', boss: 'wagon' }, lost: { why: 'vault', back: 18, wave: 20 }, wave: 18 };
   const s = lostToast(town, false, null, true);
-  assert.equal(s, 'Thunder Mesa lost wave 20. Tap Thunder Mesa to see what happened.');
+  assert.equal(s, 'Thunder Mesa lost wave 20 and went back to wave 18. Tap Thunder Mesa to see what happened.');
   assert.doesNotMatch(s, /see it[.]/);
 });
 
