@@ -54,11 +54,27 @@ export async function padCheck(page) {
     await press(9); await wait(150); const p1s = !document.getElementById('pausedBanner').hidden;
     await press(9); await wait(150); const p2s = !document.getElementById('pausedBanner').hidden;
     res.pause = [p1s, p2s];
-    // 7. a finger takes over: the box goes
+    // 6b. with the pad in use the goal strip says Pick, never Tap (the fresh-eyes read of 2026.12.09-3); RB puts the
+    // focus on a button on screen with a ring, the box steps aside while it has it, and RB again goes on through them
+    const strip = () => { const n = document.querySelector('.gtext'); return n && !n.closest('[hidden]') ? n.textContent : ''; };
+    await press(15); res.stripPad = strip();
+    const seen = new Set(); let ring = '', boxOff = true, inLayer = false;
+    for (let i = 0; i < 24; i++) {
+      await press(5); const f = document.activeElement;
+      if (!f || f === document.body) continue;
+      seen.add(f.id || (f.textContent || '').trim().slice(0, 16));
+      if (f.closest('.coachcard, .newscard, #sheet, #mapCard, #card')) inLayer = true;
+      if (i === 0) { const cs = getComputedStyle(f); ring = cs.outlineStyle + ' ' + cs.outlineWidth; boxOff = !boxAt(); }
+    }
+    const mb = document.getElementById('mapBtn'), mapShows = !!mb && !mb.closest('[hidden]') && mb.getClientRects().length > 0;
+    res.rb = { buttons: seen.size, map: seen.has('mapBtn') || !mapShows, menu: seen.has('menuBtn'), ring, boxOff, inLayer };
+    await press(15); res.rb.boxBack = !!boxAt() && document.activeElement === document.body; // a push takes the box back
+    // 7. a finger takes over: the box goes, and the strip says Tap again
     await press(15); const shownBefore = !!boxAt();
     document.getElementById('view').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 5, clientY: innerHeight - 5, pointerId: 9 }));
     document.getElementById('view').dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: 5, clientY: innerHeight - 5, pointerId: 9 }));
     await frames(3); res.finger = { before: shownBefore, after: !!boxAt() };
+    res.stripFinger = strip();
     CG.play.close(); CG.play.sheets.close();
     navigator.getGamepads = real || (() => []); dispatchEvent(new Event('gamepaddisconnected')); await frames(3);
     res.boxes = document.querySelectorAll('.padcursor').length;
@@ -76,6 +92,11 @@ export async function padCheck(page) {
   if (!(r.zoom > .3)) out.push('the right trigger did not zoom in (' + r.zoom + ')');
   if (!r.pause[0] || r.pause[1]) out.push('Start did not pause and start again ' + JSON.stringify(r.pause));
   if (!r.finger.before || r.finger.after) out.push('a finger did not take the box away ' + JSON.stringify(r.finger));
+  if (/\btap/i.test(r.stripPad)) out.push('the goal strip says tap while the pad is in use: ' + r.stripPad);
+  if (/\bPick\b/.test(r.stripPad) && !/\bTap\b/.test(r.stripFinger)) out.push('the goal strip did not say Tap again after a finger: ' + r.stripFinger);
+  if (r.rb.buttons < 4 || !r.rb.map || !r.rb.menu || r.rb.inLayer) out.push('RB did not go through the buttons on screen ' + JSON.stringify(r.rb));
+  if (!/solid/.test(r.rb.ring) || !r.rb.boxOff) out.push('a button RB put the focus on has no ring, or the box stayed beside it ' + JSON.stringify(r.rb));
+  if (!r.rb.boxBack) out.push('a push after RB did not take the box back ' + JSON.stringify(r.rb));
   if (r.boxes !== 1) out.push('the box is not one element on the page: ' + r.boxes);
   padCheck.last = r;
   return out;

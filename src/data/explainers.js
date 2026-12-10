@@ -463,7 +463,8 @@ export const EXPLAINERS = [
     title: 'Playing with a controller',
     // the fresh-eyes read of the first build: "B to close the card" read as this tip, with no card open yet, and "the
     // arrows" as the keyboard or something on screen
-    text: 'Move the white box with the D-pad or the left stick. Press A to open what it is on. Press B to close a card, like this one. The right stick moves the map and the triggers zoom. Press Y for Call now and Start to pause.',
+    // LB and RB added with the goal's Pick (2026-12-10): a goal that names a button can be done with a pad
+    text: 'Move the white box with the D-pad or left stick. Press A to open what it is on. Press B to close a card, like this one. LB and RB go through the buttons on screen. The right stick moves the map and the triggers zoom. Press Y for Call now and Start to pause.',
     // the thing under the box, so the map slides it clear of the card (as the box, a fixed element, the coach would light
     // it where it stood: under the card in landscape, 2026.12.09-3's first shots)
     when: h => h.pad, at: h => h.padAt || { el: '.padcursor' },

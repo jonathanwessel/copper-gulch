@@ -93,6 +93,8 @@ const SCREENS = [
     navigator.getGamepads = () => [pad]; const e = new Event('gamepadconnected'); e.gamepad = pad; dispatchEvent(e);
     pad.buttons[15] = { pressed: true, value: 1 }; await wait(120); pad.buttons[15] = { pressed: false, value: 0 }; await wait(250);
     const b = document.querySelector('.padcursor'); if (!b || b.hidden) window.__tipMiss = 'the controller box';
+    // the strip says Pick while the pad is in use (the fresh-eyes read of 2026.12.09-3: "Tap the Lumber Camp")
+    const s = document.querySelector('.gtext'); if (s && /\btap/i.test(s.textContent)) window.__tipMiss = 'Pick on the strip (' + s.textContent + ')';
   }],
   ['pad-tip', async () => {
     const g = CG.game, wait = ms => new Promise(r => setTimeout(r, ms));
@@ -100,7 +102,16 @@ const SCREENS = [
     for (let i = 0; i < 60 && CG.coach.current !== 'gamepad'; i++) await wait(100);
     if (CG.coach.current !== 'gamepad') window.__tipMiss = 'the controller';
   }],
-  ['strip', () => { if (window.__pad) { CG.coach.dismiss(); CG.coach.wake(false); navigator.getGamepads = window.__pad.real || (() => []); dispatchEvent(new Event('gamepaddisconnected')); window.__pad = null; } /* the pad scenes' stub and card go first */ const t = CG.game.town; CG.play.close(); t.goods.timber = 124; t.goods.planks = 18; t.goods.ore = 6; t.goods.clay = 40; }],
+  // RB steps the focus onto the buttons on screen (2026-12-10): the Menu button lit with its ring, the box stepped aside
+  ['pad-rb', async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms)), pad = navigator.getGamepads()[0];
+    CG.coach.dismiss(); await wait(200);
+    for (let i = 0; i < 30 && document.activeElement !== document.getElementById('menuBtn'); i++) { pad.buttons[5] = { pressed: true, value: 1 }; await wait(90); pad.buttons[5] = { pressed: false, value: 0 }; await wait(90); }
+    const b = document.querySelector('.padcursor');
+    if (document.activeElement !== document.getElementById('menuBtn')) window.__tipMiss = 'RB on the Menu button';
+    else if (b && !b.hidden) window.__tipMiss = 'the box stepping aside for a lit button';
+  }],
+  ['strip', () => { if (window.__pad) { if (document.activeElement) document.activeElement.blur(); CG.coach.dismiss(); CG.coach.wake(false); navigator.getGamepads = window.__pad.real || (() => []); dispatchEvent(new Event('gamepaddisconnected')); window.__pad = null; } /* the pad scenes' stub and card go first */ const t = CG.game.town; CG.play.close(); t.goods.timber = 124; t.goods.planks = 18; t.goods.ore = 6; t.goods.clay = 40; }],
   ['short', () => { const t = CG.game.town; t.goods.ore = 2; t.buildings.mine = Math.max(5, t.level('mine')); CG.play.close(); CG.play.openSpot(3); }],
   ['foreman', () => { const t = CG.game.town; t.buildings.camp = Math.max(10, t.level('camp')); t.coins = 600; CG.play.close(); CG.play.open('camp'); }],
   ['foreman-wait', () => { const t = CG.game.town; delete t.sell.timber; t.coins = 1e6; t.foremen.camp = true; CG.game.shared.market.rate.timber = 1e5; t.goods.timber = 1e6; CG.play.close(); CG.play.open('camp'); }],

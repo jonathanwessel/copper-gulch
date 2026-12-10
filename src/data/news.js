@@ -3,6 +3,13 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.10-1',
+    lines: [
+      'With a controller in use, the goal and tips say Pick instead of Tap. They say Tap again when you touch the screen.',
+      'Press LB or RB on a controller to go through the buttons on the screen, like Research and Menu. Press A to press the one that is lit.',
+    ],
+  },
+  {
     v: '2026.12.09-3',
     lines: [
       'You can play with a controller. Move the white box with the left stick, press A to open what it is on, and press B to close the card.',

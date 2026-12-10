@@ -52,6 +52,8 @@ import { BADGE } from '../data/badges.js';
 import { badgeBanner } from '../core/badges.js';
 import { Flights, burst, stopBursts } from './coinburst.js';
 import { calmMotion } from '../render/motion.js';
+import { forInput } from './input-words.js';
+import { padNow } from './gamepad.js';
 const cap = s => s[0].toUpperCase() + s.slice(1);
 /* Pixels the goal's tag stands above its building, on a stem, so its frame never covers the building it names. */
 const GOAL_LIFT = 18;
@@ -726,7 +728,10 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     coinsFrom(amount, b && b.width ? b.left + b.width / 2 : innerWidth / 2, b && b.width ? b.top + b.height / 2 : innerHeight * .7);
   };
   // news from the road
+  const onInput = () => { if (goalRaw != null) setText(goalWords, forInput(goalRaw, padNow())); if (toasts.el && toasts.up) toasts.el.textContent = forInput(toasts.up.text, padNow()); };
+  addEventListener('cginput', onInput);
   const offs = [
+    () => removeEventListener('cginput', onInput),
     game.bus.on('wave:start', e => { if (e.town === town.id && e.boss) toast('Wave ' + e.wave + '. The ' + bossName(town) + ' is coming. Stop it before it reaches the ' + store + '.', 4000, { kind: 'boss' }); }),
     // a boss's new stage says itself once, in the raider card's words, while the bar keeps the boss's name and shows the
     // stage as its picture (clarity fix 8n: the picture alone read as nothing; the fresh-eyes read of this release found
@@ -801,6 +806,10 @@ export function mountPlay(root, game, viewApi, shell = {}) {
   // a goal for several towers counts them, "2 / 5", have / need like every other count on the strip (clarity fix 8n:
   // "0 of 5" towers beside "2 / 5 deeds"), and a coin count names coins (review of 2026.11.23-7)
   const countOf = g => { if (!g.count) return ''; const [a, b] = g.count(goalContext(game, town)); return Math.min(a, b) + ' / ' + b; };
+  /* The strip's words, as the input in use reads them (Tap or Pick, src/ui/input-words.js); goalRaw keeps them as
+     written, so a change of input (cginput) sets them again. */
+  let goalRaw = null;
+  const setGoal = s => { goalRaw = s; setText(goalWords, forInput(s, padNow())); };
   const goalWordsOf = g => { const t = goalText(game, town, g); return keepNames(joinFact(t, g.meter ? meterWords(g, game) : needOf(g) && town.coins < needOf(g) ? fmtLive(Math.floor(town.coins)) + ' / ' + fmt(needOf(g)) + (/coins/.test(t) ? '' : ' coins') + readyOf(g) : countOf(g))); }; // whole coins (review of 2026.11.23-2: "2.9 / 30"), and only while short (review of 2026.11.23-6: "9.99M / 250" beside a lot the purse could buy 40,000 times)
   function paintGoal(dt) {
     const ws = town.waves, boss = ws.phase !== 'break' && bossWave(town, town.wave);
@@ -816,7 +825,7 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     if (doneFor > 0) { doneFor -= dt; if (doneFor > 0) return; goal.classList.remove('done'); setText(goalTag, 'Goal'); if (!now) goal.hidden = true; } // nothing next: the finished goal's words go too
     if ((now && now.id) === goalId) return;
     if (goalId && sh.done[goalId]) {
-      doneFor = 1.4; goalHold.hidden = true; goal.classList.add('done'); setText(goalTag, 'Done'); if (goalCur) setText(goalWords, doneWords(game, town, goalCur)); goalId = null; goalCur = null;
+      doneFor = 1.4; goalHold.hidden = true; goal.classList.add('done'); setText(goalTag, 'Done'); if (goalCur) setGoal(doneWords(game, town, goalCur)); goalId = null; goalCur = null;
       // only with no next goal at all (reviews of 2026.11.23-6 and -7: beside "Reach wave 30 in Iron Ridge" and the Capital's first building)
       if (!now && goalsOf(town.id).every(g => sh.done[g.id])) toast('You finished every goal in this town.', 4000, { kind: 'here' });
       return;
@@ -824,7 +833,7 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     goalId = now ? now.id : null; goalCur = now;
     goal.hidden = !now;
     if (!now) return;
-    setText(goalWords, goalWordsOf(now));
+    setGoal(goalWordsOf(now));
     goalHold.hidden = !now.hold;
     goal.classList.remove('new'); void goal.offsetWidth; goal.classList.add('new');
   }
@@ -893,7 +902,7 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     { const nw = !!sw || shortLand() || dense, one = shortLand() && (!sw || oneFits(parseInt(sw))); if (strip.classList.contains('narrow') !== nw) strip.classList.toggle('narrow', nw); if (strip.classList.contains('oneline') !== one) strip.classList.toggle('oneline', one); } // a short landscape screen: one row of small chips, beside a side card too, so a picked building or its ring has room above it (review of 2026.11.20-14: short-land, pit-land, foreman-wait-land)
     room = stripRoom(strip); // the strip's two rows, read here with the other measures (the layout is fresh)
     // a frame on the board never covers the goal strip it belongs to (it would hide the words): kept here, read 5 times a second
-    if (goalCur && goalCur.wait && doneFor <= 0) setText(goalWords, goalText(game, town, goalCur)); // "Wait for..." until it can be paid
+    if (goalCur && goalCur.wait && doneFor <= 0) setGoal(goalText(game, town, goalCur)); // "Wait for..." until it can be paid
     // what covers the board: the camera fits its home view under the top bar and keeps the selection clear of the card
     if (viewApi.setView) {
       let top = 0;
@@ -1166,7 +1175,7 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     earnPer = per; // the strip's time to go and the top bar's rate are one number
     paintCoins(); setText(inc, '+' + rate(per));
     // a hold step's save count too (saveNeed; fresh-eyes read of 2026.11.27-8: its count and time to go froze at the first paint)
-    if (goalCur && (needOf(goalCur) || goalCur.meter || goalCur.heldText || goalCur.count) && doneFor <= 0) setText(goalWords, goalWordsOf(goalCur));
+    if (goalCur && (needOf(goalCur) || goalCur.meter || goalCur.heldText || goalCur.count) && doneFor <= 0) setGoal(goalWordsOf(goalCur));
     paintStrip(); paintCoinCosts();
     sheets.sync(); // Goods and Income paint in this frame, with the very numbers the top bar and strip just wrote
     const ws = town.waves;
@@ -1313,7 +1322,7 @@ function nextToast() {
   clearTimeout(toasts.tick);
   const q = toasts.queue.shift();
   if (!q) { toasts.up = null; toasts.el = null; return; }
-  const t = el('div', 'toast', q.text); t.setAttribute('role', 'status');
+  const t = el('div', 'toast', forInput(q.text, padNow())); t.setAttribute('role', 'status');
   document.body.append(t);
   toasts.up = q; toasts.el = t; toasts.left = toasts.queue.length ? Math.min(q.ms, 2500) : q.ms; toasts.last = performance.now();
   q.box = q.avoid ? q.avoid() : null;

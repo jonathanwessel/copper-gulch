@@ -32,7 +32,8 @@ import { pioneerHeld } from '../core/pioneer.js';
 import { badgeCount, firstBadgeLine, badgeDones } from '../core/badges.js';
 import { ordersOf } from '../core/orders.js';
 import { cardDue, playTime } from '../core/cards.js';
-import { padUsed, padAt } from './gamepad.js';
+import { padUsed, padAt, padNow } from './gamepad.js';
+import { forInput } from './input-words.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
@@ -166,10 +167,13 @@ export function startCoach({ game, town, root, locate = () => null, pause = () =
 
   // a two-word name (Cold Snap, Frost Lens, Iron Ridge) never breaks across two lines (review of 2026.11.24-2)
   const keepNames = s => String(s).replace(/\b([A-Z][a-z]+) (?=[A-Z][a-z]+\b)/g, '$1' + String.fromCharCode(160));
+  const words2 = () => { if (!cur) return; const pad = padNow(); title.textContent = forInput(cur.title, pad); text.textContent = keepNames(forInput(cur.text, pad)); };
+  addEventListener('cginput', words2);
   function show(e) {
     // head: a title that names the thing on screen in this town (clarity fix 8i: "The boss bar" named a word no other screen used)
     const h = (e.say || e.head) ? helper(town, game) : null;
-    cur = { e }; title.textContent = (e.head && e.head(h)) || e.title; text.textContent = keepNames((e.say && e.say(h)) || e.text); layer.hidden = false; layer.dataset.id = e.id;
+    // the words as the input in use reads them (Tap or Pick), set again when it changes (cginput)
+    cur = { e, title: (e.head && e.head(h)) || e.title, text: (e.say && e.say(h)) || e.text }; words2(); layer.hidden = false; layer.dataset.id = e.id;
     go.hidden = !e.go; go.textContent = e.button || ''; ok.textContent = e.go ? 'Stay here' : 'Got it'; ok.classList.toggle('primary', !e.go);
     pause(true); place();
     hush(); paintSpeak();
@@ -286,7 +290,7 @@ export function startCoach({ game, town, root, locate = () => null, pause = () =
     /* Mark every card seen (for players who know the game, and for tools). */
     skipAll() { for (const e of EXPLAINERS) seen[e.id] = true; api.dismiss(); },
     /* Take the cards down without marking the open one seen (switching towns); it shows again later. */
-    destroy() { off = true; hush(); offSpeech(); if (cur) { cur = null; pause(false); } ring(null); layer.remove(); },
+    destroy() { off = true; hush(); offSpeech(); removeEventListener('cginput', words2); if (cur) { cur = null; pause(false); } ring(null); layer.remove(); },
     /* What the open card spotlights ({ plot }, { spot }, { el }...), or null (for the tools). */
     target: () => (cur && cur.e.at ? cur.e.at(helper(town, game)) : null),
     /* Turn the cards on or off for a run started with ?coach=off (for the tools: the Ridge shots open one card). */

@@ -20,8 +20,9 @@ test('readPad names the buttons, the arrows, both sticks and the triggers', () =
   assert.deepEqual(r.arrow, [1, -1]);
   assert.deepEqual(r.right, [1, 0]);
   assert.ok(Math.abs(r.zoom - .8) < 1e-9);
-  assert.equal(readPad(pad({ down: [5] })).zoom, 1); // RB zooms in at full, LB out
-  assert.equal(readPad(pad({ down: [4], lt: 1 })).zoom, -1); // never past full
+  assert.equal(readPad(pad({ rt: 1 })).zoom, 1); // RT zooms in at full, LT out
+  assert.equal(readPad(pad({ down: [5] })).zoom, 0); // LB and RB step through the buttons, never zoom
+  assert.equal(readPad(pad({ down: [4], lt: 1 })).zoom, -1);
   assert.deepEqual(readPad(null).arrow, [0, 0]); // a pad gone between looks reads as nothing held
 });
 

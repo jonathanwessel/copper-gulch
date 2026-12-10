@@ -30,8 +30,8 @@ export function readPad(gp) {
   for (const [i, n] of Object.entries(NAMES)) down[n] = held(b[i]);
   let ax0 = 0, ay0 = 0;
   for (const [i, [dx, dy]] of Object.entries(ARROWS)) if (held(b[i])) { ax0 += dx; ay0 += dy; }
-  // the triggers zoom by how far they are pulled, LB and RB at full (RT and RB in, LT and LB out)
-  const zoom = Math.max(-1, Math.min(1, val(b[7]) - val(b[6]) + (down.rb ? 1 : 0) - (down.lb ? 1 : 0)));
+  // the triggers zoom by how far they are pulled (RT in, LT out); LB and RB step through the buttons on screen
+  const zoom = Math.max(-1, Math.min(1, val(b[7]) - val(b[6])));
   return { down, arrow: [ax0, ay0], left: stick(ax[0], ax[1]), right: stick(ax[2], ax[3]), zoom };
 }
 

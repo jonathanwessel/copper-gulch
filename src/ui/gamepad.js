@@ -2,8 +2,10 @@
    their cards, presses the cards' buttons, and pans and zooms the town. What the buttons ask for is worked out in
    pad-plan.js; this file reads the pad, finds what is on screen and acts as a tap would.
      A opens what the box is on, or presses the button in focus. B closes the card, sheet or tip on top.
+     LB and RB step the focus through the buttons on screen (Research, Perks, the goal's button), so a goal that names
+     a button can be done with a pad (the fresh-eyes read of 2026.12.09-3); a push of the stick takes the box back.
      The arrows or the left stick move the box (or the focus on an open card). The right stick pans, the triggers
-     (and LB, RB) zoom. Y is Call now, X is Map, Start is Pause and Back is Menu.
+     zoom. Y is Call now, X is Map, Start is Pause and Back is Menu.
    It reads the page only on a press or a push (never every frame), apart from the camera's own ground read while the
    right stick pans, as a finger's drag does. A pad that is never plugged in costs nothing: the loop runs only while one
    is connected. */
@@ -15,6 +17,10 @@ export const padUsed = () => used;
 let under = null; // what the box stands on now ({ spot }, { plot } or { air }), for its tip card's spotlight
 /* The thing under the box, or null. */
 export const padAt = () => under;
+/* True while the pad is the last input used (the padon class): words that name a tap follow it (src/ui/input-words.js). */
+export const padNow = () => document.documentElement.classList.contains('padon');
+/* The input in use changed: the goal strip, a tip card and the toasts set their words again (event cginput). */
+const setPad = on => { const h = document.documentElement; if (h.classList.contains('padon') === on) return; h.classList.toggle('padon', on); dispatchEvent(new Event('cginput')); };
 
 const TOP = ['.coachcard', '.newscard', '#sheet', '#mapCard', '#card']; // the layers a press acts in, the top first
 const CLOSE = /^(Close|Got it|Stay here|OK|Done|Back|Not now)$/;
@@ -66,6 +72,15 @@ export function startGamepad(cg = window.CG) {
   const click = sel => { const n = document.querySelector(sel); if (n && shows(n) && !n.disabled) n.click(); };
   /* The box goes to the thing nearest the screen's middle when it has none, or none is left on screen. */
   const place = () => { const list = things(); if (!list.length) { cur = null; return; } if (!cur || !list.some(p => p.key === cur.key)) cur = nearest({ x: innerWidth / 2, y: innerHeight / 2 }, list); };
+  /* The buttons on screen in reading order (rows from the top, then left to right), and the focus one step along them
+     from the button in focus, round at the ends; the first (or last) when none has it. */
+  const hud = () => pressable(document.body).filter(n => !n.closest(TOP.join(','))).map(mid).sort((a, b) => (Math.abs(a.y - b.y) > 16 ? a.y - b.y : a.x - b.x));
+  let lit = null; // the button on screen LB or RB put the focus on (the box steps aside while it has it)
+  function step(d) {
+    const list = hud(); if (!list.length) return;
+    const i = list.findIndex(p => p.n === document.activeElement);
+    lit = list[i < 0 ? (d > 0 ? 0 : list.length - 1) : (i + d + list.length) % list.length].n; focus(lit);
+  }
   function act(ev) {
     const top = layer();
     for (const b of ev.press) {
@@ -76,6 +91,7 @@ export function startGamepad(cg = window.CG) {
         else if (b === 'b') back(top);
         continue;
       }
+      if (b === 'lb' || b === 'rb') { step(b === 'rb' ? 1 : -1); continue; }
       if (b === 'y') click('#callWave');
       else if (b === 'x') click('#mapBtn');
       else if (b === 'b') { const a = document.activeElement; if (a && a !== document.body) a.blur(); }
@@ -107,29 +123,30 @@ export function startGamepad(cg = window.CG) {
     if (document.hidden) return;
     const gp = pads(); if (!gp) return;
     const ev = state.step(readPad(gp), now / 1000);
-    if (ev.press.length || ev.move) { used = true; html.classList.add('padon'); act(ev); }
+    if (ev.press.length || ev.move) { used = true; setPad(true); act(ev); }
     const rig = cg.town && cg.town.rig, top = layer(true);
     if (rig && !top) {
-      if (ev.pan[0] || ev.pan[1]) { used = true; html.classList.add('padon'); rig.nudge(ev.pan[0] * PAD.pan * dt, ev.pan[1] * PAD.pan * dt); }
+      if (ev.pan[0] || ev.pan[1]) { used = true; setPad(true); rig.nudge(ev.pan[0] * PAD.pan * dt, ev.pan[1] * PAD.pan * dt); }
       const z = ev.zoom;
-      if (Math.abs(z) > .05) { used = true; html.classList.add('padon'); rig.zoomBy(Math.pow(1 + PAD.zoom, -z * dt)); }
+      if (Math.abs(z) > .05) { used = true; setPad(true); rig.zoomBy(Math.pow(1 + PAD.zoom, -z * dt)); }
     }
     // the box: on its thing while the pad is in use and no card covers the town (a tip card's spotlight may be on it)
     const padOn = html.classList.contains('padon');
     if (padOn && !cur && cg.town) place();
     under = cur ? cur.hit : null;
-    const p = padOn && (!top || top.matches('.coachcard')) && cg.town && cur ? where(cur) : null;
+    const onButton = !!lit && document.activeElement === lit && !top; // a button LB or RB lit, until the focus leaves it
+    const p = padOn && !onButton && (!top || top.matches('.coachcard')) && cg.town && cur ? where(cur) : null;
     // its corners a few pixels out from the thing's edge: the box is 54 px, scaled to the thing
     const k = p ? Math.max(.55, Math.min(2, (2 * p.r + 14) / 54)).toFixed(2) : '';
     const want = p ? Math.round(p.x) + ',' + Math.round(p.y) + ',' + k : '';
     if (want !== shown) { shown = want; box.hidden = !p; if (p) box.style.transform = 'translate(' + Math.round(p.x) + 'px,' + Math.round(p.y) + 'px) scale(' + k + ')'; }
   }
   const on = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } };
-  const off = () => { if (!pads() && raf) { cancelAnimationFrame(raf); raf = 0; box.hidden = true; shown = ''; html.classList.remove('padon'); } };
+  const off = () => { if (!pads() && raf) { cancelAnimationFrame(raf); raf = 0; box.hidden = true; shown = ''; setPad(false); } };
   addEventListener('gamepadconnected', on);
   addEventListener('gamepaddisconnected', () => setTimeout(off, 0));
   // a finger or the mouse takes over: the box and the focus ring go until the pad is used again
-  addEventListener('pointerdown', () => { if (html.classList.contains('padon')) { html.classList.remove('padon'); box.hidden = true; shown = ''; } }, { capture: true, passive: true });
+  addEventListener('pointerdown', () => { if (html.classList.contains('padon')) { setPad(false); box.hidden = true; shown = ''; } }, { capture: true, passive: true });
   if (pads()) on();
   return {
     /* Smoke: where the box is ({ x, y, key }) or null, and a new town's box starts over. */
