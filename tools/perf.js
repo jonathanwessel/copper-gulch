@@ -1,5 +1,7 @@
 // node tools/perf.js [--dpr 2] [--throttle 4] [--seconds 6] [--tier low|med|high] [--town gulch|drycreek|ridge|falls|empire|falls-empire|mesa-empire|radium-empire|map] [--limit 33] [--pre "js run before the case"] [--eval "js run in the page first"] [--report "js read after"] [--profile] [--script ms] [--calls n]
 //   [--ab "on => js" [--each "js"] [--rounds 4]]: an A/B of one change inside one page (see AB below)
+//   [--at s] [--warm s]: the fight's moment, and the uncounted frames before the measure (1 s)
+// calls is the median frame's draw calls, callsMax the most in any frame (a shadow redraw), which --calls gates.
 // --town map: the empire map with every town open, built up, wagons on the roads and the Capital's city with all five
 //   institutions (no raider to follow there).
 // --town radium-empire: Radium Springs in play with the Mesa case's whole empire working behind it, the Mesa built up
@@ -24,6 +26,8 @@ import { chromium } from './cdp.js';
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 // --at s: the game seconds a town case steps its wave before measuring (every case but the map)
 const AT = +arg('at', 3);
+// --warm s: frames drawn under the throttle before the measure, not counted (default 1)
+const WARM = +arg('warm', 1);
 const TOWN = arg('town', 'gulch'), DPR = +arg('dpr', 2), THROTTLE = +arg('throttle', 4), SECONDS = +arg('seconds', 6), EVAL = arg('eval', ''), REPORT = arg('report', ''), LIMIT = +arg('limit', 33);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -193,15 +197,18 @@ try {
   };
   await setup();
   const remeasure = async () => { if (FIXED) { await p.close(); await setup(); } return measure(); };
-  const measure = () => p.evaluate(async sec => {
+  const measure = () => p.evaluate(async ([sec, warm]) => {
+    // a warm-up under the throttle, not counted, with a fixed fight's clock still held (the perf headroom box,
+    // 2026-12-09): the map's first measure in a page read about 1 ms over its second, and the fight's moment stays AT
+    await new Promise(done => { const w0 = performance.now(); const f = now => now - w0 < warm * 1000 ? requestAnimationFrame(f) : done(); requestAnimationFrame(f); });
     // a fixed-fight case lets its clock run from here (see the Mesa case); foesAt is the fight it starts from
     if (Object.prototype.hasOwnProperty.call(CG.game, 'advance')) delete CG.game.advance;
     const foesAt = CG.game.town.waves.foes.length, gameAt = +(CG.game.clock.t - (window.__perfT0 || 0)).toFixed(2);
     const times = [], gpu = []; let last = performance.now();
-    const gl = (CG.town || CG.map).view.renderer.getContext(), px = new Uint8Array(4), track = [];
+    const vw = (CG.town || CG.map).view, gl = vw.renderer.getContext(), px = new Uint8Array(4), track = [], calls = [];
     const battle = CG.town && CG.town.battle; let id = null;
     // wait for the GPU every frame (a one-pixel read), so the time includes drawing, not just the script
-    await new Promise(done => { const t0 = last; const f = now => { const w0 = performance.now(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); now = performance.now(); gpu.push(now - w0); times.push(now - last); last = now;
+    await new Promise(done => { const t0 = last; const f = now => { const w0 = performance.now(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); now = performance.now(); gpu.push(now - w0); times.push(now - last); last = now; if (vw.stats) calls.push(vw.stats.calls);
         // follow one raider on screen while the clock says three seconds have not passed since tracking began
         if (battle && now - t0 < 3000 && !CG.town.paused) {
           if (id === null || !battle.foes.has(id)) id = [...battle.foes.keys()].find(k => battle.foes.get(k).obj.position.x > -50) ?? null;
@@ -222,8 +229,13 @@ try {
     const sj = jumps.slice().sort((a, b) => a - b), jmed = sj[sj.length >> 1] || 0, jmax = sj[sj.length - 1] || 0;
     const still = jumps.filter(j => j < .05).length / Math.max(1, jumps.length);
     const v = (CG.town || CG.map).view, s = v.stats || {};
-    return { towns: Object.keys(CG.game.towns).length, inPlay: CG.game.active, frames: times.length, median: q(.5), script: script[script.length >> 1], p90: q(.9), fps: 1000 / q(.5), calls: s.calls, triangles: s.triangles, size: s.w + 'x' + s.h, tier: s.tier, foesAt, gameAt, foes: CG.game.town.waves.foes.length, smooth: { samples: jumps.length, medianJump: +jmed.toFixed(2), maxJump: +jmax.toFixed(2), stillFrames: +still.toFixed(2), worst } };
-  }, SECONDS);
+    // draw calls per frame: the median frame's and the most in any frame. A frame that redraws the sun's shadow map
+    // (every 60 frames, every third while tower heads turn) draws its casters twice, so the last frame's count read 68
+    // to 83 on one fixed Mesa fight (the perf headroom box, 2026-12-09: 23 of 336 frames redrew it, 71-83 calls there
+    // and 57-70 on the rest). The --calls gate reads the most.
+    const cs = calls.slice().sort((a, b) => a - b), callsMedian = cs[cs.length >> 1] ?? s.calls, callsMax = cs[cs.length - 1] ?? s.calls;
+    return { towns: Object.keys(CG.game.towns).length, inPlay: CG.game.active, frames: times.length, median: q(.5), script: script[script.length >> 1], p90: q(.9), fps: 1000 / q(.5), calls: callsMedian, callsMax, triangles: s.triangles, size: s.w + 'x' + s.h, tier: s.tier, foesAt, gameAt, foes: CG.game.town.waves.foes.length, smooth: { samples: jumps.length, medianJump: +jmed.toFixed(2), maxJump: +jmax.toFixed(2), stillFrames: +still.toFixed(2), worst } };
+  }, [SECONDS, WARM]);
   // --ab "on => js": flips the page between two states (on false, then true) in windows of --seconds, in the order
   // ABBA ABBA, and prints each side's median frame and script part. Runs one after another move about 1.5 ms with the
   // wave's moment and the machine (perf headroom box, 2026.11.27-6), so a change is judged inside one page and one wave.
@@ -317,16 +329,16 @@ const sm = out.smooth, jerky = TOWN === 'map' ? null : sm.samples < 20 ? 'too fe
   : sm.maxJump > 3 * sm.medianJump ? `a raider jumped ${sm.maxJump} px in one frame, over 3 times the median ${sm.medianJump} px` : null;
 const SCRIPT = +arg('script', 0); // --script ms: the median script part of a frame must stay under it too
 const slowScript = SCRIPT && out.script > SCRIPT;
-const CALLS = +arg('calls', 0), manyCalls = CALLS && out.calls >= CALLS; // --calls n: fewer draw calls than n
+const CALLS = +arg('calls', 0), manyCalls = CALLS && out.callsMax >= CALLS; // --calls n: fewer draw calls than n in every frame
 
 // a fixed fight whose clock ran while the case was built starts later than AT plus the call's own step: a broken case
 const loose = FIXED && out.gameAt > AT + 1 ? `the clock ran while the case was built (game time ${out.gameAt} s at the measure, not ${AT})` : null;
 const fewRises = process.argv.includes('--rise') && !(out.rises >= 3);
 const ok = out && !fewRises && !loose && !errs.length && out.median <= LIMIT && !slowScript && !manyCalls && out.tier === startTier && !jerky;
 console.log(JSON.stringify({ ...out, median: +out.median.toFixed(1), script: +out.script.toFixed(1), p90: +out.p90.toFixed(1), fps: +out.fps.toFixed(1), dpr: DPR, throttle: THROTTLE }));
-console.log(ok ? 'ok' : fewRises ? 'FAIL only ' + out.rises + ' builds went up while it measured' : loose ? 'FAIL ' + loose : errs.length ? 'FAIL the page threw: ' + errs[0].split('\n').filter((l, i) => !i || /ERROR/.test(l)).slice(0, 6).join(' | ') : manyCalls ? `FAIL ${out.calls} draw calls, not fewer than ${CALLS}` : slowScript ? `FAIL the script part of a frame is ${out.script.toFixed(1)} ms, over ${SCRIPT} ms` : jerky ? 'FAIL not smooth: ' + jerky : out.tier !== startTier ? `FAIL frames were slow enough to step down from ${startTier} to ${out.tier}` : `FAIL median frame ${out.median.toFixed(1)} ms is over ${LIMIT} ms`);
+console.log(ok ? 'ok' : fewRises ? 'FAIL only ' + out.rises + ' builds went up while it measured' : loose ? 'FAIL ' + loose : errs.length ? 'FAIL the page threw: ' + errs[0].split('\n').filter((l, i) => !i || /ERROR/.test(l)).slice(0, 6).join(' | ') : manyCalls ? `FAIL ${out.callsMax} draw calls in a frame, not fewer than ${CALLS}` : slowScript ? `FAIL the script part of a frame is ${out.script.toFixed(1)} ms, over ${SCRIPT} ms` : jerky ? 'FAIL not smooth: ' + jerky : out.tier !== startTier ? `FAIL frames were slow enough to step down from ${startTier} to ${out.tier}` : `FAIL median frame ${out.median.toFixed(1)} ms is over ${LIMIT} ms`);
 // gates within 10% of their limit print "close", like the bots' gate margins (2026.11.21-3: the Silver Falls script
 // part sat at 9.5 ms against 10 and read 8.9-10.8 run to run, so a change that cost nothing seemed to break it)
-for (const [name, v, lim] of [['frame', out.median, LIMIT], ['script', out.script, SCRIPT], ['draw calls', out.calls, CALLS]]) if (lim && v <= lim && v > lim * .9) console.log(`close ${name} ${+v.toFixed(1)} against ${lim}`);
+for (const [name, v, lim] of [['frame', out.median, LIMIT], ['script', out.script, SCRIPT], ['draw calls', out.callsMax, CALLS]]) if (lim && v <= lim && v > lim * .9) console.log(`close ${name} ${+v.toFixed(1)} against ${lim}`);
 process.exitCode = ok ? 0 : 1;
 setTimeout(() => process.exit(), 100);
