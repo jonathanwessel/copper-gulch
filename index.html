@@ -114,6 +114,10 @@ html.no3d body { background: var(--bg); }
 .coins b { font-size: 1.15rem; color: var(--gold); min-width: 5ch; }
 .coins .inc { font-size: .8rem; color: var(--good); min-width: 7.5ch; }
 .coin { width: 14px; height: 14px; background: var(--gold); border: 2px solid #7a5a12; box-shadow: inset -2px -2px 0 #c99a2a; flex: none; }
+/* coins flying to the counter (src/ui/coinburst.js): over the cards and toasts, under the tip cards, no touches */
+.coinfx { position: fixed; inset: 0; pointer-events: none; z-index: 35; overflow: hidden; }
+.flycoin { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; background: var(--gold); border: 2px solid #7a5a12; box-shadow: inset -2px -2px 0 #c99a2a; will-change: transform; }
+.flycoin[hidden] { display: none; }
 .hudleft { display: grid; gap: 6px; align-self: start; align-content: start; justify-items: start; pointer-events: none; flex: 1 1 0; min-width: 0; }
 .hudleft > .wave { max-width: 100%; min-width: 0; }
 .hudleft > * { pointer-events: auto; }

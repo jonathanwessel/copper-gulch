@@ -8,6 +8,7 @@ import { start } from './serve.js';
 import { chromium } from './cdp.js';
 import { mergeCheck, towerCheck } from './merge-check.js';
 import { leanCheck } from './lean-check.js';
+import { burstCheck } from './burst-check.js';
 import { NODE_COST } from '../src/data/institutions.js';
 
 const SIZES = { phone: [400, 860], land: [860, 400], desk: [1366, 800] };
@@ -437,6 +438,9 @@ async function run() {
       // slides in; left alone the view comes back where it was; a drag mid-lean takes the camera at once with no jump and
       // the ground stays under the finger; calm motion keeps the camera still and the bar's slide off
       bad.push(...(await leanCheck(page)));
+      // coins burst out (Juice part 3): a falling boss and a Call now tap send coins from where they came to the counter,
+      // which counts up as they land and ends on the purse, its cell's box fixed; one pool, nothing left after; calm none
+      bad.push(...(await burstCheck(page)));
       // the workers called to arms can be tapped too (roadmap review 2026.11.22-9): a real tap on a pair by the road
       // opens their card with their building's name and the seconds left, the ring sits on them, and it says Back to work!
       // once the call ends

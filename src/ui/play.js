@@ -50,6 +50,8 @@ import { fmt, fmtDmg, fmtLive, sellsFor, perSecond, madeWords, oneOf, vaultCount
 import { heart } from './heart.js';
 import { BADGE } from '../data/badges.js';
 import { badgeBanner } from '../core/badges.js';
+import { Flights, burst, stopBursts } from './coinburst.js';
+import { calmMotion } from '../render/motion.js';
 const cap = s => s[0].toUpperCase() + s.slice(1);
 /* Pixels the goal's tag stands above its building, on a stem, so its frame never covers the building it names. */
 const GOAL_LIFT = 18;
@@ -75,6 +77,15 @@ export function mountPlay(root, game, viewApi, shell = {}) {
   const coinIcon = el('span', 'coin'), coinNum = el('b'), inc = el('span', 'inc');
   coins.append(coinIcon, coinNum, inc);
   coins.setAttribute('role', 'button'); coins.tabIndex = 0; // tap the coins: where they come from
+  // a lump of coins flies to the counter, which shows the purse less the coins still in flight (Juice part 3)
+  const flights = new Flights(), pageNow = () => performance.now() / 1000;
+  const paintCoins = () => setText(coinNum, fmtLive(Math.max(0, town.coins - flights.pending(pageNow()))));
+  const bump = () => coinIcon.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.3)' }, { transform: 'scale(1)' }], { duration: 180 });
+  const coinsFrom = (amount, x, y) => {
+    if (!(amount > 0) || game.catching || document.hidden || calmMotion() || !ui.isConnected) return;
+    const to = coinIcon.getBoundingClientRect();
+    if (burst(flights, amount, x, y, to, pageNow(), bump)) paintCoins();
+  };
   // the place bar (owner rule: the top bar never grows with the towns): the town's name, Map (every town, alerts, towns
   // to start) and one back button to the last place in play, so two places are one tap apart
   const place = el('div', 'place'); place.id = 'placeBar';
@@ -116,7 +127,10 @@ export function mountPlay(root, game, viewApi, shell = {}) {
   const vaultBtn = el('button', 'vaultbtn'); vaultBtn.id = 'vaultBtn'; vaultBtn.append(heart(), vault); // a heart and the hits it can take, the same at every place (review of 2026.11.20-14: the small "Vault" and "Stock" read as gold) // tap it: the vault's strength explained. Its name over the bar says what the bar is (review of 2026.11.20-12: a strongbox icon and a green bar with no word read as nothing; review of 2026.11.19-14 had added the icon)
   vaultBtn.setAttribute('aria-label', 'Hits the ' + store + ' can take');
   const call = el('button', 'btn small call', 'Call now'); call.id = 'callWave';
-  call.addEventListener('click', () => { const b = callEarly(game, town); if (b > 0) toast('Wave called early. You got ' + fmt(b) + ' bonus coins.', 2500); });
+  call.addEventListener('click', () => {
+    const r = call.getBoundingClientRect(), b = callEarly(game, town);
+    if (b > 0) { coinsFrom(b, r.left + r.width / 2, r.top + r.height / 2); toast('Wave called early. You got ' + fmt(b) + ' bonus coins.', 2500); }
+  });
   // the vault's heart first at every place, so the timer sits right after the wave it counts down to (clarity fix 8an:
   // "Wave 4 ♥ 25 in 0:49" read as 25 raiders in 49 seconds; 8af did this for a won outpost)
   wave.append(vaultBtn, waveBtn, waveInfo, call);
@@ -706,6 +720,11 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     }
   }
 
+  // an order's or a contract's coins fly from the good's count on the goods strip, or the strip, or low in the middle
+  const coinsFromGood = (amount, good) => {
+    const n = !strip.hidden && stripNums[good] && stripNums[good].parentElement, b = n ? n.getBoundingClientRect() : !strip.hidden ? strip.getBoundingClientRect() : null;
+    coinsFrom(amount, b && b.width ? b.left + b.width / 2 : innerWidth / 2, b && b.width ? b.top + b.height / 2 : innerHeight * .7);
+  };
   // news from the road
   const offs = [
     game.bus.on('wave:start', e => { if (e.town === town.id && e.boss) toast('Wave ' + e.wave + '. The ' + bossName(town) + ' is coming. Stop it before it reaches the ' + store + '.', 4000, { kind: 'boss' }); }),
@@ -718,7 +737,7 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     // the boss toast goes when its wave ends, won or lost (clarity fix 8i: it stayed under the Wave 20 lost card)
     game.bus.on('wave:clear', e => { if (e.town === town.id) dropToasts('boss'); }),
     game.bus.on('charter:offer', e => { if (e.town === town.id && !isOutpost(town)) toast('You can sign the charter for ' + e.deeds + (e.deeds === 1 ? ' deed' : ' deeds') + '. Tap Perks.', 4000, { kind: 'here' }); }), // only where Perks shows (review of 2026.11.23-6: in Pine Hollow)
-    game.bus.on('contract:done', e => { if (!game.catching) toast(contractDone(e) + ' Tap Map, then Capital, to take another contract.', 5000, { kind: 'tomap' }); }),
+    game.bus.on('contract:done', e => { if (!game.catching) coinsFromGood(e.coins, e.good); if (!game.catching) toast(contractDone(e) + ' Tap Map, then Capital, to take another contract.', 5000, { kind: 'tomap' }); }),
     game.bus.on('contract:miss', e => { if (!game.catching) toast(contractMissed(e) + ' Tap Map, then Capital, to take another contract.', 5000, { kind: 'tomap' }); }),
     // only with the goal strip off: the strip already says the save with its count (fresh-eyes read of 2026.11.27-8: the
     // toast said it a second time over the map)
@@ -727,7 +746,9 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     // a later pair of laws opens (M7, the top layer part 1); the first has its tip card
     game.bus.on('laws:open', e => { const w = lawOpenToast(e); if (w && !game.catching) toast(w, 5000, { kind: 'tomap' }); }),
     game.bus.on('capital:ready', e => { if (!game.catching && (game.shared.goals || {}).off) toast(capitalReadyWords(e), 5000); }),
-    game.bus.on('order:done', e => { if (!game.catching) toast(orderDone(e, e.town === town.id), 4000); }),
+    game.bus.on('order:done', e => { if (!game.catching) { coinsFromGood(e.coins, e.good); toast(orderDone(e, e.town === town.id), 4000); } }),
+    // a boss falls here: its bounty flies from where it fell (Juice part 3)
+    game.bus.on('kill', e => { if (e.town !== town.id || !FOES[e.kind] || !FOES[e.kind].boss) return; const p = shell.view && shell.view.projectFoe ? shell.view.projectFoe(e.foe) : null; coinsFrom(e.coins, p ? p.x : innerWidth / 2, p ? p.y : innerHeight / 2); }),
     game.bus.on('order:miss', e => { if (!game.catching && !e.gaveUp) toast(orderMissed(e, e.town === town.id), 5000); }),
     game.bus.on('arms:end', e => { if (e.town === town.id) toast('Your workers are back at work.', 2500); }),
     // a new badge (M7, Juice and extras part 5): a short banner, once the Badges card has been seen; the ones before it
@@ -1023,6 +1044,8 @@ export function mountPlay(root, game, viewApi, shell = {}) {
   let airLit = false; // the Airfield's highlight is on (its sheet is open)
   function frame(dt) {
     acc += dt; cardAcc += dt;
+    // while coins fly, the counter counts up as each lands, every frame (its cell keeps its size: four characters)
+    if (flights.list.length) { flights.tidy(pageNow()); paintCoins(); }
     // a raider's card keeps up with it ten times a second (the simulation steps four times a second)
     if (foeUi && (foeAcc += dt) > .1) { foeAcc = 0; if (!foeUi.update()) close(); }
     if ((bossAcc += dt) > .1) { boss.update(bossAcc); bossAcc = 0; } // the boss bar, ten times a second
@@ -1141,7 +1164,7 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     incomeWindow(game);
     lastIncome = incomeNow(); const per = lastIncome.value; // every town and outpost pays into the one purse
     earnPer = per; // the strip's time to go and the top bar's rate are one number
-    setText(coinNum, fmtLive(town.coins)); setText(inc, '+' + rate(per));
+    paintCoins(); setText(inc, '+' + rate(per));
     // a hold step's save count too (saveNeed; fresh-eyes read of 2026.11.27-8: its count and time to go froze at the first paint)
     if (goalCur && (needOf(goalCur) || goalCur.meter || goalCur.heldText || goalCur.count) && doneFor <= 0) setText(goalWords, goalWordsOf(goalCur));
     paintStrip(); paintCoinCosts();
@@ -1186,7 +1209,7 @@ export function mountPlay(root, game, viewApi, shell = {}) {
   /* Take this town's screen down (switching towns builds a new one). */
   // a toast about this town's own things goes with it, so it never shows in the next place (review of 2026.11.23-6: Iron
   // Ridge's "New research" toast in Pine Hollow, over its Research sheet)
-  const destroy = () => { dropToasts('here'); if (ro) ro.disconnect(); for (const off of offs) off(); ui.remove(); const lc = document.getElementById('lostCard'); if (lc) lc.remove(); };
+  const destroy = () => { dropToasts('here'); stopBursts(flights); if (ro) ro.disconnect(); for (const off of offs) off(); ui.remove(); const lc = document.getElementById('lostCard'); if (lc) lc.remove(); };
   return { frame, open, openSpot, openFoe, openWorker, close, current: () => openId, selBox: selectedTowerBox, el: ui, sheets, openGoods, strip, openMenu, openResearch, openPerks, openAuto, openArms, openIncome, openVault, openWave, openPlaces, openCapital, openAirfield, destroy };
 }
 

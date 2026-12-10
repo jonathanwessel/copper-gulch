@@ -60,7 +60,8 @@ const SCREENS = [
     const max = 48000, w = { id: ws.nextId++, kind: 'wagon', lane: 0, hp: max, max, s: .2, slow: 0, slowT: 0, frozenT: 0, poison: 0, poisonT: 0, rot: 0, eat: 0, brittle: 0 };
     ws.foes.push(w); window.__leanBoss = w;
     for (let i = 0; i < 150 && !(CG.town.leanState().k > .97); i++) await wait(20);
-    if (!(CG.town.leanState().k > .97)) window.__tipMiss = 'the camera lean toward the war wagon (' + JSON.stringify(CG.town.leanState().k) + ')';
+    // the failure names the bosses on the road (kind, place, health) and the lean's state, so a miss reads its cause
+    if (!(CG.town.leanState().k > .97)) window.__tipMiss = 'the camera lean toward the war wagon (' + JSON.stringify(CG.town.leanState().k) + ', ' + JSON.stringify({ phase: ws.phase, calm: document.documentElement.classList.contains('calm'), bosses: ws.foes.filter(f => f.kind === 'wagon').map(f => [f.id, +f.s.toFixed(2), Math.round(f.hp), !!f.dead]), lean: CG.town.leanState() }) + ')';
   }],
   // the workers called to arms (roadmap review 2026.11.22-9): a tap on a pair by the road opens their card
   ['workers', async () => {

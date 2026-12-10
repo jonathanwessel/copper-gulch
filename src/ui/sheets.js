@@ -763,7 +763,7 @@ export function menuSheet(ctx) {
       sec('Graphics', row, el('p', 'uses', 'Low runs smoothest. High looks best.'));
     }
 
-    // Motion (Juice part 2): Calm keeps the camera still when a boss comes out; until one is picked, the device's own
+    // Motion (Juice part 2): Calm keeps the camera still when a boss comes out, and sends no coins flying (part 3); until one is picked, the device's own
     // reduce motion setting decides (src/render/motion.js)
     {
       const row = el('div', 'seg'); row.id = 'motionSeg';
@@ -775,7 +775,7 @@ export function menuSheet(ctx) {
       }
       paint();
       // both choices say what they do (fresh-eyes read of 2026.12.09-1: Full had no line)
-      sec('Motion', row, el('p', 'uses', 'Full moves the camera to show each boss. Calm keeps it still.'));
+      sec('Motion', row, el('p', 'uses', 'Full moves the camera to show each boss, and coins fly to your coin count. Calm does neither.'));
     }
 
     // Sound: the Music and Sound sliders, and Voice where the device has its own voice to read the explainer cards

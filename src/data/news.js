@@ -3,6 +3,14 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.09-2',
+    lines: [
+      'When a boss like the war wagon falls, coins fly from it to your coin count at the top. The count goes up as they land.',
+      'Coins also fly when an order or a contract pays. Tap Call now to get bonus coins, and they fly too.',
+      'Tap Menu, then Calm under Motion, to turn off flying coins.',
+    ],
+  },
+  {
     v: '2026.12.09-1',
     lines: [
       'When a boss comes onto the road, the camera moves to show it for a moment. Its health bar slides in at the top.',
