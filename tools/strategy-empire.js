@@ -84,14 +84,22 @@ const lane = async () => {
 };
 await Promise.all(Array.from({ length: lanes }, lane));
 const med = a => { const b = a.filter(x => x != null).sort((x, y) => x - y); return b.length * 2 <= a.length ? null : b[Math.floor(b.length / 2)]; };
-const rows = who.map(w => { const rs = runs.filter(r => r.who === w); return { w, n: rs.filter(r => r.falls != null).length, of: rs.length, falls: med(rs.map(r => r.falls)), cap: med(rs.map(r => r.capital)), mn: rs.filter(r => r.mesa != null).length, mesa: med(rs.map(r => r.mesa)), mesaRun: rs.some(r => r.mesaRun), rn: rs.filter(r => r.radium != null).length, radium: med(rs.map(r => r.radium)), radRun: rs.some(r => r.radRun) }; });
-const best = Math.min(...rows.map(r => r.falls ?? Infinity));
+/* Evaluation 3 fix 3e (REVIEW.md theme 6): shares first plays the active player's game to the end of the Mesa's first
+   hour by design, so its Capital, Silver Falls and Thunder Mesa are the active player's to the number, and a table that
+   showed them as its own read as a strategy that kept up. They print as the active player's and stay out of the best and
+   the gate; it is compared from the Stock Exchange on, at Radium Springs (and sharesDistinct checks it plays its own game
+   there). A run whose early milestones differ from the active one's on its seed fails: then it no longer copies them. */
+const { SAME_TO_MESA, sharesCopied } = await import('./shares.js');
+const copied = w => SAME_TO_MESA[w] && who.includes(SAME_TO_MESA[w]);
+const rows = who.map(w => { const rs = runs.filter(r => r.who === w); return { w, copy: copied(w), n: rs.filter(r => r.falls != null).length, of: rs.length, falls: med(rs.map(r => r.falls)), cap: med(rs.map(r => r.capital)), mn: rs.filter(r => r.mesa != null).length, mesa: med(rs.map(r => r.mesa)), mesaRun: rs.some(r => r.mesaRun), rn: rs.filter(r => r.radium != null).length, radium: med(rs.map(r => r.radium)), radRun: rs.some(r => r.radRun) }; });
+const own = rows.filter(r => !r.copy), asOf = r => `the ${SAME_TO_MESA[r.w]} game to the Mesa's first hour`;
+const best = Math.min(...own.map(r => r.falls ?? Infinity));
 console.log('strategy | Capital (median) | Silver Falls (median) | opened on | behind the best');
-for (const r of rows) console.log(`  ${r.w} | ${h(r.cap)} | ${h(r.falls)} | ${r.n}/${r.of} | ${r.falls == null ? '-' : Math.round(100 * (r.falls / best - 1)) + '%'}`);
-const mBest = Math.min(...rows.map(r => r.mesa ?? Infinity));
+for (const r of rows) console.log(r.copy ? `  ${r.w} | ${asOf(r)}` : `  ${r.w} | ${h(r.cap)} | ${h(r.falls)} | ${r.n}/${r.of} | ${r.falls == null ? '-' : Math.round(100 * (r.falls / best - 1)) + '%'}`);
+const mBest = Math.min(...own.map(r => r.mesa ?? Infinity));
 if (rows.some(r => r.mesaRun)) {
   console.log('strategy | Thunder Mesa (median) | founded on | behind the best');
-  for (const r of rows) console.log(`  ${r.w} | ${h(r.mesa)} | ${r.mn}/${r.of} | ${r.mesa == null ? '-' : Math.round(100 * (r.mesa / mBest - 1)) + '%'}`);
+  for (const r of rows) console.log(r.copy ? `  ${r.w} | ${asOf(r)}` : `  ${r.w} | ${h(r.mesa)} | ${r.mn}/${r.of} | ${r.mesa == null ? '-' : Math.round(100 * (r.mesa / mBest - 1)) + '%'}`);
 }
 const rBest = Math.min(...rows.map(r => r.radium ?? Infinity));
 if (rows.some(r => r.radRun)) {
@@ -114,12 +122,15 @@ const { SHARE_MOST, sharesDistinct } = await import('./shares.js');
 // and the shares-first player plays its own game, not the active player's (sharesDistinct)
 if (who.includes('shares') && who.includes('active')) misses.push(...sharesDistinct(runs));
 for (const x of runs) if (x.shares && x.shares.part > SHARE_MOST) misses.push(`${x.who} ${x.seed}: shares carried ${(100 * x.shares.part).toFixed(1)}% of the empire's coins (at most ${100 * SHARE_MOST}%)`);
+misses.push(...sharesCopied(runs, h));
 for (const r of rows) {
+  // a copied run's Falls and Mesa are the active player's (SAME_TO_MESA): only its Radium Springs is gated
+  if (!r.copy) {
   if (r.falls == null) misses.push(`${r.w}: Silver Falls opened on ${r.n} of ${r.of} seeds in its own empire run (want more than half)`);
   else if (r.falls > best * SLACK) misses.push(`${r.w}: Silver Falls at ${h(r.falls)}, ${Math.round(100 * (r.falls / best - 1))}% behind the best (${h(best)}, limit 25%)`);
   else if (r.falls > best * SLACK * .95) console.log(`close: ${r.w} opens Silver Falls ${Math.round(100 * (r.falls / best - 1))}% behind the best (limit 25%)`);
   // part 1c: the same for Thunder Mesa, plus its wave 10 at 7-9 minutes from getting there on every seed that founds it
-  if (!r.mesaRun) continue;
+  if (r.mesaRun) {
   if (r.mesa == null) misses.push(`${r.w}: Thunder Mesa founded on ${r.mn} of ${r.of} seeds in its own empire run (want more than half)`);
   else if (r.mesa > mBest * SLACK) misses.push(`${r.w}: Thunder Mesa at ${h(r.mesa)}, ${Math.round(100 * (r.mesa / mBest - 1))}% behind the best (${h(mBest)}, limit 25%)`);
   else if (r.mesa > mBest * SLACK * .95) console.log(`close: ${r.w} founds Thunder Mesa ${Math.round(100 * (r.mesa / mBest - 1))}% behind the best (limit 25%)`);
@@ -129,6 +140,8 @@ for (const r of rows) {
     // the Mesa's save holds at most twice its price over the income when it started, plus 10 minutes for a short price
     // (the long Mesa saves box, 2026.11.26-10: the Ridge's and Sandy Bend's foremen spent 52-87 minute saves)
     if (x.mPrice != null && x.mHeld / 60 > 2 * x.mPrice + 10) misses.push(`${r.w} ${x.seed}: the Mesa save held ${Math.round(x.mHeld / 60)} min for a price of ${Math.round(x.mPrice)} min of income (want at most twice, plus 10)`);
+  }
+  }
   }
   // Radium Springs part 1c: the same for Radium Springs, on to it from each strategy's own Mesa hour (toRadium), with
   // its save held at most twice its price over the median income while it saved, plus 10 minutes (rule 60)

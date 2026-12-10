@@ -94,7 +94,12 @@ if (process.argv[1] && process.argv[1].endsWith('radium-newcomer.js')) {
     const gcLate = r.gcWon == null || r.gcWon > GC_MOST;
     const miss = !r.flew || r.share >= AIR_MOST || (r.stepAt != null && r.stepDone == null) || gcLate;
     if (miss) bad++;
-    console.log(`seed ${seed}: Tesla step shown ${f(r.stepAt)}, cleared ${f(r.stepDone)}, first Tesla ${f(r.firstTesla)}; airships in waves ${from}-${AIR_TO} ${r.air.got} of ${r.flew} through (${Math.round(100 * r.share)}%, want under ${100 * AIR_MOST}%); Jammers ${r.jam.got} of ${r.jam.fell + r.jam.got} through, ${r.jam.pulses} pulses stopped ${r.jam.towers} towers, ${Math.round(100 * r.jamShare)}% of tower-seconds in waves; breaches ${r.breaches.join(',') || 'none'}; best wave ${r.best}, in Radium ${Math.round(100 * r.inRadium)}% of the time; towers ${r.towers}; Glowrock step ${f(r.gcStep)}, there ${f(r.gcAt)}, won ${f(r.gcWon)}${gcLate ? ' (want within ' + GC_MOST + ' min)' : ''}${miss ? '  MISS' : ''}`);
+    // a step that never showed says why (Evaluation 3 fix 3e: "Glowrock step never" on every seed and "Tesla step shown
+    // never" on three read as steps the newcomer was never shown; the Glowrock step waits for Radium's wave 20, and the
+    // newcomer had won Glowrock by 16 minutes through the new outpost's own steps, and the Tesla step comes only while no
+    // Tesla Coil stands, so a newcomer who built one first never needed it)
+    const why = (at, first, what) => at != null ? f(at) : first != null ? `never, not needed (${what} at ${f(first)})` : 'never';
+    console.log(`seed ${seed}: Tesla step shown ${why(r.stepAt, r.firstTesla, 'a Tesla Coil built')}, cleared ${f(r.stepDone)}, first Tesla ${f(r.firstTesla)}; airships in waves ${from}-${AIR_TO} ${r.air.got} of ${r.flew} through (${Math.round(100 * r.share)}%, want under ${100 * AIR_MOST}%); Jammers ${r.jam.got} of ${r.jam.fell + r.jam.got} through, ${r.jam.pulses} pulses stopped ${r.jam.towers} towers, ${Math.round(100 * r.jamShare)}% of tower-seconds in waves; breaches ${r.breaches.join(',') || 'none'}; best wave ${r.best}, in Radium ${Math.round(100 * r.inRadium)}% of the time; towers ${r.towers}; Glowrock step ${why(r.gcStep, r.gcWon, 'Glowrock won')}, there ${f(r.gcAt)}, won ${f(r.gcWon)}${gcLate ? ' (want within ' + GC_MOST + ' min)' : ''}${miss ? '  MISS' : ''}`);
   }
   console.log(bad ? 'FAIL radium-newcomer: ' + bad + ' miss' : 'ok radium-newcomer');
   process.exit(bad ? 1 : 0);

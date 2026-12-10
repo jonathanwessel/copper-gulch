@@ -33,6 +33,22 @@ export const cheapUpgrade = t => (t.towers || []).reduce((m, x) => Math.min(m, t
 /* The coins the newcomer lost to falls in every town between the Ridge's charter and Silver Falls (or the run's end). */
 export const climbLoss = rec => rec.lost.filter(x => rec.signed != null && x.at >= rec.signed && (rec.falls == null || x.at <= rec.falls)).reduce((a, x) => a + (x.lost || 0), 0);
 const mm = s => s == null ? 'never' : Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+/* The two seed-wide gates and the words of the verdict (Evaluation 3 fix 3e, REVIEW.md theme 6: "ok" stood under seed
+   5's "Silver Falls never" and two seeds' losses past 175K, so the line read as a lie). The gate is unchanged, decided in
+   the open: the newcomer makes mistakes by design, so Silver Falls in time on two seeds of three and the median, and the
+   median loss under the line; the verdict now names the allowance it used and the worst seed. at: the second each seed
+   opened Silver Falls (null: never), loss: the coins each lost to falls on the climb. */
+export function climbVerdict(at, loss) {
+  const miss = [], n = at.length, want = Math.ceil(FALLS_MOST * n);
+  const inTime = at.filter(x => x != null && x <= FALLS_BY).length, med = at.map(x => x == null ? Infinity : x).sort((a, b) => a - b)[Math.floor(n / 2)];
+  const lossMed = loss.slice().sort((a, b) => a - b)[Math.floor(loss.length / 2)];
+  const late = at.map((x, i) => [i + 1, x]).filter(([, x]) => x == null || x > FALLS_BY).map(([s, x]) => `seed ${s} ${x == null ? 'never' : Math.round(x / 60) + ' min'}`);
+  const worst = loss.reduce((b, x, i) => x > loss[b] ? i : b, 0), over = loss.filter(x => x > LOSS_MAX).length;
+  if (lossMed > LOSS_MAX) miss.push(`the newcomer lost a median ${k(lossMed)} coins to falls between the Ridge's charter and Silver Falls (want under ${k(LOSS_MAX)})`);
+  if (inTime < want || med > FALLS_BY) miss.push(`the newcomer opened Silver Falls on ${inTime} of ${n} seeds within ${FALLS_BY / 60} min (want ${want} and the median)`);
+  const text = `Silver Falls within ${FALLS_BY / 60} min on ${inTime} of ${n} seeds (want ${want} and the median, ${med === Infinity ? 'never' : Math.round(med / 60) + ' min'})${late.length ? ', late: ' + late.join(', ') : ''}; coins lost to falls on the climb median ${k(lossMed)} (limit ${k(LOSS_MAX)}), worst ${k(loss[worst])} (seed ${worst + 1})${over ? ', ' + over + ' seed' + (over > 1 ? 's' : '') + ' over the line' : ''}`;
+  return { miss, text };
+}
 const k = n => n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'K' : String(Math.round(n));
 
 export function climb(seed, minutes = MINUTES, onLine = null) {
@@ -105,12 +121,11 @@ if (process.argv[1] && process.argv[1].split(String.fromCharCode(92)).join('/').
     if (rec.blank.longest > BLANK_MAX) miss.push(`seed ${seed}: the strip was blank ${Math.round(rec.blank.longest)} s in a row from ${mm(rec.blank.at)} (want under ${BLANK_MAX} s from the Capital on)`);
     if (st.longest > STEP_MAX) miss.push(`seed ${seed}: "${st.which}" stayed up ${Math.round(st.longest / 60)} min in a row from ${mm(st.at)} (want under ${STEP_MAX / 60})`);
   }
-  const inTime = at.filter(x => x != null && x <= FALLS_BY).length, med = at.map(x => x == null ? Infinity : x).sort((a, b) => a - b)[Math.floor(at.length / 2)];
-  const lossMed = loss.slice().sort((a, b) => a - b)[Math.floor(loss.length / 2)];
-  console.log('coins lost to falls on the climb ' + loss.map(k).join(' ') + ', median ' + k(lossMed) + ' (limit ' + k(LOSS_MAX) + ')');
-  if (lossMed > LOSS_MAX) miss.push(`the newcomer lost a median ${k(lossMed)} coins to falls between the Ridge's charter and Silver Falls (want under ${k(LOSS_MAX)})`);
+  console.log('coins lost to falls on the climb ' + loss.map(k).join(' '));
   console.log('Silver Falls opened at ' + at.map(x => x == null ? 'never' : Math.round(x / 60)).join(' ') + ' min');
-  if (inTime < Math.ceil(FALLS_MOST * at.length) || med > FALLS_BY) miss.push(`the newcomer opened Silver Falls on ${inTime} of ${at.length} seeds within ${FALLS_BY / 60} min (want ${Math.ceil(FALLS_MOST * at.length)} and the median)`);
-  console.log(miss.length ? miss.map(m => 'FAIL ' + m).join(String.fromCharCode(10)) : 'ok');
+  const v = climbVerdict(at, loss);
+  miss.push(...v.miss);
+  // one verdict line that says what it counts (the seed lines' own misses, the wall and the strip, print as FAIL)
+  console.log(miss.length ? miss.map(m => 'FAIL ' + m).join(String.fromCharCode(10)) + String.fromCharCode(10) + 'FAIL climb probe: ' + v.text : 'ok climb probe: ' + v.text);
   process.exitCode = miss.length ? 1 : 0;
 }

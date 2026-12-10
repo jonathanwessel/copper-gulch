@@ -130,6 +130,20 @@ export function shareSummary(g, rec) {
   return { founded: rec.founded, buys: buys.length, towns, spent: Math.round(rec.spent), back: Math.round(rec.back), held: Math.round(worth), net: Math.round(net), added: Math.round(rec.added), earned: Math.round(rec.earned), park: Math.round(rec.park), part: rec.earned > 0 ? (Math.max(0, net) + rec.added) / rec.earned : 0, first: buys.length ? buys[0][0] : null, sold: (rec.trades.find(x => x[1] === 'sell') || [null])[0] };
 }
 
+/* Evaluation 3 fix 3e (REVIEW.md theme 6): the shares-first player plays the active player's game to the end of the
+   Mesa's first hour by design (asStrategy), so tools/strategy-empire.js prints its Capital, Silver Falls and Thunder Mesa
+   as the active player's and gates it at Radium Springs alone. This holds it to that: on every seed where both ran, those
+   three times are the active run's to the second, or the line says to gate them again. */
+export const SAME_TO_MESA = { shares: 'active' };
+export function sharesCopied(runs, h = x => x == null ? 'never' : (x / 3600).toFixed(2) + ' h') {
+  const out = [];
+  for (const [w, of] of Object.entries(SAME_TO_MESA)) for (const x of runs.filter(y => y.who === w)) {
+    const a = runs.find(y => y.who === of && y.seed === x.seed);
+    if (a && (a.capital !== x.capital || a.falls !== x.falls || a.mesa !== x.mesa)) out.push(`${w} ${x.seed}: its Capital, Silver Falls and Thunder Mesa (${h(x.capital)}, ${h(x.falls)}, ${h(x.mesa)}) differ from the ${of} run's (${h(a.capital)}, ${h(a.falls)}, ${h(a.mesa)}), so it no longer copies them: take it out of SAME_TO_MESA and gate them`);
+  }
+  return out;
+}
+
 /* The shares-first player plays its own game (part 3c2a): on every seed where both ran, its shares run bought more
    shares than the active player's, and its first buy came before the active player's (the box's first rule, shares
    with the coins nothing else needed, played exactly as the active player on seed 1). runs: strategy-empire's results
