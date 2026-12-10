@@ -2439,7 +2439,7 @@ async function run() {
         if (!r.onScreen) bad.push(name + ': the airship halfway along the sky lane is off screen at the home view');
         if (!r.card || !r.card.open || r.card.name !== 'Airship' || r.card.foe !== 9101) bad.push(name + ': a tap on the airship did not open its card ' + JSON.stringify(r.card));
         if (!r.ring || Math.abs(r.ring.y - skyY) > .5 || r.ring.off > .3) bad.push(name + ': the ring is not round the airship ' + JSON.stringify(r.ring));
-        if (!r.ring || r.ring.card !== 'Hit only by Tesla Coil') bad.push(name + ': the airship card does not say only the Tesla Coil hits it ' + JSON.stringify(r.ring && r.ring.card));
+        if (!r.ring || r.ring.card !== 'Only tower that reaches it Tesla Coil') bad.push(name + ': the airship card does not say only the Tesla Coil hits it ' + JSON.stringify(r.ring && r.ring.card));
         const P = r.pirate || {};
         if (town === 'mesa') {
         if (!P.shown || P.name !== 'Pirate airship') bad.push(name + ': the boss bar does not name the pirate airship ' + JSON.stringify(P));

@@ -97,6 +97,9 @@ export function lostLine(town) {
   // loss line's form, which names the card's own button (the read of 2026.12.04-1: "then tap Resume waves" with no
   // Resume button on the card, while the plain loss said Tap Play Copper Gulch)
   const play = ' Tap Play ' + (town.def.short || town.def.name);
-  if (atWall(town)) { const n = wallUpsWords(town); return whatHappened(town) + (l.back ? ' Back to wave ' + l.back + '.' : '') + play + (n ? ', make ' + n + ', then tap Resume waves.' : ', then Resume waves.'); }
-  return whatHappened(town) + (l.back ? ' Back to wave ' + l.back + '.' : '') + play + ', then Resume waves.'; // the button under it names the town (review of 2026.11.20-15)
+  // a first loss says what the strip there says (RESUME_LOST, "Build more towers"), so the three ways back read as one
+  // ladder: build more towers, then at the wall 8 upgrades (Evaluation 3 fix 3b item 4: "then Resume waves" here beside
+  // "make 8 tower upgrades" on the wall's card read as two rules for one town)
+  if (atWall(town)) { const n = wallUpsWords(town); return whatHappened(town) + (l.back ? ' Back to wave ' + l.back + '.' : '') + play + (n ? ', make ' + n + ', then tap Resume waves.' : ', then tap Resume waves.'); }
+  return whatHappened(town) + (l.back ? ' Back to wave ' + l.back + '.' : '') + play + ', build more towers, then tap Resume waves.'; // the button under it names the town (review of 2026.11.20-15)
 }

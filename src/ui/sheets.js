@@ -678,8 +678,11 @@ export function armsSheet(game, town) {
   return body => {
     const what = el('div', 'explain'), row = (a, b) => { const r = el('div'), v = el('b', null, b); r.append(el('span', null, a), v); what.append(r); return v; };
     body.append(el('p', 'note', 'Your workers leave the buildings and fight raiders on the road. The buildings make nothing until they come back.'), what);
-    const workers = row('Workers from', ''), lost = row('Income lost', ''); // coins, named as coins (clarity fix 8j: "Goods lost · About 11.6K coins" counted goods in coins)
+    // the fight's time above the coins it costs, so the loss reads as over that time (fresh-eyes read of fix 3b: "Income
+    // lost About 0.17 coins" above "They fight for" read as a second or the whole call)
+    const workers = row('Workers from', '');
     row('They fight for', span(ARMS.seconds));
+    const lost = row('Income lost', ''); // coins, named as coins (clarity fix 8j: "Goods lost · About 11.6K coins" counted goods in coins)
     // the rest after a call, which counts down in its own row while it runs, so the sheet never shows two times for one wait
     // (review of 2026.11.23-6: "Call again after 5 min" beside "Ready again in 4 min")
     const restName = row('Rest after a call', '').previousSibling, rest = restName.nextSibling;
@@ -691,7 +694,8 @@ export function armsSheet(game, town) {
     const paint = () => {
       const n = militia(town).length, l = armsLoss(game, town), b = armsBlock(game, town);
       setText(workers, n === 1 ? '1 building' : n + ' buildings');
-      setText(lost, 'About ' + fmt(l.coins) + ' coins');
+      // no fraction of a coin, which the game shows nowhere else (the same read)
+      setText(lost, l.coins < 1 ? 'Under 1 coin' : 'About ' + fmt(l.coins) + ' coins');
       go.disabled = !!b;
       const waiting = b === 'wait';
       paintRest();

@@ -68,7 +68,9 @@ const goodIcon = g => { const i = el('i', 'gicon' + (darkGood(GOODS[g].color) ? 
 /* The toast when a research item ends: its name and level, and the vault's new heart count when it adds hearts. */
 export function researchDoneWords(town, e) {
   const R = RESEARCH[e.id], walls = (R.effects || []).some(x => x.stat === 'vault');
-  return R.name + ' level ' + e.level + ' is done.' + (walls ? ' The ' + ((town.def && town.def.store) || 'vault') + ' can take ' + vaultMax(town) + ' hits now.' : ''); // hits, the Vault sheet's word for the count (clarity fix 8i: hearts, hits and breaks were three names)
+  // hits, the Vault sheet's word for the count (clarity fix 8i: hearts, hits and breaks were three names), and "full",
+  // since the heart beside it counts the hits left now (Evaluation 3 fix 3b item 2: "can take 31 hits now" beside a 26)
+  return R.name + ' level ' + e.level + ' is done.' + (walls ? ' A full ' + ((town.def && town.def.store) || 'vault') + ' takes ' + vaultMax(town) + ' hits now.' : '');
 }
 
 export function mountPlay(root, game, viewApi, shell = {}) {
@@ -474,7 +476,9 @@ export function mountPlay(root, game, viewApi, shell = {}) {
       if (!hasForeman(town, id)) {
         const h = el('button', 'btn small', 'Hire foreman'); h.id = 'hireForeman'; // its price as have / need beside it (review of 2026.11.19-13)
         // what a foreman does, in a few words (review of 2026.11.20-7: Hire foreman alone did not say)
-        card.append(el('p', 'uses', 'A foreman upgrades this building for you.')); // its own line, never wrapped beside the price
+        // its own line, never wrapped beside the price; "Hire" first, so it never reads as one already working
+        // (Evaluation 3 fix 3b item 3: "A foreman upgrades this building for you." above Hire foreman)
+        card.append(el('p', 'uses', 'Hire a foreman to upgrade this building for you.'));
         fr.append(costRow({ coins: hireCost(town, id), goods: {} }));
         h.disabled = town.coins < hireCost(town, id);
         h.addEventListener('click', () => { if (hireForeman(game, town, id)) paintCard(); });

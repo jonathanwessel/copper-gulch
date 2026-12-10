@@ -239,7 +239,7 @@ test('a town at its wall counts its upgrades on its map label, as the strip does
   t.lost.ups = WALL_UPS;
   assert.equal(stateWord(siteState(g, 'gulch')), 'On hold', 'the upgrades made, it waits for Resume waves');
   assert.equal(stateMark(siteState(g, 'gulch')), 'pause', 'the up mark goes once the upgrades are made');
-  assert.match(lostLine(t), /Back to wave \d+\. Tap Play Copper Gulch, then Resume waves\.$/);
+  assert.match(lostLine(t), /Back to wave \d+\. Tap Play Copper Gulch, then tap Resume waves\.$/);
   // a loss that is not a wall keeps a red On hold
   const g2 = empire('w-word2'); lose(g2, 31);
   assert.equal(stateWord(siteState(g2, 'gulch')), 'On hold');

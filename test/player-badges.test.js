@@ -47,7 +47,7 @@ test('a boss is beaten once its town stands past its boss wave, by its best wave
 
 test('the state earns bosses, towns, charters, the Capital, the Convention and Pioneer', () => {
   const g = newGame('bd2', 'gulch');
-  assert.deepEqual(earnedNow(g), ['town:gulch'], 'a game that starts in the Gulch has it open');
+  assert.deepEqual(earnedNow(g), ['town:gulch', 'boss:bandits'], 'a game that starts in the Gulch has it open, and so beat the bandit wagon that opens it');
   assert.deepEqual(earnedNow(newGame('bd2b')), [], 'a new game in Dry Creek has none');
   g.towns.gulch.bestWave = 10; g.towns.gulch.charters = 1;
   const r = g.addTown('ridge'); r.bestWave = CAPITAL_DEF.found.wave; g.shared.purse.coins = 1e12;
@@ -66,19 +66,21 @@ test('a badge is told once by the step that earns it, and the first one names it
   for (const t of Object.values(g.towns)) t.waves.hold = true;
   steps(g, CHECK_EVERY);
   assert.equal(told.length, 0);
+  g.town.bestWave = 10; steps(g, CHECK_EVERY);
+  assert.deepEqual(told, [{ id: 'boss:bandits', n: 1 }]); told.length = 0;
   g.addTown('gulch'); g.go('gulch'); for (const t of Object.values(g.towns)) t.waves.hold = true; steps(g, CHECK_EVERY);
-  assert.deepEqual(told, [{ id: 'town:gulch', n: 1 }]); told.length = 0;
+  assert.deepEqual(told, [{ id: 'town:gulch', n: 2 }]); told.length = 0;
   g.town.bestWave = 10;
   steps(g, CHECK_EVERY);
-  assert.deepEqual(told, [{ id: 'boss:wagon', n: 2 }]);
+  assert.deepEqual(told, [{ id: 'boss:wagon', n: 3 }]);
   steps(g, CHECK_EVERY * 3);
   assert.equal(told.length, 1, 'never twice');
-  assert.equal(firstBadgeLine(g), 'You opened Copper Gulch');
+  assert.equal(firstBadgeLine(g), 'You beat the bandit wagon');
   g.addTown('ridge');
   steps(g, CHECK_EVERY);
   assert.deepEqual(told.map(e => e.id), ['boss:wagon', 'town:ridge']);
-  assert.equal(told[1].n, 3);
-  assert.equal(firstBadgeLine(g), 'You opened Copper Gulch', 'the first stays the first');
+  assert.equal(told[1].n, 4);
+  assert.equal(firstBadgeLine(g), 'You beat the bandit wagon', 'the first stays the first');
 });
 
 /* A boss wave played to its end with its raiders taken off the road, and `leaks` raiders through. */
@@ -176,7 +178,8 @@ test('the Badges card waits for a town and its first minutes, and says the first
   assert.match(e.say({ badges: 7 }), /^You earned 7 badges so far\./);
   // the line under the chips: what earned it, or what earns it; before a tap, the first not earned
   const g = newGame('bd10', 'gulch'); checkBadges(g);
-  assert.equal(badgeFirstOpen(g), 'boss:bandits');
+  assert.equal(badgeFirstOpen(g), 'boss:wagon');
+  assert.equal(badgeLine(g, 'boss:bandits'), 'You beat the bandit wagon.', 'the Gulch open means the bandit wagon fell (fix 3b item 1)');
   assert.equal(badgeLine(g, 'town:gulch'), 'You opened Copper Gulch.');
   assert.equal(badgeLine(g, 'charter:ridge'), 'Not yet. Sign a charter in Iron Ridge. Charters open later in the game.');
   assert.equal(badgeBanner('charter:ridge'), 'New badge. Iron Ridge charter. You signed a charter in Iron Ridge.', 'a charter chip says which Iron Ridge it is');

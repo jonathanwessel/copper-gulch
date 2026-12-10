@@ -16,6 +16,7 @@ import { ARMS } from '../src/data/arms.js';
 import { CAPITAL_DEF } from '../src/data/capital.js';
 import { PATH_LEVEL } from '../src/data/towers.js';
 import { dist } from '../src/core/path.js';
+import { incomeWindow, windowRates } from '../src/core/explain.js';
 
 /* The Gulch with the Capital and the War Office built; `ups` War Office upgrades bought. Waves held. */
 function empire(seed, ups = ARMS.opens) {
@@ -105,6 +106,26 @@ test('the lost production is shown before the tap: every building\'s goods, and 
   const l = armsLoss(g, t);
   assert.ok(l.coins > 0); assert.ok(Object.keys(l.goods).length >= t.def.buildings.length - 1);
   assert.ok(armsLoss(g, t, ARMS.seconds * 2).coins > l.coins * 1.9);
+});
+
+test('the coins lost never pass what the town really sells, the top bar\'s meter (Evaluation 3 fix 3b item 5)', () => {
+  const g = empire('arms-sold'), t = g.town;
+  build(t, 20);
+  const est = armsLoss(g, t).coins;
+  // a window where the town sold only 1 timber coin a second: 40 sec of work lose at most 40 coins
+  g.incomeHist = [{ t: 0, earned: 0, tally: { [t.id]: {} } }, { t: 60, earned: 60, tally: { [t.id]: { 'sale:timber': 60, bounty: 999 } } }];
+  const l = armsLoss(g, t);
+  assert.ok(est > 40 && l.coins <= ARMS.seconds + 1e-9, est + ' then ' + l.coins);
+  assert.ok(Object.keys(l.goods).length >= t.def.buildings.length - 1, 'the goods not made are still every building\'s');
+  // a window under 10 sec says nothing yet, so the market estimate shows
+  g.incomeHist = [{ t: 0, earned: 0, tally: { [t.id]: {} } }, { t: 5, earned: 0, tally: { [t.id]: {} } }];
+  assert.equal(armsLoss(g, t).coins, est);
+  // and in play: the loss a second is never over the town's own rate on the top bar's window
+  delete g.incomeHist;
+  for (const x of Object.values(g.towns)) x.waves.hold = true;
+  for (let i = 0; i < 4 * 240; i++) { g.step(.25); if (i % 4 === 0) incomeWindow(g); }
+  const rate = windowRates(g).towns[t.id];
+  assert.ok(armsLoss(g, t).coins / ARMS.seconds <= rate + 1e-9, armsLoss(g, t).coins / ARMS.seconds + ' against ' + rate);
 });
 
 test('the militia shoots raiders in reach, and grows with its buildings\' levels', () => {

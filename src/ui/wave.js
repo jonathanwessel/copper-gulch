@@ -59,11 +59,14 @@ export const BEST_LABEL = 'Weak to';
    flagged both as an empty row in 2026.11.20-3 and as filler, so by the twice-flagged rule it goes). */
 /* An air raider (the airship, part 2b) names the only towers that reach it, the one thing a player tapping it needs
    (fresh-eyes read of 2026.11.26-11: its card said "No effects" and its coins, not that). */
-export const AIR_LABEL = 'Hit only by';
+// towers, since the Airfield's planes hit it too (Evaluation 3 fix 3b item 6: "Hit only by Tesla Coil" against the
+// Airfield's "They shoot raiders on the road and in the sky")
+export const AIR_LABEL = 'Only tower that reaches it';
+const AIR_LABELS = 'Only towers that reach it';
 /* foe: the raider itself, when the card is about one: an air boss brought low (the pirate airship's stage) is in every
    tower's reach, so its card names the tower weak spot like a raider on the road. */
 export const bestView = (town, kind, foe = null) => {
-  if (FOES[kind] && FOES[kind].air && !(foe && foe.low)) return { label: AIR_LABEL, tower: Object.keys(TOWERS).filter(k => TOWERS[k].air).map(k => TOWERS[k].name).join(', ') || null };
+  if (FOES[kind] && FOES[kind].air && !(foe && foe.low)) { const air = Object.keys(TOWERS).filter(k => TOWERS[k].air).map(k => TOWERS[k].name); return { label: air.length > 1 ? AIR_LABELS : AIR_LABEL, tower: air.join(', ') || null }; }
   const b = bestTower(town, kind); return { label: BEST_LABEL, tower: b ? TOWERS[b].name : null };
 };
 export const bestLine = (town, kind) => { const v = bestView(town, kind); return v.tower ? v.label + ' · ' + v.tower : ''; };

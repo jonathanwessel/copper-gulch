@@ -74,6 +74,10 @@ export function earnedNow(game) {
     if (BADGE['town:' + t.id]) out.push('town:' + t.id);
     if ((t.charters || 0) > 0 && BADGE['charter:' + t.id]) out.push('charter:' + t.id);
   }
+  // Copper Gulch opens only once Dry Creek's bandit wagon falls, so a game with the Gulch has beaten it, even one that
+  // never held Dry Creek (a test start in a later town): the Menu said "Bandit wagon. Not yet." beside the Gulch's and
+  // the Ridge's bosses beaten (Evaluation 3 fix 3b item 1)
+  if (game.towns.gulch && BADGE['boss:bandits']) out.push('boss:bandits');
   if (game.shared.capital && game.shared.capital.open) out.push('town:capital');
   const l = game.shared.legacy;
   if ((l && (l.offered || l.calls > 0)) || (game.shared.charter && conventionOffered(game))) out.push('convention');

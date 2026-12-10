@@ -3,6 +3,15 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.10-5',
+    lines: [
+      'To arms now shows the coins your town really sells in that time, so it matches the coins a second at the top.',
+      'Copper Gulch opens only after you beat the bandit wagon, so the Badges list now always shows that badge as earned.',
+      'After a lost wave, the town card on the map now says to build more towers before you tap Resume waves.',
+      'The airship card says the Tesla Coil is the only tower that reaches it. Airfield planes still shoot it too.',
+    ],
+  },
+  {
     v: '2026.12.10-4',
     lines: [
       'The Convention part of Perks now shows two lists side by side. Gone has what starts over, and After calling has what you get and keep.',

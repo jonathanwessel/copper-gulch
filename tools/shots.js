@@ -1091,6 +1091,26 @@ async function shotNow(pg, f, size) {
     return out.length ? '"' + out[0] + '" half under its ' + (pin ? 'price bar' : 'foot') + ' or its shade' : '';
   });
   if (cardCut) errs.push(size + ': ' + path.basename(f) + ' the card foot: ' + cardCut);
+  // facts that disagree on one screen (Evaluation 3 fix 3b), read from the drawn page by themselves: (1) the Menu's
+  // badges never list the Gulch opened beside its bandit wagon "Not yet" (the Gulch opens only once it falls), and (5)
+  // To arms' coins lost in its seconds are never more than the top bar's income for as long (counts read with their
+  // suffix, rule 46: "About 11.6K coins" beside +1.1/s)
+  const disagree = await pg.evaluate(nm => {
+    const out = [], got = id => { const c = document.querySelector('#badgeList [data-badge="' + id + '"]'); return c ? c.classList.contains('got') : null; };
+    if (got('town:gulch') === true && got('boss:bandits') === false) out.push('the Badges list has Copper Gulch opened and the bandit wagon not yet');
+    // the suffix sits on the digits ("11.6K"), never the word after them ("0.17 coins" read as a suffix on the first run)
+    const num = s => { const m = /([0-9][0-9.,]*)(Qa|Qi|K|M|B|T)?/.exec(s || ''); if (!m) return NaN; const k = { K: 1e3, M: 1e6, B: 1e9, T: 1e12, Qa: 1e15, Qi: 1e18 }[m[2]] || 1; return parseFloat(m[1].replace(/,/g, '')) * k; };
+    const lostRow = [...document.querySelectorAll('.sheet:not([hidden]) .explain > div')].find(r => r.firstChild && r.firstChild.textContent === 'Income lost');
+    const inc = document.querySelector('#coins .inc'), secs = [...document.querySelectorAll('.sheet:not([hidden]) .explain > div')].find(r => r.firstChild && r.firstChild.textContent === 'They fight for');
+    if (lostRow && inc && secs) {
+      const sm = /([0-9]+)\s*(sec|min)/.exec(secs.lastChild.textContent), s = sm ? +sm[1] * (sm[2] === 'min' ? 60 : 1) : NaN;
+      const lost = num(lostRow.lastChild.textContent), per = num(inc.textContent.replace('+', ''));
+      if (!(lost >= 0 && per >= 0 && s > 0)) out.push('To arms numbers unread (' + lostRow.lastChild.textContent + ', ' + inc.textContent + ', ' + secs.lastChild.textContent + ')');
+      else if (lost > per * s * 1.1 + 1) out.push('To arms loses ' + lostRow.lastChild.textContent + ' in ' + secs.lastChild.textContent + ' beside ' + inc.textContent);
+    } else if (/^arms-(phone|land|desk)\.png$/.test(nm)) out.push('the To arms rows were not found to read');
+    return out.join(', ');
+  }, path.basename(f));
+  if (disagree) errs.push(size + ': ' + path.basename(f) + ' facts disagree: ' + disagree);
   // a breakdown's row is never left half under the card's title (Words theme 2 part 1b, 8bg item 1: "216 a hit" sliced in
   // why-old-land, which the foot check above skips since the card is scrolled)
   const headCut = await pg.evaluate(() => {

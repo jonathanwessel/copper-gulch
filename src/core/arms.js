@@ -48,8 +48,28 @@ export function armsLoss(game, town, seconds = ARMS.seconds) {
     const n = output(town, id) * seconds;
     if (n > 0) goods[g] = (goods[g] || 0) + n;
   }
-  for (const [g, n] of Object.entries(goods)) coins += Math.max(0, n - (use[g] || 0) * seconds) * price(game, town, g);
+  // the coins are what this town really sells each good for over the income window (the top bar's meter), capped by
+  // the market estimate: goods kept for towers are never sold, so the estimate alone read "About 11.6K coins" lost in
+  // 40 sec beside +1.1/s in the top bar (Evaluation 3 fix 3b item 5; a probe of a level-12 Gulch read 55.7/s against
+  // its 28.5/s). Read without adding a sample, so the window stays the play screen's.
+  const sold = soldRates(game, town);
+  for (const [g, n] of Object.entries(goods)) {
+    const est = Math.max(0, n - (use[g] || 0) * seconds) * price(game, town, g);
+    coins += sold ? Math.min(est, (sold[g] || 0) * seconds) : est;
+  }
   return { goods, coins };
+}
+/* Coins a second this town's sales of each good brought in over the income window (game.incomeHist, src/core/explain.js
+   incomeWindow), or null while the window spans under 10 seconds of play. */
+const SOLD_SPAN = 10;
+function soldRates(game, town) {
+  const h = game.incomeHist;
+  if (!h || h.length < 2) return null;
+  const a = h[0], b = h[h.length - 1], secs = b.t - a.t;
+  if (!(secs >= SOLD_SPAN)) return null;
+  const was = a.tally[town.id] || {}, now = b.tally[town.id] || {}, out = {};
+  for (const k of Object.keys(now)) if (k.startsWith('sale:')) out[k.slice(5)] = Math.max(0, (now[k] || 0) - (was[k] || 0)) / secs;
+  return out;
 }
 /* One building's workers by the road, as their card shows them and the tests read them (roadmap review 2026.11.22-9:
    anything that moves can be tapped): the building they came from, its level, the seconds of the call left (out: they
