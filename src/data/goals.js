@@ -41,9 +41,11 @@ export const TESLA_FROM = 7, TESLA_ASK = 1, TESLA_PATH_FROM = 11;
 /* The step says why (clarity fix 8at item 4: "Tap a stone pad and build a Tesla Coil" came with no reason, and in a
    town whose airship card was seen in the Mesa nothing said airships were a wave away); the goal ring marks the pad.
    test/clarity8at.test.js checks the wave it names is every sky town's airFrom. */
+/* The path step says here, and reaching level 5 is the pick (Evaluation 3 fix 3a item 5: in Radium "Raise a Tesla
+   Coil to level 5, pick its upgrade" read as met by the Mesa's level-19 coil, and its comma joined two steps). */
 export const TESLA_WORDS = {
   text: 'Build a Tesla Coil to stop airships at wave 11', done: 'Tesla Coil built',
-  path: 'Raise a Tesla Coil to level 5, pick its upgrade', pathDone: 'Tesla Coil upgrade picked',
+  path: 'Raise a Tesla Coil here to level 5', pathDone: 'Tesla Coil upgrade picked',
   pirate: 'Stop the pirate airship at wave 20', pirateDone: 'Pirate airship stopped',
   giant: 'Stop the steam giant at wave 20', giantDone: 'Steam giant stopped',
 };

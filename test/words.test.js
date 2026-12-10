@@ -229,11 +229,20 @@ test('the Mesa strip asks for Tesla Coils before the airships', async () => {
   const { TESLA_WORDS } = await import('../src/data/goals.js');
   assert.deepEqual(TESLA_WORDS, {
     text: 'Build a Tesla Coil to stop airships at wave 11', done: 'Tesla Coil built',
-    path: 'Raise a Tesla Coil to level 5, pick its upgrade', pathDone: 'Tesla Coil upgrade picked',
+    path: 'Raise a Tesla Coil here to level 5', pathDone: 'Tesla Coil upgrade picked',
     pirate: 'Stop the pirate airship at wave 20', pirateDone: 'Pirate airship stopped',
     giant: 'Stop the steam giant at wave 20', giantDone: 'Steam giant stopped',
   });
   for (const w of Object.values(TESLA_WORDS)) assert.deepEqual(textIssues(w), []);
+});
+
+test('the Tesla path step says the coil is here, in one step (Evaluation 3 fix 3a item 5)', async () => {
+  // Radium's strip read "Raise a Tesla Coil to level 5, pick its upgrade" while the Mesa had a level-19 coil: the step
+  // names this town, and reaching level 5 is the pick (PATH_LEVEL), so no comma joins a second step
+  const { TESLA_WORDS } = await import('../src/data/goals.js'), { PATH_LEVEL } = await import('../src/data/towers.js');
+  assert.ok(TESLA_WORDS.path.includes(" here "));
+  assert.ok(!TESLA_WORDS.path.includes(','));
+  assert.ok(TESLA_WORDS.path.endsWith('level ' + PATH_LEVEL));
 });
 
 test('the one price of both upgrade choices has no label (clarity fix 8be item 4)', async () => {

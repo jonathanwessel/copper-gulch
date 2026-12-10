@@ -35,7 +35,7 @@ test('the bar has no foe list and keeps Call now in its place; tags are a quiet 
   assert.doesNotMatch(play, /' left · ' \+ \(WAVE_TYPES/);
   assert.match(play, /call\.classList\.toggle\('away', away\)/);
   assert.match(css, /\.wave \.call\.away \{ visibility: hidden; \}/);
-  assert.match(play, /const full = !!\(flat \|\| marked \|\| openId === id\)/);
+  assert.match(play, /const full = !!\(flat \|\| marked \|\| named \|\| openId === id\)/);
   assert.match(css, /\.tag\.quiet \.tl \{/);
   assert.doesNotMatch(css, /\.tag\.quiet[^{]*\{[^}]*border-left/); // no gold stripe on a quiet tag
 });

@@ -859,6 +859,7 @@ export function mountPlay(root, game, viewApi, shell = {}) {
   };
   let markAt = null; // the goal's tag's point this frame (frame), for the mark around it (placeMark)
   let leadEl = null; // the button the goal's mark lies on, lit as the lead (Marks theme 3 item 3)
+  let goalAim = null; // what the goal names (its at), kept while a card or sheet hides the mark (measure)
   let markTg = null, markBox = null, markW = 0, markH = 0, markSig = '', stripBox = null, stripH = -1, stripW = '', leftBox = null;
   // the top bar's pieces a tag must not sit under: each button of a row, each other block whole
   const barParts = col => [...col.children].flatMap(c => c.classList.contains('place') || c.classList.contains('hudrow') || c.classList.contains('side') ? [...c.children] : [c]);
@@ -940,10 +941,12 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     coverBoxes = [...leftBox, ...barParts(right).map(n => boxOf(n, true)), ...[strip.hidden ? null : strip, openId && !card.hidden ? card : null, sheets.current ? document.getElementById('sheet') : null]
       .filter(Boolean).map(n => boxOf(n, false))].filter(Boolean);
     for (const t of Object.values(tag)) if (!t.hidden) tagSize.set(t, [t.offsetWidth, t.offsetHeight]);
-    const coachUp = document.getElementById('coach'), busy = sheets.current || (coachUp && !coachUp.hidden) || doneFor > 0;
-    markTg = !busy && goalCur && goalCur.at ? goalCur.at(goalContext(game, town)) : null;
+    const coachUp = document.getElementById('coach'), tipUp = !!(coachUp && !coachUp.hidden), busy = sheets.current || tipUp || doneFor > 0;
+    // what the goal names, whatever card or sheet is open: its lot keeps its name and its button leads (fix 3a items 1-3)
+    goalAim = !tipUp && doneFor <= 0 && goalCur && goalCur.at ? goalCur.at(goalContext(game, town)) : null;
     // the spotlight lies on the strip's own Hold waves, the button its step carries (clarity fix 8x)
-    if (markTg && markTg.el === '#holdWaves' && goalCur.hold && !goalHold.hidden) markTg = { el: goalHold };
+    if (goalAim && goalAim.el === '#holdWaves' && goalCur.hold && !goalHold.hidden) goalAim = { el: goalHold };
+    markTg = busy ? null : goalAim;
     markBox = null;
     // the card of the spotlit pad or building is open: point at its Build, Upgrade or path button instead
     const s = markTg && (markTg.spot ?? markTg.tower);
@@ -957,10 +960,15 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     else if (markTg && markTg.plot && tag[markTg.plot] && !tag[markTg.plot].hidden) { markW = tag[markTg.plot].offsetWidth + 10; markH = tag[markTg.plot].offsetHeight + 10; }
     // the goal's button leads: while the mark lies on a button, every other lit button drops its gold and keeps its
     // state and dot (Marks theme 3 item 3: Perks shone gold beside "Tap Map", read as the next tap)
+    // The same while a card or sheet is open, and while the goal names a pad or a building: a gold timer or a held
+    // switch is never louder than the thing the strip names (fix 3a items 2 and 3: Research 0:01 and To arms in gold
+    // beside "Tap Map" under an open card; Resume waves in gold above the goal's ring on a tower, wall-strip)
     {
-      const n = markBox && markTg && markTg.el ? (typeof markTg.el === 'string' ? document.querySelector(markTg.el) : markTg.el) : null;
+      const at = goalAim && goalAim.el ? (typeof goalAim.el === 'string' ? document.querySelector(goalAim.el) : goalAim.el) : null;
+      const n = markBox && markTg && markTg.el ? (typeof markTg.el === 'string' ? document.querySelector(markTg.el) : markTg.el) : at && hud.contains(at) ? at : null;
       if (leadEl !== n) { if (leadEl) leadEl.classList.remove('lead'); leadEl = n; if (n) n.classList.add('lead'); }
-      if (hud.classList.contains('leadbtn') !== !!n) hud.classList.toggle('leadbtn', !!n);
+      const on = !!(n || goalAim);
+      if (hud.classList.contains('leadbtn') !== on) hud.classList.toggle('leadbtn', on);
     }
   }
   /* The goal's building or pad under the top bar: the map slides it into the open part once per goal, as a tip card's
@@ -1078,9 +1086,11 @@ export function mountPlay(root, game, viewApi, shell = {}) {
       const p = viewApi.project(id), L = town.level(id), un = unlocked(town, id);
       const flat = !p && document.documentElement.classList.contains('flat');
       // an empty plot's Build tag hides while a tower card is open: it sat on the selected tower's ring (review of 2026.11.19-11)
-      if ((!p && !flat) || (!L && !un) || (!L && openId && openId.startsWith('spot:'))) { if (!t.hidden) t.hidden = true; continue; }
+      // the goal's lot or building while its mark is off (a card or sheet is open): a full tag with its name, so "Tap the
+      // Sawmill lot" names a lot on screen and not one of many Build pills (fix 3a item 1: path, pit, foreman)
+      const marked = markTg && markTg.plot === id && markW, named = !marked && !!goalAim && goalAim.plot === id;
+      if ((!p && !flat) || (!L && !un) || (!L && !named && openId && openId.startsWith('spot:'))) { if (!t.hidden) t.hidden = true; continue; }
       // a tag stays whole on screen while its building shows (review of 2026.11.19-11: "Lv 1" cut at the right edge)
-      const marked = markTg && markTg.plot === id && markW;
       // the open card names it and says its level, and the glow marks it (review of 2026.11.20-10: "Level 10" over "Level 10")
       if (p && !marked && openId === id) { if (!t.hidden) t.hidden = true; continue; }
       // a goal that counts tower levels: the buildings' quiet pills step aside while it is on the strip, so no number on
@@ -1090,15 +1100,15 @@ export function mountPlay(root, game, viewApi, shell = {}) {
       // quiet by default: a small dark pill with the level (an up mark when it can be upgraded, a red line when it is
       // short). The full tag only for the goal's building, the one whose card is open, and the list view without 3D
       // (owner, 2026-11-19: a big orange "Lv 25" box on every building, always on, covered the models)
-      const full = !!(flat || marked || openId === id);
-      const txt = full ? (flat || marked ? BUILDINGS[id].name + ' · ' : '') + (L ? 'Level ' + L : 'Build') : (L ? String(L) : 'Build'); // "Level" as the cards say it (review of 2026.11.20-1)
+      const full = !!(flat || marked || named || openId === id);
+      const txt = full ? (flat || marked || named ? BUILDINGS[id].name + ' · ' : '') + (L ? 'Level ' + L : 'Build') : (L ? String(L) : 'Build'); // "Level" as the cards say it (review of 2026.11.20-1)
       // the text and its style change before the tag is placed, and a new width is measured then, so this frame already
       // keeps it whole at the edge (review of 2026.11.19-13: "Sand Pit · Lv 1" cut at the left; smoke, 2026.11.21-2: the
       // Quarry's goal tag placed one frame with the small pill's width)
       const tl = t.firstChild, q = t.classList.contains('quiet') === full;
       if (tl.textContent !== txt || q) { tl.textContent = txt; if (q) t.classList.toggle('quiet', !full); if (p && t.offsetWidth) tagSize.set(t, [t.offsetWidth, t.offsetHeight]); } // (a hidden tag keeps its last size)
       const half = Math.max(marked ? markW / 2 : 0, (tagSize.get(t) || [56])[0] / 2 + 2);
-      if (p && !marked && (p.x < -half || p.x > viewW + half)) { if (!t.hidden) t.hidden = true; continue; } // the goal's tag always shows, at the edge
+      if (p && !marked && !named && (p.x < -half || p.x > viewW + half)) { if (!t.hidden) t.hidden = true; continue; } // the goal's tag always shows, at the edge
       const px = p && Math.min(Math.max(p.x, half), viewW - half);
       // a tag that would slide under the top bar's left column (the place, the wave row, Pause and the goal strip) sits
       // just below it, still on its building (review of 2026.11.19-5: the goal strip covered the Ridge's top row of tags)
@@ -1113,7 +1123,7 @@ export function mountPlay(root, game, viewApi, shell = {}) {
       if (p) { const tr = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px) translate(-50%, -100%)`; if (tagTr.get(t) !== tr) { tagTr.set(t, tr); t.style.transform = tr; } }
       // a goal tag kept on screen points its stem at its building, or an arrow its way when the building is off screen
       // (review of 2026.11.20-10: the Quarry's tag, held in from the edge, pointed at the water tower)
-      if (p && marked) {
+      if (p && (marked || named)) {
         const side = p.x < 0 ? 'l' : p.x > viewW ? 'r' : '', sx = side ? 0 : Math.round(Math.max(-half + 6, Math.min(half - 6, p.x - px)));
         if (t.dataset.side !== side) { t.dataset.side = side; t.classList.toggle('offl', side === 'l'); t.classList.toggle('offr', side === 'r'); }
         const sv = sx + 'px'; if (t.style.getPropertyValue('--sx') !== sv) t.style.setProperty('--sx', sv);

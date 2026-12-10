@@ -3,6 +3,14 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.10-3',
+    lines: [
+      'When the goal says to build on a lot, like the Sawmill lot, that empty lot now shows its name, so you can tell it from the others.',
+      'Buttons like Research and Resume waves no longer glow brighter than what the goal tells you to tap.',
+      'In Radium Springs the Tesla goal says to raise a coil here, so a coil in another town does not count.',
+    ],
+  },
+  {
     v: '2026.12.10-2',
     lines: [
       'Very big numbers now fit on screen. After T for trillion come Qa, Qi, Sx, Sp, Oc and more, each 1000 times the one before.',

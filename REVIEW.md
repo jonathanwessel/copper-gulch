@@ -78,6 +78,10 @@ These were read again as LOOK only, and stay on the list for the graphics boxes:
 - the goal's label fading over the road in a fight;
 - the airfield's plane mark.
 
+Added by the release read of 2026.12.10-3 (fix 3a), LOOK only, so they wait here while the fix boxes are over the cap:
+- the gold "Turn off" of a switch that is on, inside the Auto sheet, read as the next tap beside "Tap towers" (auto);
+- a quiet "Build" pill on the next lot just under the goal's "Sawmill · Build" tag, so two Build words stack (foreman).
+
 Every other item on the list was not seen again by three fresh reads at three sizes. They are closed as reading well enough.
 
 ## The late game past the Convention's offer (Evaluation 3 part 2)

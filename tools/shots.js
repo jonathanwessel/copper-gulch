@@ -350,6 +350,9 @@ const RIDGE = [
     const t = CG.game.town, d = CG.game.shared.goals.done;
     for (const id of ['g-tower', 'g-camp3', 'g-mine', 'g-cannon', 'g-camp5', 'g-saw', 'g-research', 'g-pit', 'g-frost', 'g-mine5', 'g-smelter', 'g-path', 'g-wave10', 'g-mortar']) d[id] = true;
     t.coins = 4000;
+    // the yard a Gulch at wave 21 has, past what it keeps for towers, so the market sells while its waves are held as in
+    // play (fix 3a item 4, rule 28: the bare yard sold nothing, and ridge-held read +0/s beside the save)
+    Object.assign(t.goods, { timber: 4000, ore: 3000, clay: 2500, planks: 900, copper: 900, bricks: 900 });
   }],
   // the saving goal once the waves are held: coins as have / need and about how soon it is ready (clarity fix 2)
   ['ridge-held', () => { document.getElementById('holdWaves').click(); }],
@@ -1115,17 +1118,26 @@ async function shotNow(pg, f, size) {
   // the goal's ring on a pad is never the selection's gold (Marks theme 3 item 1: the goal's tower read as selected with
   // no card open, ridge-towers-phone), and while the goal's mark lies on a button no other button of the top bar shines
   // gold (item 3: Perks gold beside "Tap Map" in falls-built-phone). Read off the drawn colors and boxes alone
-  const loudOther = await pg.evaluate(() => {
-    const m = document.getElementById('goalMark'); if (!m || m.hidden) return '';
+  // Evaluation 3 fix 3a items 2 and 3: the same with no mark on a button, while a card or sheet hides it (Research 0:01
+  // and To arms in gold beside "Tap Map", why-tower, orders) or while it lies on a pad (Resume waves in gold above the
+  // ring on a tower, wall-strip). What the goal names is read from the core's goal (goalNow), not from the page's mark
+  const loudOther = await pg.evaluate(async () => {
+    const m = document.getElementById('goalMark'), g = document.getElementById('goal'), coach = document.getElementById('coach');
+    if (!g || g.hidden || g.classList.contains('done') || (coach && !coach.hidden) || !CG.game || !CG.play) return '';
     const rgb = c => (c.match(/[0-9.]+/g) || []).slice(0, 3).map(Number), gold = c => [[255, 211, 106], [240, 193, 74]].some(g => Math.hypot(...rgb(c).map((x, i) => x - g[i])) < 60);
-    const ms = getComputedStyle(m), mb = m.getBoundingClientRect();
-    if (mb.width && ms.borderTopLeftRadius.startsWith('50') && gold(ms.borderTopColor)) return 'the goal ring on its pad is the selection gold';
+    const ms = m && !m.hidden ? getComputedStyle(m) : null, mb = ms ? m.getBoundingClientRect() : null;
+    if (ms && mb.width && ms.borderTopLeftRadius.startsWith('50') && gold(ms.borderTopColor)) return 'the goal ring on its pad is the selection gold';
     const btns = [...document.querySelectorAll('.hud .btn')].filter(n => n.offsetParent !== null && !n.hidden);
     // the button the mark lies on: the mark is the button's box grown 2 px each side
-    const on = btns.find(n => { const b = n.getBoundingClientRect(); return Math.abs(b.left - 2 - mb.left) < 3 && Math.abs(b.top - 2 - mb.top) < 3 && Math.abs(b.width + 4 - mb.width) < 3; });
-    if (!on) return '';
+    const onMark = mb && btns.find(n => { const b = n.getBoundingClientRect(); return Math.abs(b.left - 2 - mb.left) < 3 && Math.abs(b.top - 2 - mb.top) < 3 && Math.abs(b.width + 4 - mb.width) < 3; });
+    // with no mark on a button: the top bar button the core's goal names, if any (a goal on a pad or a lot names none)
+    const G = await import('./src/core/goals.js'), now = G.goalNow(CG.game), at = now && now.at ? now.at(G.goalContext(CG.game, CG.game.town)) || {} : {};
+    const named = !onMark && typeof at.el === 'string' ? btns.find(n => n.matches(at.el)) : null;
+    const on = onMark || named || null;
     // a switch the player pressed (Pause) keeps its look
-    const loud = btns.filter(n => n !== on && n.getAttribute('aria-pressed') !== 'true' && gold(getComputedStyle(n).backgroundColor));
+    const loud = btns.filter(n => n !== on && n.id !== 'pauseBtn' && gold(getComputedStyle(n).backgroundColor));
+    const said = (now && now.text || '').slice(0, 30);
+    if (!onMark) return loud.length ? loud.map(n => '"' + n.textContent.trim().slice(0, 14) + '"').join(', ') + ' shine gold beside the goal "' + said + '"' : '';
     // the goal's button is filled light, the brightest in the bar, unless it is a switch with its own look (Marks theme
     // 4 item 1: a thin dashed outline on Call now lost to the red dot on Goods in goal-phone)
     const lum = c => { const [r, g, b] = rgb(c); return .3 * r + .59 * g + .11 * b; }, onBg = getComputedStyle(on).backgroundColor;
@@ -1133,6 +1145,40 @@ async function shotNow(pg, f, size) {
     return loud.length ? loud.map(n => '"' + n.textContent.trim().slice(0, 14) + '"').join(', ') + ' shine gold beside the goal on "' + on.textContent.trim().slice(0, 14) + '"' : '';
   });
   if (loudOther) errs.push(size + ': ' + path.basename(f) + ' ' + loudOther);
+  // the lot or building the goal names shows its name on the board while the goal's mark is off, under another card or
+  // sheet too (Evaluation 3 fix 3a item 1: "Tap the Sawmill lot" beside three alike Build pills, path, pit, foreman).
+  // The lot comes from the core's goal; its tag may hide only where the page draws something over its point
+  const lotMiss = await pg.evaluate(async () => {
+    const g = document.getElementById('goal'), coach = document.getElementById('coach');
+    if (!g || g.hidden || g.classList.contains('done') || (coach && !coach.hidden) || !CG.game || !CG.play || !CG.town || !CG.town.project) return '';
+    const G = await import('./src/core/goals.js'), { BUILDINGS } = await import('./src/data/buildings.js');
+    const now = G.goalNow(CG.game), at = now && now.at ? now.at(G.goalContext(CG.game, CG.game.town)) || {} : {}, id = at.plot;
+    if (!id || !BUILDINGS[id] || CG.play.current() === id) return '';
+    const t = document.querySelector('.tags .tag[data-plot="' + id + '"]'), name = BUILDINGS[id].name;
+    if (t && !t.hidden && t.textContent.replace(/\s+/g, ' ').includes(name)) return '';
+    const p = CG.town.project(id); if (!p) return '';
+    // drawn over its point: a top bar part, the goods strip, an open card or sheet
+    const over = [...document.querySelectorAll('.hudleft > *, .hudleft .place > *, .hudleft .hudrow > *, .hudright > *, .hudright .side > *, #goodsStrip, #card:not([hidden]), #sheet')]
+      .filter(n => !n.hidden && n.offsetParent !== null).some(n => { const b = n.getBoundingClientRect(); return p.x > b.left - 30 && p.x < b.right + 30 && p.y > b.top - 30 && p.y < b.bottom + 30; });
+    if (over) return '';
+    // beside the selected tower its tag would touch the selection, which stays clear while its card is open (Selection is
+    // unmistakable); fix 3a's probe printed the Sawmill lot 7-11 px from the Cannon's box in fork-cannon, fork-big and
+    // rockets at land. A tag's half width (about 60 px) beside the box, and up to a tag's height below it
+    const sb = CG.play.selBox && CG.play.selBox();
+    if (sb && p.x > sb.l - 60 && p.x < sb.r + 60 && p.y > sb.t && p.y < sb.b + 34) return '';
+    // what could have hidden it, printed with the miss: its point, the card's box and the selected tower's box
+    const c = document.querySelector('#card:not([hidden])'), cb = c && c.getBoundingClientRect(), r = v => Math.round(v);
+    return 'the goal names the ' + name + ' and its tag reads "' + (t && !t.hidden ? t.textContent.trim() : 'nothing') + '" (point ' + r(p.x) + ',' + r(p.y) + (cb ? ' card ' + r(cb.left) + ',' + r(cb.top) + '-' + r(cb.right) + ',' + r(cb.bottom) : '') + (sb ? ' selected ' + JSON.stringify(sb, (k, v) => typeof v === 'number' ? r(v) : v) : '') + (t ? ' tag ' + t.offsetWidth + 'x' + t.offsetHeight : '') + ')';
+  });
+  if (lotMiss) errs.push(size + ': ' + path.basename(f) + ' ' + lotMiss);
+  // a goal that saves coins never shows +0/s beside it while the waves are held (fix 3a item 4: "Save coins to open Iron
+  // Ridge. 4.00K / 15K" at +0/s in ridge-held, a Gulch built by hand that held every good for towers)
+  const saveFlat = await pg.evaluate(() => {
+    const g = document.getElementById('goal'), inc = document.querySelector('.hudright .coins .inc') || document.querySelector('.hudright .coins small');
+    if (!g || g.hidden || g.classList.contains('done') || !inc || !/Save\s+coins/.test(g.textContent) || !/[0-9][0-9.]*[A-Za-z]*\s*\/\s*[0-9]/.test(g.textContent)) return ''; // "4.00K / 15K": a count may end in a suffix
+    return /^\+0(\.0+)?\/s$/.test(inc.textContent.trim()) ? '"' + g.textContent.trim().slice(0, 40) + '" beside +0/s' : '';
+  });
+  if (saveFlat) errs.push(size + ': ' + path.basename(f) + ' ' + saveFlat);
   // while the strip asks for towers at a level, every tower in the open shows its level over its head (Marks theme 4
   // item 4: "Upgrade 5 towers to level 8. 0 / 5" with no level on any tower in ridge-towers). Read off what the page
   // hits just over each tower's top, from the view's own point (projectSpot), so a build with no pill reads red
@@ -1464,5 +1510,6 @@ for (const [size, list] of Object.entries(waveTops)) {
   if (hi - lo > 2) errs.push(size + ': the wave bar moves between ' + lo + ' and ' + hi + ' px (' + list.filter(x => x[1] !== lo).map(x => x[0] + ' ' + x[1]).slice(0, 6).join(', ') + ')');
 }
 // an error on any page fails the run (2026.11.20-11: the steamer's stack check threw every frame in Silver Falls)
-if (errs.length) { console.log('page errors:\n' + [...new Set(errs)].slice(0, 20).join('\n')); process.exit(1); }
+// every error up to 80, and the count: the first 20 alone hid what a seen-red run had to show (fix 3a, 2026-12-10)
+if (errs.length) { const u = [...new Set(errs)]; console.log('page errors (' + u.length + '):\n' + u.slice(0, 80).join('\n')); process.exit(1); }
 process.exit(0);
