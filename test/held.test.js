@@ -86,6 +86,6 @@ test('after a loss the strip says to build towers first, as the lost card does',
   assert.equal(t.waves.autoHold, true, 'a lost boss holds the town in play');
   const gl = goalNow(g);
   assert.equal(gl.id, 'resume');
-  assert.equal(gl.text, 'Build more towers, then tap Resume waves');
+  assert.equal(gl.text, 'Build or upgrade towers, then tap Resume waves');
   assert.deepEqual(textIssues(gl.text), []);
 });

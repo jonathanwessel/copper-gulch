@@ -50,7 +50,8 @@ test('a town that loses twice with no new best wave between is at its wall, and 
   assert.equal(needsYou(g, 'gulch'), null, 'no red dot on the map');
   assert.notEqual(goalNow(g).id, 'resume-gulch', 'the strip no longer sends you there');
   // theme 3a: no "Play it", which read as unclear twice (8f, then the read of 2026.12.03-6)
-  assert.match(lostLine(t), /Back to wave \d+\. Tap Play Copper Gulch, make 8 tower upgrades, then tap Resume waves\.$/);
+  // fix 3h items 2 and 3: the lost wave, the wave it went back to, and the losses in a row that ask for 8
+  assert.match(lostLine(t), /fell on wave \d+ and was rebuilt\. Back to wave \d+\. After two losses in a row, tap Play Copper Gulch, make 8 tower upgrades, then tap Resume waves\.$/);
   g.go('gulch');
   assert.equal(goalNow(g), RESUME_WALL, 'there it asks for upgrades');
 });
@@ -122,7 +123,8 @@ test('in play a fallen vault holds the waves only at the wall, and its card asks
   assert.equal(atWall(r), true);
   assert.equal(goalNow(g), RESUME_WALL);
   const c = lostCard(r, g);
-  assert.match(c.lines[0], /^Your vault fell again and was rebuilt\. You dropped back to wave 43/);
+  assert.match(c.lines[0], /^Your vault fell and was rebuilt\. You dropped back to wave 43/);
+  assert.match(c.lines[0], /You lost two waves in a row\.$/); // fix 3h's read: never "again" on what happened
   assert.equal(c.lines[1], 'Your waves are on hold.'); // the strip asks for the 8 upgrades (clarity fix 8ac)
   assert.match(goalNow(g).text, /upgrade them, then tap Resume waves/);
 });

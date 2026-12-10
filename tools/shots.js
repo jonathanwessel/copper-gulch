@@ -418,11 +418,14 @@ const RIDGE = [
   ['pinehollow-entry', () => { CG.play.sheets.close(); CG.game.towns.gulch.lab = null; const t = CG.game.town, r = CG.town.rig, B = t.def.board, v = { x: B.entrance.mouth[0], z: 2.6, yaw: 0, pitch: .5, dist: 10 }; Object.assign(r.t, v); Object.assign(r.c, v); Object.assign(t.waves, { phase: 'break', timer: 4.5, hold: false, queue: [], foes: [] }); }],
   ['pinehollow-fight', () => { CG.town.rig.reset(); const t = CG.game.town; t.coins = 5000; t.goods.timber = 500; t.buildings.logcamp = 6; t.buildings.claybank = 3; for (const [s, k] of [[0, 'crossbow'], [1, 'cannon'], [2, 'crossbow']]) { CG.play.openSpot(s); const b = document.querySelector('#card .build[data-kind="' + k + '"]'); if (b) b.click(); } CG.play.close(); document.getElementById('callWave').click(); }],
   // the Gulch, out of play, loses to the war wagon: its waves hold themselves and a toast says so
-  ['lost-toast', () => { const G = CG.game.towns.gulch; G.wave = 18; Object.assign(G.waves, { hold: true, autoHold: true, phase: 'break', timer: 0, queue: [], foes: [] }); G.lost = { why: 'boss', wave: 20, back: 18, coins: 900, at: G.t }; CG.game.bus.emit('breach', { town: 'gulch', wave: 20, lost: 900, why: 'boss', back: 18, held: true }); }],
+  // the vault rebuilt too, as play's fall() does (rule 28; fix 3h: a hurt vault beside "rebuilt" at land and desk)
+  ['lost-toast', () => { const G = CG.game.towns.gulch; G.wave = 18; G.vault.hp = G.vault.max; Object.assign(G.waves, { hold: true, autoHold: true, phase: 'break', timer: 0, queue: [], foes: [] }); G.lost = { why: 'boss', wave: 20, back: 18, coins: 900, at: G.t }; CG.game.bus.emit('breach', { town: 'gulch', wave: 20, lost: 900, why: 'boss', back: 18, held: true }); }],
   // the empire map: every town as a small model with its badge, wagons on the roads, a town's card and the Capital's site
   // each size plays its own game, so the map shots set the state a reader compares across sizes first: every town's
   // vault and the Ridge's wave (clarity fix 8h: one town showed 11 hits left in landscape and 19 on a phone)
-  ['map', async () => { const R = CG.game.towns.ridge; for (const T of Object.values(CG.game.towns)) T.vault.hp = Math.max(1, Math.round(T.vault.max * .8)); Object.assign(R.waves, { phase: 'break', queue: [], foes: [] }); R.wave = 14; R.bestWave = 13; (await import('./src/core/outpost.js')).grantOutpost(CG.game, 'drycreek'); CG.game.towns.gulch.drawn = { ore: 20 }; CG.game.towns.ridge.drawn = { timber: 8 }; CG.openMap(); for (let i = 0; i < 40 && !(CG.map && CG.map.frames > 5); i++) await new Promise(r => setTimeout(r, 100)); for (const k of ['drycreek>gulch', 'gulch>ridge', 'pinehollow>ridge']) CG.meter.flow[k] = 4; }],
+  // every vault a little hurt, but a town held after a loss keeps the vault play's fall() rebuilt, since it fights
+  // nothing while held (rule 28; fix 3h: its card said rebuilt beside 16 of 20)
+  ['map', async () => { const R = CG.game.towns.ridge; for (const T of Object.values(CG.game.towns)) if (!(T.lost && T.waves.autoHold)) T.vault.hp = Math.max(1, Math.round(T.vault.max * .8)); Object.assign(R.waves, { phase: 'break', queue: [], foes: [] }); R.wave = 14; R.bestWave = 13; (await import('./src/core/outpost.js')).grantOutpost(CG.game, 'drycreek'); CG.game.towns.gulch.drawn = { ore: 20 }; CG.game.towns.ridge.drawn = { timber: 8 }; CG.openMap(); for (let i = 0; i < 40 && !(CG.map && CG.map.frames > 5); i++) await new Promise(r => setTimeout(r, 100)); for (const k of ['drycreek>gulch', 'gulch>ridge', 'pinehollow>ridge']) CG.meter.flow[k] = 4; }],
   // every wave state on the map labels (owner, 2026-11-20): Iron Ridge fighting, the Gulch on hold, Dry Creek won with
   // its raids, Pine Hollow counting down; then the same map a few seconds later, where no label may change its size
   ['map-states', async () => { const D = await import('./src/core/defense.js'), g = CG.game, R = g.towns.ridge, G = g.towns.gulch; if (R.waves.phase === 'break') { R.waves.hold = false; D.startWave(g, R); } Object.assign(G.waves, { phase: 'break', queue: [], foes: [], timer: 20 }); D.setHold(g, G, true); const P = g.towns.pinehollow; if (P && P.waves.phase === 'break') Object.assign(P.waves, { timer: 40, hold: false }); window.__mb = [...document.querySelectorAll('#mapBadges .mapbadge')].filter(b => !b.hidden).map(b => [b.dataset.site, b.offsetWidth, b.offsetHeight]); }],
@@ -430,10 +433,12 @@ const RIDGE = [
   ['map-card', () => { CG.mapui.openSite('ridge'); }],
   ['map-raids', () => { CG.mapui.openSite('drycreek'); }],
   ['map-capital', () => { CG.mapui.openSite('capital'); }],
-  ['map-lost', () => { CG.mapui.openSite('gulch'); }],
+  // fix 3h: a loss card names the wave lost beside the wave it went back to, the first loss's way back says build or
+  // upgrade as Auto's does, and Hits left says Full or the most it can take (read from the drawn card, `lossCardMiss`)
+  ['map-lost', async () => { CG.mapui.openSite('gulch'); await new Promise(r => setTimeout(r, 400)); const m = lossCardMiss(/build\sor\supgrade\stowers/); if (m) window.__tipMiss = m; }],
   // the same Gulch at its wall: it lost twice with no new best wave, so its card asks for upgrades and the label has no red
   // (theme 3a: its label counts the upgrades its waves wait for, as the strip there does; the shot fails without it)
-  ['map-wall', async () => { const G = CG.game.towns.gulch; G.lost = { ...(G.lost || { wave: 20, back: 18, coins: 900 }), why: 'vault', n: 2, best: G.bestWave || 0 }; Object.assign(G.waves, { hold: true, autoHold: true }); CG.mapui.openSite('gulch'); await new Promise(r => setTimeout(r, 400)); const w = document.querySelector('#mapBadges [data-site="gulch"] .sword'), m = w && w.parentElement && w.parentElement.querySelector('[data-mark]'); if (!w || w.textContent !== 'On hold' || !m || m.dataset.mark !== 'up') window.__tipMiss = 'the wall label (' + (w ? w.textContent : 'none') + ', mark ' + (m ? m.dataset.mark : 'none') + ')'; }],
+  ['map-wall', async () => { const G = CG.game.towns.gulch; G.lost = { ...(G.lost || { wave: 20, back: 18, coins: 900 }), why: 'vault', n: 2, best: G.bestWave || 0 }; Object.assign(G.waves, { hold: true, autoHold: true }); CG.mapui.openSite('gulch'); await new Promise(r => setTimeout(r, 400)); const w = document.querySelector('#mapBadges [data-site="gulch"] .sword'), m = w && w.parentElement && w.parentElement.querySelector('[data-mark]'); if (!w || w.textContent !== 'On hold' || !m || m.dataset.mark !== 'up') window.__tipMiss = 'the wall label (' + (w ? w.textContent : 'none') + ', mark ' + (m ? m.dataset.mark : 'none') + ')'; else { const c = lossCardMiss(/losses\sin\sa\srow/); if (c) window.__tipMiss = c; } }],
   // the Capital: ready to build, then its contracts with one running
   // the Ridge plays the wave after its best, as a beaten wave leaves it (8bj item 5: Done beside Wave 14 read as wrong),
   // and goes back to its own wave in the next scene, so the Ridge's later shots keep their state
@@ -454,7 +459,7 @@ const RIDGE = [
   ['auto', async () => { for (let i = 0; i < 60 && !(CG.town && CG.game.active === 'gulch' && CG.play); i++) await new Promise(r => setTimeout(r, 100)); await new Promise(r => setTimeout(r, 1500)); const A = await import('./src/core/automation.js'); const G = CG.game.town; if (!G.towers.length) G.towers.push({ spot: 0, kind: 'crossbow', level: 3, path: null, cd: 0, spent: 0, pulses: 0 }); A.setAuto(CG.game, G, 'towers', true); CG.play.openAuto(); }],
   // Keep trying the boss on, right after the war wagon got through: the sheet says what it waits for, then the map badge
   ['auto-retry', async () => { const A = await import('./src/core/automation.js'), G = CG.game.town; A.setAuto(CG.game, G, 'retry', true); if (!G.towers.length) G.towers.push({ spot: 0, kind: 'crossbow', level: 1, path: null, cd: 0, spent: 0, pulses: 0 }); for (const k of Object.keys(G.goods)) { G.goods[k] = Math.max(G.goods[k], 5000); G.sell[k] = false; } A.autoOf(CG.game, G).wait = 30; G.wave = 18; Object.assign(G.waves, { hold: true, autoHold: true, phase: 'break', timer: 0, queue: [], foes: [] }); G.lost = { why: 'boss', wave: 20, back: 18, coins: 900, at: G.t }; CG.play.sheets.close(); CG.play.openAuto(); }],
-  ['map-retry', async () => { CG.play.sheets.close(); CG.openMap(); for (let i = 0; i < 40 && !(CG.map && CG.map.frames > 5); i++) await new Promise(r => setTimeout(r, 100)); CG.mapui.openSite('gulch'); }],
+  ['map-retry', async () => { CG.play.sheets.close(); CG.openMap(); for (let i = 0; i < 40 && !(CG.map && CG.map.frames > 5); i++) await new Promise(r => setTimeout(r, 100)); CG.mapui.openSite('gulch'); await new Promise(r => setTimeout(r, 400)); const m = lossCardMiss(/Build\sor\supgrade/, false); if (m) window.__tipMiss = m; }],
   // Evaluation 3 fix 3f: the same try at the Gulch's wall (its second loss in a row with no new best wave) waits for the
   // 8 tower upgrades the strip asks of a player there. Play sets the try's count from town.wall at the loss, so the
   // scene sets both, and the try's levels from now (the last scene of its run, so nothing after it reads them).
@@ -1426,7 +1431,26 @@ const speechStub = () => {
   Object.defineProperty(window, 'speechSynthesis', { value: fake, configurable: true });
   window.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; } };
 };
-const watch = async (pg, size) => { pg.on('pageerror', e => errs.push(size + ': ' + String(e.message).split('\n')[0])); await pg.addInitScript(speechStub); return pg; };
+/* Fix 3h: what a town's map card after a loss must say, read from the drawn card by itself (never through lost.js):
+   the loss line names the wave lost and the wave it went back to, and holds `re`; Hits left says Full or the most it
+   can take. line false: a card where Auto plays back up (its state line is Fighting), so only `re` in its retry box. */
+const pageHelpers = () => {
+  window.lossCardMiss = (re, line = true) => {
+    const c = document.querySelector('#mapCard');
+    if (!c) return 'no map card';
+    // every miss at once, so a seen-red run reads each part (rule 46)
+    const miss = [], st = [...c.querySelectorAll('p.state')].map(p => p.textContent).join(' ');
+    if (line && (!/(got\sthrough|fell)\son\swave\s\d+/.test(st) || !/Back\sto\swave\s\d+/.test(st))) miss.push('the loss line names one wave (' + st.slice(0, 160) + ')');
+    const box = line ? st : ((c.querySelector('#mapRetry') || {}).textContent || '');
+    if (re && !re.test(box)) miss.push('the way back (' + box.slice(0, 160) + ')');
+    const hits = [...c.querySelectorAll('.statgrid > *')].find(b => /Hits\sleft/.test(b.textContent));
+    if (!hits || !/(Full|Can\stake\s\d+)$/.test(hits.textContent.trim())) miss.push('Hits left with no most (' + (hits ? hits.textContent : 'none') + ')');
+    // a held town's vault was rebuilt at the loss and fights nothing since, so it reads Full (its line says rebuilt)
+    else if (line && !/Full$/.test(hits.textContent.trim())) miss.push('Hits left not Full beside rebuilt (' + hits.textContent + ')');
+    return miss.join('; ');
+  };
+};
+const watch = async (pg, size) => { pg.on('pageerror', e => errs.push(size + ': ' + String(e.message).split('\n')[0])); await pg.addInitScript(speechStub); await pg.addInitScript(pageHelpers); return pg; };
 try {
   for (const [size, [width, height]] of Object.entries(SIZES)) {
     if (!ONLY || ONLY === 'gulch') {

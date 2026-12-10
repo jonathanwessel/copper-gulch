@@ -21,7 +21,8 @@ const upsWords = (n, done) => (n <= 0 ? '' : n + (done ? ' more' : '') + (n === 
    need: given at the loss itself, when the try is not set up yet. */
 function waitWords(game, town, need = null) {
   const [done, n] = need ? [0, need] : retryUps(game, town);
-  return n <= 1 ? 'a tower goes up a level' : upsWords(n - done, done);
+  // a new tower counts as much as an upgrade (towerPower), so the words say both, as the strip's RESUME_LOST (fix 3h item 1)
+  return n <= 1 ? 'a tower is built or upgraded' : upsWords(n - done, done);
 }
 const again = (game, town) => 'It tries again after ' + waitWords(game, town, retryNeed(town)) + '.';
 /* The Auto sheet's line while a try waits: what it waits for, counted. */
@@ -57,10 +58,13 @@ export function lostCard(town, game = null) {
   // a boss that gets in loses its wave with hits left, which the Vault sheet does not say, so the card says it once
   // (clarity fix 8k: "The war wagon got through." beside a vault that loses only at 0 hits left)
   // the vault is whole again at once, so the card says so beside the wave bar's full Hits left (Evaluation 3 fix 3f)
-  const what = l.why === 'boss' ? 'The ' + bossName(town) + ' got through. That loses the wave, even with hits left.' : 'Your ' + storeOf(town) + ' fell again and was rebuilt.';
+  // at its wall the card says the losses in a row, never "again" on what happened: the first loss may have been the
+  // other kind (fix 3h's read: "Your vault fell again" after a war wagon got through, while the vault never fell)
+  const what = l.why === 'boss' ? 'The ' + bossName(town) + ' got through. That loses the wave, even with hits left.' : 'Your ' + storeOf(town) + ' fell and was rebuilt.';
+  const row = atWall(town) ? ' You lost ' + ((l.n || 2) === 2 ? 'two' : l.n) + ' waves in a row.' : '';
   return {
     title: 'Wave ' + l.wave + ' lost',
-    lines: [what + ' You dropped back to wave ' + l.back + (l.coins > 0 ? ' and lost ' + fmt(l.coins) + ' coins.' : '.'),
+    lines: [what + ' You dropped back to wave ' + l.back + (l.coins > 0 ? ' and lost ' + fmt(l.coins) + ' coins.' : '.') + row,
       // what to do next is the goal strip's (clarity fix 8ac: the card said the strip's step again under it)
       retry ? 'The ' + bossName(town) + ' comes back after ' + waitWords(game, town, retryNeed(town)) + '.' : 'Your waves are on hold.'],
   };
@@ -71,7 +75,7 @@ export function retryLine(game, town) {
   const st = retryState(game, town), a = autoOf(game, town).boss, here = town.def.short || town.def.name;
   const w = a ? a.wave : (town.lost || {}).wave, what = w && !bossWave(town, w) ? 'wave ' + w : 'the ' + bossName(town);
   if (st === 'climb') return here + (what.startsWith('wave') ? ' fights ' + what + ' again.' : ' fights ' + what + ' again at wave ' + w + '.');
-  if (st === 'stuck') { const [done, n] = retryUps(game, town); return 'Play ' + here + (n <= 1 ? ' and upgrade a tower one level.' : ' and make ' + upsWords(n - done, done) + '.') + ' Then it fights ' + what + ' again.'; }
+  if (st === 'stuck') { const [done, n] = retryUps(game, town); return 'Play ' + here + (n <= 1 ? ' and build or upgrade a tower.' : ' and make ' + upsWords(n - done, done) + '.') + ' Then it fights ' + what + ' again.'; }
   // the loss and what it does now (review of 2026.11.20-18: the line never said the town lost)
   // it keeps fighting meanwhile, so the line never reads as waiting beside Fighting (review of 2026.11.23-9)
   // it names Auto, whose switch does this, so a town beside it On hold after the same loss reads as the switch off,
@@ -95,13 +99,21 @@ export function retryStat(game, town) {
   // town went back (the fifth flag), so the label says it went back, and the sub names the wave
   // at its wall the try waits for the strip's count, shown as the strip shows it (Evaluation 3 fix 3f)
   const [done, n] = retryUps(game, town);
-  return w ? { label: 'Back from wave ' + w, value: n <= 1 ? 'Upgrade a tower' : done + ' / ' + n + ' upgrades', sub: 'Then it tries wave ' + w + ' again' } : null;
+  return w ? { label: 'Back from wave ' + w, value: n <= 1 ? 'Build or upgrade a tower' : done + ' / ' + n + ' upgrades', sub: 'Then it tries wave ' + w + ' again' } : null;
 }
 /* The warning line on the town's map card while its waves are on hold: what happened and the wave it went back to
    (review of 2026.11.20-4: "got through. The vault is full again." read as a contradiction). */
 // a fallen vault is whole again at once, so the line says so beside the card's full Hits left (Evaluation 3 fix 3f: "The
 // vault fell. Back to wave 18." beside "Hits left 16" did not say it was mended)
-const whatHappened = town => ((town.lost || {}).why === 'boss' ? 'The ' + bossName(town) + ' got through.' : 'The ' + storeOf(town) + ' fell and was rebuilt.');
+// It names the wave lost beside the wave it went back to, as Auto's "Back from wave 20" does (fix 3h item 3: the
+// player's cards said only "Back to wave 18" and Auto's only the lost wave)
+function whatHappened(town) {
+  const l = town.lost || {}, on = l.wave ? ' on wave ' + l.wave : '';
+  return l.why === 'boss' ? 'The ' + bossName(town) + ' got through' + on + '.' : 'The ' + storeOf(town) + ' fell' + on + ' and was rebuilt.';
+}
+/* At its wall the line says why it asks for more than a first loss: the losses in a row, in the tip card's words
+   ("After two losses in a row", fix 3h item 2: the jump from more towers to 8 upgrades read as random). */
+const inARow = l => 'After ' + ((l.n || 2) === 2 ? 'two' : l.n) + ' losses in a row, tap';
 export function lostLine(town) {
   const l = town.lost || { why: 'vault' };
   // at its wall (lost twice with no new best wave between) it asks for upgrades first, as the strip there does
@@ -114,6 +126,6 @@ export function lostLine(town) {
   // a first loss says what the strip there says (RESUME_LOST, "Build more towers"), so the three ways back read as one
   // ladder: build more towers, then at the wall 8 upgrades (Evaluation 3 fix 3b item 4: "then Resume waves" here beside
   // "make 8 tower upgrades" on the wall's card read as two rules for one town)
-  if (atWall(town)) { const n = wallUpsWords(town); return whatHappened(town) + (l.back ? ' Back to wave ' + l.back + '.' : '') + play + (n ? ', make ' + n + ', then tap Resume waves.' : ', then tap Resume waves.'); }
-  return whatHappened(town) + (l.back ? ' Back to wave ' + l.back + '.' : '') + play + ', build more towers, then tap Resume waves.'; // the button under it names the town (review of 2026.11.20-15)
+  if (atWall(town)) { const n = wallUpsWords(town); return whatHappened(town) + (l.back ? ' Back to wave ' + l.back + '.' : '') + (n ? play.replace(' Tap', ' ' + inARow(l)) + ', make ' + n + ', then tap Resume waves.' : play + ', then tap Resume waves.'); }
+  return whatHappened(town) + (l.back ? ' Back to wave ' + l.back + '.' : '') + play + ', build or upgrade towers, then tap Resume waves.'; // the button under it names the town (review of 2026.11.20-15)
 }

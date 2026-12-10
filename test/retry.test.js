@@ -135,8 +135,8 @@ test('the words while it plays a wave again', () => {
   run(g, 4 * 60);
   assert.equal(breaches(ev).length, 1);
   // the town dropped below wave 9, so the line never names a wave the bar does not show (review of 2026.11.23-6)
-  assert.match(toastLine, /It tries again after a tower goes up a level\.$/); // no wave number (review of 2026.11.23-7)
-  assert.equal(card.lines[1], 'The war wagon comes back after a tower goes up a level.');
+  assert.match(toastLine, /It tries again after a tower is built or upgraded\.$/); // no wave number (review of 2026.11.23-7)
+  assert.equal(card.lines[1], 'The war wagon comes back after a tower is built or upgraded.');
   assert.equal(retryState(g, G), 'again', 'Auto-towers will raise one');
   assert.equal(siteInfo(g, 'gulch').alert, 'retry', 'no call for the player: it is handling it');
 });
@@ -213,7 +213,7 @@ test('On, a vault that fell on a plain wave while away plays the wave before it 
   g.step(.25);
   assert.equal(G.waves.hold, false, 'Keep trying the boss plays on');
   assert.equal(retryState(g, G), 'stuck', 'Auto-towers is off');
-  assert.equal(retryLine(g, G), 'Play Copper Gulch and upgrade a tower one level. Then it fights wave 14 again.');
+  assert.equal(retryLine(g, G), 'Play Copper Gulch and build or upgrade a tower. Then it fights wave 14 again.');
   G.towers[0].level++;
   assert.equal(retryState(g, G), 'climb');
   assert.equal(retryLine(g, G), 'Copper Gulch fights wave 14 again.');
@@ -223,7 +223,7 @@ test('On, a vault that fell on a plain wave while away plays the wave before it 
   // clarity fix 8av item 5: no sentence in this state, a stat box with the wave and when
   assert.equal(retryLine(g, G), null);
   const { retryStat } = await import('../src/ui/lost.js');
-  assert.deepEqual(retryStat(g, G), { label: 'Back from wave 14', value: 'Upgrade a tower', sub: 'Then it tries wave 14 again' });
+  assert.deepEqual(retryStat(g, G), { label: 'Back from wave 14', value: 'Build or upgrade a tower', sub: 'Then it tries wave 14 again' });
   G.towers[0].level++;
   assert.equal(retryStat(g, G), null, 'only while it plays back up');
 });
@@ -236,7 +236,7 @@ test('at its wall every line counts the 8 tower upgrades the try waits for (Eval
   setAuto(g, G, 'retry', true); setAuto(g, G, 'towers', true);
   autoOf(g, G).wait = 1e9;
   fall(g, G, 'vault'); g.step(.25);
-  assert.equal(retryWaitWords(g, G), 'a tower goes up a level', 'a first loss waits for one level');
+  assert.equal(retryWaitWords(g, G), 'a tower is built or upgraded', 'a first loss waits for one level or one new tower');
   G.wave = 14; fall(g, G, 'vault');
   // at the loss itself, before the try is set up
   assert.equal(lostToast(G, false, g), 'The vault in Copper Gulch fell. It tries again after 8 tower upgrades.');

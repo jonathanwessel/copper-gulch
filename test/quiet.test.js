@@ -129,7 +129,7 @@ test('once the Capital stands, the strip asks for its first building, and the ne
 test('after a loss the newcomer builds towers before it taps Resume waves, as the strip says', () => {
   const g = newGame('qt6', 'gulch'), t = g.town;
   t.wave = 12; t.bestWave = 12; t.waves.phase = 'wave'; fall(g, t, 'boss');
-  assert.equal(goalNow(g).text, 'Build more towers, then tap Resume waves');
+  assert.equal(goalNow(g).text, 'Build or upgrade towers, then tap Resume waves');
   t.coins = 1e5; for (const k of Object.keys(GOODS)) t.goods[k] = 1e4;
   assert.equal(buildFirst(g, t, new Rng('b'), 0), true, 'it can pay for a tower: it builds first');
   assert.equal(buildFirst(g, t, new Rng('b'), LOST_BUYS), false, 'then it resumes');

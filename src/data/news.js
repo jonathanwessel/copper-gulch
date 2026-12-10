@@ -3,6 +3,15 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.10-9',
+    lines: [
+      'After a lost wave, the town card on the map names the wave lost and the wave it went back to.',
+      'After one loss, the goal and Auto both say to build or upgrade a tower.',
+      'After two losses in a row, the town card says so where it asks for 8 tower upgrades.',
+      'After a loss, Hits left on the town card says Full once the vault is rebuilt.',
+    ],
+  },
+  {
     v: '2026.12.10-8',
     lines: [
       'After two losses in a row, Auto now waits for 8 tower upgrades before it fights the boss again. That is the same 8 the goal asks of you.',

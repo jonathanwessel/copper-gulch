@@ -74,8 +74,10 @@ export const firstSave = game => capitalOpen(game) && !(game.shared.tree && game
 /* A town that lost its boss while the player was away and holds its waves since. */
 const lostBossAway = town => !!(town.waves && town.waves.autoHold && town.lost && town.lost.away && (town.lost.why === 'boss' || bossWave(town, town.lost.wave)));
 export const RESUME = { id: 'resume', text: 'Tap Resume waves', resume: true, at: () => ({ el: '#holdWaves' }), done: () => false };
-/* After a loss the lost card says to build more towers first (review of 2026.11.19-1), so the strip says the same. */
-export const RESUME_LOST = { ...RESUME, text: 'Build more towers, then tap Resume waves' };
+/* After a loss the lost card says to build more towers first (review of 2026.11.19-1), so the strip says the same.
+   Fix 3h item 1: "build more towers" here beside Auto's "Upgrade a tower" read as two rules for one loss, and both a new
+   tower and an upgrade count for Auto's try (towerPower) and for the newcomer bot here (LOST_BUYS), so both say both. */
+export const RESUME_LOST = { ...RESUME, text: 'Build or upgrade towers, then tap Resume waves' };
 /* A won outpost's button reads Resume raids (holdWords in src/ui/state.js, clarity fix 8an); the same step for the bots. */
 export const RESUME_RAIDS = { ...RESUME, text: 'Tap Resume raids' };
 /* A town at its wall (atWall in src/core/defense.js: it lost twice with no new best wave between) asks for upgrades:

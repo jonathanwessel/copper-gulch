@@ -29,7 +29,7 @@ test('the foreman, old-waves, research and lost lines read as plain statuses', (
   assert.ok(oldWavesLabel({ record: 22 }).length <= 20);
   assert.equal(levelsDone(0, 5), 'Not started');
   const town = { def: { name: 'Copper Gulch', short: 'Copper Gulch', boss: 'wagon' }, lost: { why: 'boss', back: 18 } };
-  assert.match(lostLine(town), /^The war wagon got through. Back to wave 18. Tap Play .+, build more towers, then tap Resume waves.$/);
+  assert.match(lostLine(town), /^The war wagon got through. Back to wave 18. Tap Play .+, build or upgrade towers, then tap Resume waves.$/);
   assert.doesNotMatch(lostLine(town), /full again/);
   assert.doesNotMatch(read('src/ui/sheets.js'), /'One at a time\. '/);
   for (const t of [f, lostLine(town), oldWavesLabel({})]) assert.deepEqual(textIssues(t), []);

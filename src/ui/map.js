@@ -59,6 +59,10 @@ export const coinsCard = (rates, id) => coinsStat(rates, id);
 export const CAN_TAKE = 'Can take';
 // the count alone, since its label is Hits left (clarity fix 8m: "Hits left · 16 hits" said hits twice)
 export const vaultHits = t => { const v = t.vault || { hp: 0, max: 0 }; return String(Math.max(0, Math.ceil(v.hp))); }; // beside "Vault can take" (review of 2026.11.20-4: "Vault Full" never said what a vault is)
+/* Under Hits left on a card after a loss: Full, or the most it can take in the Vault sheet's words (fix 3h item 4). */
+export const vaultSub = t => { const v = t.vault || { hp: 0, max: 0 }, max = Math.max(1, Math.floor(v.max || 0)); return Math.ceil(v.hp - 1e-9) >= max ? 'Full' : CAN_TAKE + ' ' + max; };
+/* The card states after a loss: held (lost) or Auto playing back up to try again. */
+export const lossAlert = a => a === 'lost' || a === 'retry' || a === 'retrying';
 /* "a, b and c" */
 const list = xs => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
 const goodsLower = gs => list(gs.map(g => GOODS[g].name.toLowerCase()));
@@ -792,6 +796,9 @@ export function mountMap(root, game, view, shell) {
       // a low vault leads it too, as the red heart number above says (theme 3a: at the card's foot it sat far from the red 10)
       else if (info.alert === 'vault') kids.push(el('p', 'warn state', 'The ' + store.toLowerCase() + ' has less than half its hits left.'));
       const vs = stat(HITS_LEFT, vaultHits(t), info.alert === 'vault' ? 'low' : ''); vs.querySelector('b').prepend(heart(), ' '); // the wave bar's heart (review of 2026.11.20-15)
+      // after a loss the count alone could not be checked against "was rebuilt" (fix 3h item 4: "Hits left 16" with no
+      // most), so the box says Full under it, or the most it can take, as the Vault sheet's Can take row
+      if (lossAlert(info.alert)) vs.append(el('small', 'sub', vaultSub(t)));
       grid.append(vs, sendsOnly(info) ? stat('Goods', 'Sent to ' + shortOf(game.active)) : stat('Coins', coinsCard(rates, id)));
       // a town playing back up to try a lost wave again: the wave and when, as a third box (retryStat, clarity fix 8av)
       { const rs = (info.alert === 'retry' || info.alert === 'retrying') && retryStat(game, t); if (rs) { const b = stat(rs.label, rs.value); b.id = 'mapRetry'; b.append(el('small', 'sub', rs.sub)); grid.append(b); } }
