@@ -384,6 +384,24 @@ export class CameraRig {
     this.atHome = false;
     return true;
   }
+  /* A controller's right stick (src/ui/gamepad.js): slide the view by (dx, dy) screen pixels, as a drag the other way
+     would, so the ground under the screen's middle moves under the screen's middle less the push. */
+  nudge(dx, dy) {
+    const r = this.el.getBoundingClientRect(), x = r.left + (r.width || innerWidth) / 2, y = r.top + (r.height || innerHeight) / 2;
+    this.settle();
+    const g = this.ground(x + dx, y + dy);
+    if (!g) return;
+    this.pin(g, x, y); this.clamp(this.c); this.hold(); this.gestures++; this.atHome = false;
+  }
+  /* A controller's triggers: zoom by factor f (under 1 comes closer) around the screen's middle, as the wheel does
+     around the pointer. */
+  zoomBy(f) {
+    const r = this.el.getBoundingClientRect(), x = r.left + (r.width || innerWidth) / 2, y = r.top + (r.height || innerHeight) / 2;
+    this.settle();
+    const g = this.ground(x, y);
+    this.c.dist = Math.max(this.min, Math.min(this.max, this.c.dist * f));
+    this.pin(g, x, y); this.clamp(this.c); this.hold(); this.gestures++; this.atHome = false;
+  }
   /* The ground point { x, z } under a screen point (client pixels), for a rig state (the current one by default). */
   ground(px, py, s = this.c) {
     const r = this.el.getBoundingClientRect(), W = r.width || innerWidth, H = r.height || innerHeight;

@@ -456,6 +456,18 @@ export const EXPLAINERS = [
     say: h => (h.badges === 1 ? h.badgeFirst + ' and earned a badge.' : h.badges <= 3 ? 'You earned ' + h.badges + ' badges. ' + h.badgeDones.slice(0, 3).join('. ') + '.' : 'You earned ' + h.badges + ' badges so far.') + ' You keep your badges for the whole game. Tap Menu to see every badge.',
     when: h => h.badges > 0 && !h.outpost && h.t > 240, at: () => ({ el: '#menuBtn' }),
   },
+  // a controller (M7, Juice and extras part 4, src/ui/gamepad.js): the first time one is used, in any place, with the
+  // spotlight on the white box it moves
+  {
+    id: 'gamepad', covers: ['gamepad'],
+    title: 'Playing with a controller',
+    // the fresh-eyes read of the first build: "B to close the card" read as this tip, with no card open yet, and "the
+    // arrows" as the keyboard or something on screen
+    text: 'Move the white box with the D-pad or the left stick. Press A to open what it is on. Press B to close a card, like this one. The right stick moves the map and the triggers zoom. Press Y for Call now and Start to pause.',
+    // the thing under the box, so the map slides it clear of the card (as the box, a fixed element, the coach would light
+    // it where it stood: under the card in landscape, 2026.12.09-3's first shots)
+    when: h => h.pad, at: h => h.padAt || { el: '.padcursor' },
+  },
   // Legacy perks (M7, the top layer part 2b): after the Your Legacy card, while a pair waits for a pick
   {
     id: 'legacyPerks', covers: ['system:legacy'],

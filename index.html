@@ -116,6 +116,17 @@ html.no3d body { background: var(--bg); }
 .coin { width: 14px; height: 14px; background: var(--gold); border: 2px solid #7a5a12; box-shadow: inset -2px -2px 0 #c99a2a; flex: none; }
 /* coins flying to the counter (src/ui/coinburst.js): over the cards and toasts, under the tip cards, no touches */
 .coinfx { position: fixed; inset: 0; pointer-events: none; z-index: 35; overflow: hidden; }
+/* a controller's box (src/ui/gamepad.js): four white corners round the thing it stands on, held still, so it reads apart
+   from the goal's pulsing gold square and the selection's gold ring; moved by transform only; under the sheets' scrim */
+.padcursor { position: fixed; left: -27px; top: -27px; width: 54px; height: 54px; pointer-events: none; z-index: 22; will-change: transform;
+  --c: #fff8e6; filter: drop-shadow(0 0 1px #1d130b) drop-shadow(0 0 1px #1d130b);
+  background: linear-gradient(var(--c), var(--c)) left top / 16px 3px no-repeat, linear-gradient(var(--c), var(--c)) left top / 3px 16px no-repeat,
+    linear-gradient(var(--c), var(--c)) right top / 16px 3px no-repeat, linear-gradient(var(--c), var(--c)) right top / 3px 16px no-repeat,
+    linear-gradient(var(--c), var(--c)) left bottom / 16px 3px no-repeat, linear-gradient(var(--c), var(--c)) left bottom / 3px 16px no-repeat,
+    linear-gradient(var(--c), var(--c)) right bottom / 16px 3px no-repeat, linear-gradient(var(--c), var(--c)) right bottom / 3px 16px no-repeat; }
+.padcursor[hidden] { display: none; }
+/* the focus a controller moves between a card's buttons: a white ring with a dark edge, on every button it can reach */
+.padon :is(button, [role="button"], input, select, a):focus { outline: 3px solid #fff8e6; outline-offset: 2px; box-shadow: 0 0 0 5px #1d130b; }
 .flycoin { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; background: var(--gold); border: 2px solid #7a5a12; box-shadow: inset -2px -2px 0 #c99a2a; will-change: transform; }
 .flycoin[hidden] { display: none; }
 .hudleft { display: grid; gap: 6px; align-self: start; align-content: start; justify-items: start; pointer-events: none; flex: 1 1 0; min-width: 0; }

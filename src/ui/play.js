@@ -1210,7 +1210,8 @@ export function mountPlay(root, game, viewApi, shell = {}) {
   // a toast about this town's own things goes with it, so it never shows in the next place (review of 2026.11.23-6: Iron
   // Ridge's "New research" toast in Pine Hollow, over its Research sheet)
   const destroy = () => { dropToasts('here'); stopBursts(flights); if (ro) ro.disconnect(); for (const off of offs) off(); ui.remove(); const lc = document.getElementById('lostCard'); if (lc) lc.remove(); };
-  return { frame, open, openSpot, openFoe, openWorker, close, current: () => openId, selBox: selectedTowerBox, el: ui, sheets, openGoods, strip, openMenu, openResearch, openPerks, openAuto, openArms, openIncome, openVault, openWave, openPlaces, openCapital, openAirfield, destroy };
+  // tap: what a tap on the board does, for a controller's A (src/ui/gamepad.js)
+  return { frame, open, openSpot, openFoe, openWorker, close, tap: hit => viewApi.onTap(hit), current: () => openId, selBox: selectedTowerBox, el: ui, sheets, openGoods, strip, openMenu, openResearch, openPerks, openAuto, openArms, openIncome, openVault, openWave, openPlaces, openCapital, openAirfield, destroy };
 }
 
 /* Toasts wait their turn: one at a time, at most three waiting (the oldest goes), and a line already showing or

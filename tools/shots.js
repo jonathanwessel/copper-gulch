@@ -58,10 +58,19 @@ const SCREENS = [
     CG.play.close(); await wait(1800); // the last wagon's bar has gone
     for (let i = 0; i < 30 && ws.phase !== 'wave'; i++) { const c = document.getElementById('callWave'); if (c && !c.disabled) c.click(); await wait(100); }
     const max = 48000, w = { id: ws.nextId++, kind: 'wagon', lane: 0, hp: max, max, s: .2, slow: 0, slowT: 0, frozenT: 0, poison: 0, poisonT: 0, rot: 0, eat: 0, brittle: 0 };
+    const v = CG.town, leans0 = v.leanState().leans, g0 = t.t, w0 = performance.now(), f0 = v.frames;
     ws.foes.push(w); window.__leanBoss = w;
-    for (let i = 0; i < 150 && !(CG.town.leanState().k > .97); i++) await wait(20);
-    // the failure names the bosses on the road (kind, place, health) and the lean's state, so a miss reads its cause
-    if (!(CG.town.leanState().k > .97)) window.__tipMiss = 'the camera lean toward the war wagon (' + JSON.stringify(CG.town.leanState().k) + ', ' + JSON.stringify({ phase: ws.phase, calm: document.documentElement.classList.contains('calm'), bosses: ws.foes.filter(f => f.kind === 'wagon').map(f => [f.id, +f.s.toFixed(2), Math.round(f.hp), !!f.dead]), lean: CG.town.leanState() }) + ')';
+    // the moment's own signs (rule 22), in the game's time: the battle first sees the wagon (inside the mouth, or the
+    // lean never comes), then it comes out and the lean reaches its height, about 1.4 game seconds in. The old wait was
+    // 3 s of the page's clock, which slow frames (each caps its step at 0.1 s) can spend before the wagon is out: four
+    // Gulch runs read "no lean" on 2026-12-09 while the release's bots ran, and 9 races after (6 on a quiet machine, 3
+    // beside a 16-thread load) were all green, so its cause was never printed. The miss below prints it if it comes back
+    let first;
+    for (let i = 0; i < 3000 && first === undefined; i++) { const u = v.battle.foes.get(w.id); if (u) first = { out: u.out, s: +w.s.toFixed(2) }; else await wait(10); }
+    while (!(v.leanState().k > .97) && t.t - g0 < 4 && performance.now() - w0 < 30000) await wait(20);
+    // the failure names the battle's first sight of the wagon, the game and page time spent, the frames drawn, what
+    // can refuse a lean (a pause, calm, a card's cover), the bosses on the road and the lean's state
+    if (!(v.leanState().k > .97)) window.__tipMiss = 'the camera lean toward the war wagon (' + JSON.stringify(v.leanState().k) + ', ' + JSON.stringify({ first, game: +(t.t - g0).toFixed(2), page: Math.round(performance.now() - w0), frames: v.frames - f0, started: v.leanState().leans - leans0, phase: ws.phase, paused: v.paused, calm: document.documentElement.classList.contains('calm'), cover: !!v.rig.view.cover, bosses: ws.foes.filter(f => f.kind === 'wagon').map(f => [f.id, +f.s.toFixed(2), Math.round(f.hp), !!f.dead]), lean: v.leanState() }) + ')';
   }],
   // the workers called to arms (roadmap review 2026.11.22-9): a tap on a pair by the road opens their card
   ['workers', async () => {
@@ -74,7 +83,24 @@ const SCREENS = [
   }],
   ['workers-back', async () => { CG.game.town.arms.t = 0; for (let i = 0; i < 40 && !document.querySelector('#card.gonefoe'); i++) await new Promise(r => setTimeout(r, 30)); }], // the shot as soon as it says so
   // a tower card short of a good: how much there is, about how long, and which building to upgrade
-  ['strip', () => { const t = CG.game.town; CG.play.close(); t.goods.timber = 124; t.goods.planks = 18; t.goods.ore = 6; t.goods.clay = 40; }],
+  // a controller (Juice part 4): a stubbed pad's push puts the white box on the thing nearest the middle, then its
+  // first-time card with the spotlight on the box; the stub goes at the start of the next scene (rule 22)
+  ['pad', async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    CG.play.close(); CG.coach.dismiss();
+    const pad = { id: 'stub', index: 0, connected: true, mapping: 'standard', buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] };
+    window.__pad = { real: navigator.getGamepads && navigator.getGamepads.bind(navigator) };
+    navigator.getGamepads = () => [pad]; const e = new Event('gamepadconnected'); e.gamepad = pad; dispatchEvent(e);
+    pad.buttons[15] = { pressed: true, value: 1 }; await wait(120); pad.buttons[15] = { pressed: false, value: 0 }; await wait(250);
+    const b = document.querySelector('.padcursor'); if (!b || b.hidden) window.__tipMiss = 'the controller box';
+  }],
+  ['pad-tip', async () => {
+    const g = CG.game, wait = ms => new Promise(r => setTimeout(r, ms));
+    CG.coach.skipAll(); delete g.shared.seen.gamepad; g.cardAt = null; CG.coach.wake();
+    for (let i = 0; i < 60 && CG.coach.current !== 'gamepad'; i++) await wait(100);
+    if (CG.coach.current !== 'gamepad') window.__tipMiss = 'the controller';
+  }],
+  ['strip', () => { if (window.__pad) { CG.coach.dismiss(); CG.coach.wake(false); navigator.getGamepads = window.__pad.real || (() => []); dispatchEvent(new Event('gamepaddisconnected')); window.__pad = null; } /* the pad scenes' stub and card go first */ const t = CG.game.town; CG.play.close(); t.goods.timber = 124; t.goods.planks = 18; t.goods.ore = 6; t.goods.clay = 40; }],
   ['short', () => { const t = CG.game.town; t.goods.ore = 2; t.buildings.mine = Math.max(5, t.level('mine')); CG.play.close(); CG.play.openSpot(3); }],
   ['foreman', () => { const t = CG.game.town; t.buildings.camp = Math.max(10, t.level('camp')); t.coins = 600; CG.play.close(); CG.play.open('camp'); }],
   ['foreman-wait', () => { const t = CG.game.town; delete t.sell.timber; t.coins = 1e6; t.foremen.camp = true; CG.game.shared.market.rate.timber = 1e5; t.goods.timber = 1e6; CG.play.close(); CG.play.open('camp'); }],
@@ -1204,6 +1230,16 @@ async function shotNow(pg, f, size) {
   // no card in the Mesa run, whose coach is off until a scene wakes it, and passed (2026.12.03-2)
   const tipMiss = await pg.evaluate(() => { const m = window.__tipMiss || null; window.__tipMiss = null; return m; });
   if (tipMiss) errs.push(size + ': ' + path.basename(f) + ' shows no ' + tipMiss + ' card');
+  // a tip card whose spotlight names an element on screen shows its spotlight (Juice part 4: the coach took a shown
+  // element by offsetParent, which a fixed one never has, so the controller's card lit nothing in its first shot)
+  const unlit = await pg.evaluate(async () => {
+    const c = window.CG && CG.coach; if (!c || !c.current) return null;
+    const { EXPLAINERS } = await import('./src/data/explainers.js'), e = EXPLAINERS.find(x => x.id === c.current);
+    let at = null; try { at = e && e.at ? e.at({}) : null; } catch (err) { return null; } // a target read from the town is checked by its own scenes
+    const n = at && at.el ? document.querySelector(at.el) : null, hole = document.querySelector('#coach .hole');
+    return n && n.getClientRects().length && (!hole || hole.hidden) ? c.current + ' on ' + at.el : null;
+  });
+  if (unlit) errs.push(size + ': ' + path.basename(f) + ' a tip card with no spotlight on what it names (' + unlit + ')');
   // a town fights a wave only once it beat the one before, so no town stands over one wave past its best: a scene that
   // sets a wave by hand sets the best wave too (rule 28, the fourth time: the pirate scene put the Mesa on wave 20 with
   // its best at 18, and the Laws card read "Your best there is wave 18" under "Thunder Mesa lost wave 20", Words theme 3)

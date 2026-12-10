@@ -32,6 +32,7 @@ import { pioneerHeld } from '../core/pioneer.js';
 import { badgeCount, firstBadgeLine, badgeDones } from '../core/badges.js';
 import { ordersOf } from '../core/orders.js';
 import { cardDue, playTime } from '../core/cards.js';
+import { padUsed, padAt } from './gamepad.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
@@ -73,6 +74,8 @@ export function helper(town, game = null) {
       return out.length ? out[0].id : null;
     })(),
     jammed: town.towers.some(t => jamLeft(t) > 0), // a tower is jammed now
+    pad: padUsed(), // a controller was used on this device (src/ui/gamepad.js)
+    padAt: padAt(), // the pad, plot or Airfield under its box, or null
     // a building whose workers are out on the road (Call to arms), for the workers' card explainer
     workerOut: town.arms && town.arms.t > 1 ? (militia(town)[0] || {}).id || null : null,
     // a boss on the road, with its bar showing, for the boss bar's explainer
@@ -193,7 +196,8 @@ export function startCoach({ game, town, root, locate = () => null, pause = () =
     const h = helper(town, game), target = cur.e.at ? cur.e.at(h) : null;
     ring(target);
     let r = null;
-    if (target && target.el) { const n = document.querySelector(target.el); if (n && n.offsetParent !== null) { const b = n.getBoundingClientRect(); r = { x: b.left - 6, y: b.top - 6, w: b.width + 12, h: b.height + 12 }; } }
+    // shown by its boxes, not offsetParent, which a fixed element (the controller's box) never has
+    if (target && target.el) { const n = document.querySelector(target.el); if (n && n.getClientRects().length) { const b = n.getBoundingClientRect(); r = { x: b.left - 6, y: b.top - 6, w: b.width + 12, h: b.height + 12 }; } }
     else if (target) {
       const p = locate(target);
       // a pad or building under the top bar, the card or the screen's edge: the map slides it into the free part

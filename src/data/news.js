@@ -3,6 +3,13 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.09-3',
+    lines: [
+      'You can play with a controller. Move the white box with the left stick, press A to open what it is on, and press B to close the card.',
+      'The right stick moves the map and the triggers zoom. Y is Call now, X is Map and Start is Pause.',
+    ],
+  },
+  {
     v: '2026.12.09-2',
     lines: [
       'When a boss like the war wagon falls, coins fly from it to your coin count at the top. The count goes up as they land.',

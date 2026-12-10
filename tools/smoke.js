@@ -9,6 +9,7 @@ import { chromium } from './cdp.js';
 import { mergeCheck, towerCheck } from './merge-check.js';
 import { leanCheck } from './lean-check.js';
 import { burstCheck } from './burst-check.js';
+import { padCheck } from './pad-check.js';
 import { NODE_COST } from '../src/data/institutions.js';
 
 const SIZES = { phone: [400, 860], land: [860, 400], desk: [1366, 800] };
@@ -441,6 +442,10 @@ async function run() {
       // coins burst out (Juice part 3): a falling boss and a Call now tap send coins from where they came to the counter,
       // which counts up as they land and ends on the purse, its cell's box fixed; one pool, nothing left after; calm none
       bad.push(...(await burstCheck(page)));
+      // a controller (Juice part 4): a stubbed pad's push shows the white box on a thing's place, moves it the way pushed,
+      // A opens that thing's card, a push rings a card button, B closes it, the right stick pans, the trigger zooms in,
+      // Start pauses and starts again, and a finger takes the box away
+      bad.push(...(await padCheck(page)));
       // the workers called to arms can be tapped too (roadmap review 2026.11.22-9): a real tap on a pair by the road
       // opens their card with their building's name and the seconds left, the ring sits on them, and it says Back to work!
       // once the call ends

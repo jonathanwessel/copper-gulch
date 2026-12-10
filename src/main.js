@@ -13,6 +13,7 @@ import { moodOf } from './audio/tunes.js';
 import { createSpeech } from './audio/speech.js';
 import { bossWave } from './core/defense.js';
 import { paintMotion } from './render/motion.js';
+import { startGamepad } from './ui/gamepad.js';
 
 initInstall();
 // calm motion (src/render/motion.js): the page wears html.calm while it is on
@@ -35,6 +36,8 @@ const START = ['gulch', 'ridge', 'pinehollow', 'falls', 'mesa', 'radium'].includ
 const CG = window.CG = { version: GAME_VERSION, news: GAME_NEWS, APP, checkUpdates, INSTALL, installState, audio, speech, scene: null, ready: false, game: null, town: null, play: null, map: null, mapui: null };
 const title = mountTitle(document.getElementById('app'), { onPlay: () => startGame(), slot: slotSummary(activeSlot()), slotNo: activeSlot() });
 initUpdates();
+// a controller plays the town (Juice and extras part 4): its loop runs only while one is plugged in
+CG.pad = startGamepad(CG);
 // what changed since this device last opened the game (a new player skips it)
 showNews(document.body, { hasSave: !slotSummary(activeSlot()).empty });
 const titleScene = import('./render/title-scene.js')

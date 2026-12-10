@@ -1,0 +1,102 @@
+// Gamepad play (M7, Juice and extras part 4), with a stubbed controller in the standard layout: a push shows the white
+// box on the pad or building nearest the middle, on that thing's place on screen; another push moves it the way pushed;
+// A opens that thing's card; a push then moves the focus onto the card's buttons, with a ring a player can see; B closes
+// the card; the right stick pans and the right trigger zooms in; Start pauses and starts again; a finger on the screen
+// takes the box away. smoke.js runs padCheck in the town in play at every size; `node tools/pad-check.js` runs it alone
+// in Copper Gulch at phone size (about a minute, for seeing it red on a broken build). Returns a list of problems.
+import { pathToFileURL } from 'node:url';
+
+export async function padCheck(page) {
+  const out = [];
+  const r = await page.evaluate(async () => {
+    const wait = ms => new Promise(res => setTimeout(res, ms)), frames = n => new Promise(res => { const f = () => (--n <= 0 ? res() : requestAnimationFrame(f)); requestAnimationFrame(f); });
+    CG.play.close(); CG.play.sheets.close(); await wait(300);
+    // the stub: 17 buttons and 4 axes, changed in place as a real pad's are between looks
+    const pad = { id: 'stub', index: 0, connected: true, mapping: 'standard', buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] };
+    const real = navigator.getGamepads && navigator.getGamepads.bind(navigator);
+    navigator.getGamepads = () => [pad];
+    const ev = new Event('gamepadconnected'); ev.gamepad = pad; dispatchEvent(ev);
+    const press = async (i, ms = 90) => { pad.buttons[i] = { pressed: true, value: 1 }; await wait(ms); pad.buttons[i] = { pressed: false, value: 0 }; await frames(3); await wait(60); };
+    const boxEl = () => document.querySelector('.padcursor');
+    const boxAt = () => { const b = boxEl(); if (!b || b.hidden) return null; const m = /translate\((-?\d+)px, ?(-?\d+)px\)/.exec(b.style.transform); return m ? { x: +m[1], y: +m[2] } : null; };
+    const res = {};
+    // 1. a push shows the box on a thing: its drawn corners hold that thing's middle on the ground and no other pad's or
+    // plot's (measured here from the board, not by the box's own placing: the first shot's box held half a pad and half
+    // the plot under it)
+    const mids = () => { const B = CG.game.town.def.board, v = CG.town, out = []; B.spots.forEach(([x, z], i) => { const p = v.projectPoint(x, 0, z); if (p) out.push({ key: 's' + i, x: p.x, y: p.y }); }); for (const [id, [x, z]] of Object.entries(B.plots || {})) { const p = v.projectPoint(x, 0, z); if (p) out.push({ key: 'p' + id, x: p.x, y: p.y }); } return out; };
+    const holds = () => { const b = boxEl(); if (!b || b.hidden) return null; const r = b.getBoundingClientRect(); return mids().filter(m => m.x > r.left && m.x < r.right && m.y > r.top && m.y < r.bottom).map(m => m.key); };
+    await press(15); const k1 = CG.pad.box(), a1 = boxAt(), h1 = holds();
+    res.first = { key: k1 && k1.key, box: a1, holds: h1 };
+    // 2. pushes move it the way pushed (right, else left, down or up: a thing at the screen's edge has nothing past it)
+    res.moved = null;
+    for (const [i, dx, dy] of [[15, 1, 0], [14, -1, 0], [13, 0, 1], [12, 0, -1]]) {
+      const before = CG.pad.box(); await press(i); const after = CG.pad.box();
+      if (before && after && after.key !== before.key) { res.moved = { dir: [dx, dy], from: before.key, to: after.key, along: Math.round((after.x - before.x) * dx + (after.y - before.y) * dy) }; break; }
+    }
+    // 3. A opens the card of the thing under the box
+    const under = CG.pad.box(); await press(0); await wait(250);
+    const card = document.getElementById('card'), want = under && (under.key[0] === 's' ? 'spot:' + under.key.slice(1) : under.key === 'air' ? 'air' : under.key.slice(1));
+    res.opened = { want, current: CG.play.current(), shown: !card.hidden || (want === 'air' && CG.play.sheets.current === 'airfield') };
+    // 4. a push puts the focus on the card's buttons, with a ring that shows; B closes the card
+    await press(13); await wait(100);
+    const f = document.activeElement, cs = f && getComputedStyle(f);
+    res.focus = { notClose: !!(f && !/^(Close|Got it)$/.test((f.textContent || '').trim())), inCard: !!(f && (card.contains(f) || (document.getElementById('sheet') || document.body).contains(f)) && f !== document.body), tag: f && f.tagName, text: f && (f.textContent || '').trim().slice(0, 30), ring: cs ? cs.outlineStyle + ' ' + cs.outlineWidth : '' };
+    await press(1); await wait(250);
+    res.closed = card.hidden && !CG.play.current() && !CG.play.sheets.current;
+    // 5. the right stick pans and the right trigger zooms in, while nothing covers the town
+    const rig = CG.town.rig, c0 = { x: rig.c.x, z: rig.c.z, dist: rig.c.dist };
+    pad.axes[2] = 1; await wait(400); pad.axes[2] = 0; await frames(2);
+    const c1 = { x: rig.c.x, z: rig.c.z, dist: rig.c.dist };
+    pad.buttons[7] = { pressed: true, value: 1 }; await wait(400); pad.buttons[7] = { pressed: false, value: 0 }; await frames(2);
+    res.pan = Math.round(Math.hypot(c1.x - c0.x, c1.z - c0.z) * 100) / 100;
+    res.zoom = Math.round((c1.dist - rig.c.dist) * 100) / 100; // in: the camera came closer
+    // 6. Start pauses and starts again
+    await press(9); await wait(150); const p1s = !document.getElementById('pausedBanner').hidden;
+    await press(9); await wait(150); const p2s = !document.getElementById('pausedBanner').hidden;
+    res.pause = [p1s, p2s];
+    // 7. a finger takes over: the box goes
+    await press(15); const shownBefore = !!boxAt();
+    document.getElementById('view').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 5, clientY: innerHeight - 5, pointerId: 9 }));
+    document.getElementById('view').dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: 5, clientY: innerHeight - 5, pointerId: 9 }));
+    await frames(3); res.finger = { before: shownBefore, after: !!boxAt() };
+    CG.play.close(); CG.play.sheets.close();
+    navigator.getGamepads = real || (() => []); dispatchEvent(new Event('gamepaddisconnected')); await frames(3);
+    res.boxes = document.querySelectorAll('.padcursor').length;
+    // the view goes back home, as the steps after it expect (the first smoke run left it panned and zoomed in, and the
+    // workers step found no workers on screen)
+    CG.town.rig.reset(); await wait(1500);
+    return res;
+  });
+  if (!r.first.key || !r.first.box || !r.first.holds || (r.first.key !== 'air' && (!r.first.holds.includes(r.first.key) || r.first.holds.length !== 1))) out.push('the box did not show on one thing, its own, on screen ' + JSON.stringify(r.first));
+  if (!r.moved || r.moved.along <= 0) out.push('a push did not move the box the way pushed ' + JSON.stringify(r.moved));
+  if (!r.opened.shown || (r.opened.want !== 'air' && r.opened.current !== r.opened.want)) out.push('A did not open the card of the thing under the box ' + JSON.stringify(r.opened));
+  if (!r.focus.inCard || !r.focus.notClose || !/solid/.test(r.focus.ring) || /^0/.test(r.focus.ring.split(' ')[1] || '0')) out.push('a push did not put a ring that shows on a button of the card ' + JSON.stringify(r.focus));
+  if (!r.closed) out.push('B did not close the card');
+  if (!(r.pan > .3)) out.push('the right stick did not pan the town (' + r.pan + ')');
+  if (!(r.zoom > .3)) out.push('the right trigger did not zoom in (' + r.zoom + ')');
+  if (!r.pause[0] || r.pause[1]) out.push('Start did not pause and start again ' + JSON.stringify(r.pause));
+  if (!r.finger.before || r.finger.after) out.push('a finger did not take the box away ' + JSON.stringify(r.finger));
+  if (r.boxes !== 1) out.push('the box is not one element on the page: ' + r.boxes);
+  padCheck.last = r;
+  return out;
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const { start } = await import('./serve.js'), { chromium } = await import('./cdp.js');
+  const srv = await start(0), b = await chromium.launch();
+  let bad = ['did not run'], at = null;
+  try {
+    const p = await b.newPage({ viewport: { width: 400, height: 860 } });
+    await p.goto(srv.url + '?coach=off&start=gulch');
+    for (let k = 0; k < 150 && !(await p.evaluate(() => !!(window.CG && CG.ready))); k++) await new Promise(r => setTimeout(r, 100));
+    await p.evaluate(() => { localStorage.clear(); document.getElementById('play').click(); });
+    for (let k = 0; k < 150 && !(await p.evaluate(() => !!(CG.town && CG.town.frames > 5))); k++) await new Promise(r => setTimeout(r, 100));
+    await p.evaluate(() => { const n = document.getElementById('newsOk'); if (n) n.click(); });
+    bad = await padCheck(p);
+    at = JSON.stringify(padCheck.last || null);
+  } finally { await b.close(); srv.close(); }
+  for (const x of bad) console.log('FAIL ' + x);
+  if (at) console.log('read ' + at);
+  console.log(bad.length ? 'pad-check red' : 'pad-check ok');
+  process.exit(bad.length ? 1 : 0);
+}

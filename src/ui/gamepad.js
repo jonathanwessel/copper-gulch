@@ -1,0 +1,140 @@
+/* Gamepad play (Juice and extras part 4): a controller moves a white box between the pads, towers and buildings, opens
+   their cards, presses the cards' buttons, and pans and zooms the town. What the buttons ask for is worked out in
+   pad-plan.js; this file reads the pad, finds what is on screen and acts as a tap would.
+     A opens what the box is on, or presses the button in focus. B closes the card, sheet or tip on top.
+     The arrows or the left stick move the box (or the focus on an open card). The right stick pans, the triggers
+     (and LB, RB) zoom. Y is Call now, X is Map, Start is Pause and Back is Menu.
+   It reads the page only on a press or a push (never every frame), apart from the camera's own ground read while the
+   right stick pans, as a finger's drag does. A pad that is never plugged in costs nothing: the loop runs only while one
+   is connected. */
+import { readPad, PadState, pickToward, nearest, PAD } from './pad-plan.js';
+
+let used = false; // a pad has been used on this device since the page opened (the coach's card waits for it)
+/* True once a controller has been plugged in and used here. */
+export const padUsed = () => used;
+let under = null; // what the box stands on now ({ spot }, { plot } or { air }), for its tip card's spotlight
+/* The thing under the box, or null. */
+export const padAt = () => under;
+
+const TOP = ['.coachcard', '.newscard', '#sheet', '#mapCard', '#card']; // the layers a press acts in, the top first
+const CLOSE = /^(Close|Got it|Stay here|OK|Done|Back|Not now)$/;
+const shows = n => !!n && !n.hidden && !n.closest('[hidden]') && n.getClientRects().length > 0;
+const mid = n => { const r = n.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, n }; };
+/* The buttons a press can reach in a layer: shown, enabled and inside the screen. */
+const pressable = root => [...root.querySelectorAll('button, [role="button"], input, select, a[href]')].filter(n => !n.disabled && shows(n) && (() => { const r = n.getBoundingClientRect(); return r.width > 4 && r.height > 4 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; })());
+
+export function startGamepad(cg = window.CG) {
+  const state = new PadState(), html = document.documentElement;
+  const box = document.createElement('div'); box.className = 'padcursor'; box.hidden = true; document.body.append(box);
+  let raf = 0, last = performance.now(), cur = null, shown = '';
+  const pads = () => { const list = (navigator.getGamepads && navigator.getGamepads()) || []; for (const p of list) if (p && p.connected !== false) return p; return null; };
+  /* The things the box can stand on in the town in play: every pad, every plot and the Airfield, where they are on
+     screen now (the same ones a tap opens). */
+  // where a thing stands on screen and half its size there (r): a pad's rim round its middle on the ground, a tower's
+  // middle over it, a plot's ground, the Airfield's point; so the box hugs that one thing and never the plot beside it
+  // (the first shot's box, on a building's roof point at a fixed size, held half a pad and half the plot under it)
+  const look = hit => {
+    const v = cg.town, t = cg.game && cg.game.town; if (!v || !t || !hit) return null;
+    if (hit.air) { const a = v.projectAir && v.projectAir(); return a ? { x: a.x, y: a.y, r: 34 } : null; }
+    const B = t.def.board, xz = hit.spot !== undefined ? B.spots[hit.spot] : B.plots[hit.plot]; if (!xz) return null;
+    const [x, z] = xz, y = hit.spot !== undefined ? (t.towers.some(w => w.spot === hit.spot) ? .6 : .1) : .2, rad = hit.spot !== undefined ? .72 : .85;
+    const p = v.projectPoint(x, y, z); if (!p) return null;
+    let r = 0; for (const [dx, dz] of [[rad, 0], [0, rad]]) { const q = v.projectPoint(x + dx, y, z + dz); if (q) r = Math.max(r, Math.hypot(q.x - p.x, q.y - p.y)); }
+    return { x: p.x, y: p.y, r: Math.max(14, Math.min(48, r || 24)) };
+  };
+  const things = () => {
+    const t = cg.game && cg.game.town; if (!cg.town || !t) return [];
+    const out = [], B = t.def.board, W = innerWidth, H = innerHeight, add = (hit, key) => { const p = look(hit); if (p && p.x > 8 && p.x < W - 8 && p.y > 8 && p.y < H - 8) out.push({ ...p, hit, key }); };
+    B.spots.forEach((_, i) => add({ spot: i }, 's' + i));
+    for (const id of Object.keys(B.plots || {})) add({ plot: id }, 'p' + id);
+    if (B.airfield) add({ air: true }, 'air');
+    return out;
+  };
+  const where = c => (c ? look(c.hit) : null);
+  /* The layer on top: a tip card, a news card, a sheet or a card; null when the town (or the page) has none. */
+  // cheap: by the hidden marks alone, for the frame (no layout there); a press measures (shows)
+  const layer = (cheap = false) => { for (const s of TOP) { const n = document.querySelector(s); if (cheap ? n && !n.hidden && !n.closest('[hidden]') : shows(n)) return n; } return null; };
+  const focusIn = root => { const a = document.activeElement; return a && root.contains(a) && a !== root ? a : null; };
+  // a tap target that is not a button (a row or a word with role button) takes the focus once it has a tabindex
+  const focus = n => { if (!n) return; if (!n.matches('button, input, select, a[href]') && !n.hasAttribute('tabindex')) n.tabIndex = -1; n.focus({ preventScroll: true }); n.scrollIntoView({ block: 'nearest', inline: 'nearest' }); };
+  const back = root => {
+    const own = pressable(root).find(n => n.classList.contains('close') || CLOSE.test((n.textContent || '').trim()));
+    if (own) { own.click(); return; }
+    if (root.id === 'sheet' && cg.play) cg.play.sheets.close();
+    else if (root.id === 'card' && cg.play) cg.play.close();
+  };
+  const click = sel => { const n = document.querySelector(sel); if (n && shows(n) && !n.disabled) n.click(); };
+  /* The box goes to the thing nearest the screen's middle when it has none, or none is left on screen. */
+  const place = () => { const list = things(); if (!list.length) { cur = null; return; } if (!cur || !list.some(p => p.key === cur.key)) cur = nearest({ x: innerWidth / 2, y: innerHeight / 2 }, list); };
+  function act(ev) {
+    const top = layer();
+    for (const b of ev.press) {
+      if (b === 'start') { click('#pauseBtn'); continue; }
+      if (b === 'back') { click('#menuBtn'); continue; }
+      if (top) {
+        if (b === 'a') { const f = focusIn(top); if (f) f.click(); else focus(pressable(top)[0]); }
+        else if (b === 'b') back(top);
+        continue;
+      }
+      if (b === 'y') click('#callWave');
+      else if (b === 'x') click('#mapBtn');
+      else if (b === 'b') { const a = document.activeElement; if (a && a !== document.body) a.blur(); }
+      else if (b === 'a') {
+        const a = document.activeElement;
+        if (a && a !== document.body && shows(a) && a.matches('button, [role="button"]')) a.click();
+        else if (cg.town && cg.play) { place(); if (cur) cg.play.tap(cur.hit); }
+        else focus(pressable(document.body)[0]);
+      }
+    }
+    if (!ev.move) return;
+    if (top || !cg.town) { // the focus moves between the buttons on top (the title and the empire map have no box)
+      const root = top || document.body, list = pressable(root).map(mid), f = focusIn(root);
+      // the first push lands on the button nearest the screen's middle that does not close the card
+      const keep = list.filter(p => !(p.n.classList.contains('close') || CLOSE.test((p.n.textContent || '').trim())));
+      const next = f ? pickToward(mid(f), list, ev.move) : nearest({ x: innerWidth / 2, y: innerHeight / 2 }, keep.length ? keep : list);
+      if (next) focus(next.n);
+      return;
+    }
+    const a = document.activeElement; if (a && a !== document.body) a.blur(); // the box takes over from a button in focus
+    const list = things();
+    if (!cur) { place(); return; }
+    const at = where(cur), next = at && pickToward(at, list, ev.move);
+    if (next) cur = next;
+  }
+  function frame(now) {
+    raf = requestAnimationFrame(frame);
+    const dt = Math.min(.1, (now - last) / 1000); last = now;
+    if (document.hidden) return;
+    const gp = pads(); if (!gp) return;
+    const ev = state.step(readPad(gp), now / 1000);
+    if (ev.press.length || ev.move) { used = true; html.classList.add('padon'); act(ev); }
+    const rig = cg.town && cg.town.rig, top = layer(true);
+    if (rig && !top) {
+      if (ev.pan[0] || ev.pan[1]) { used = true; html.classList.add('padon'); rig.nudge(ev.pan[0] * PAD.pan * dt, ev.pan[1] * PAD.pan * dt); }
+      const z = ev.zoom;
+      if (Math.abs(z) > .05) { used = true; html.classList.add('padon'); rig.zoomBy(Math.pow(1 + PAD.zoom, -z * dt)); }
+    }
+    // the box: on its thing while the pad is in use and no card covers the town (a tip card's spotlight may be on it)
+    const padOn = html.classList.contains('padon');
+    if (padOn && !cur && cg.town) place();
+    under = cur ? cur.hit : null;
+    const p = padOn && (!top || top.matches('.coachcard')) && cg.town && cur ? where(cur) : null;
+    // its corners a few pixels out from the thing's edge: the box is 54 px, scaled to the thing
+    const k = p ? Math.max(.55, Math.min(2, (2 * p.r + 14) / 54)).toFixed(2) : '';
+    const want = p ? Math.round(p.x) + ',' + Math.round(p.y) + ',' + k : '';
+    if (want !== shown) { shown = want; box.hidden = !p; if (p) box.style.transform = 'translate(' + Math.round(p.x) + 'px,' + Math.round(p.y) + 'px) scale(' + k + ')'; }
+  }
+  const on = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } };
+  const off = () => { if (!pads() && raf) { cancelAnimationFrame(raf); raf = 0; box.hidden = true; shown = ''; html.classList.remove('padon'); } };
+  addEventListener('gamepadconnected', on);
+  addEventListener('gamepaddisconnected', () => setTimeout(off, 0));
+  // a finger or the mouse takes over: the box and the focus ring go until the pad is used again
+  addEventListener('pointerdown', () => { if (html.classList.contains('padon')) { html.classList.remove('padon'); box.hidden = true; shown = ''; } }, { capture: true, passive: true });
+  if (pads()) on();
+  return {
+    /* Smoke: where the box is ({ x, y, key }) or null, and a new town's box starts over. */
+    box: () => (cur ? { ...(where(cur) || {}), key: cur.key } : null),
+    reset: () => { cur = null; },
+    stop: () => { cancelAnimationFrame(raf); raf = 0; box.remove(); },
+  };
+}
