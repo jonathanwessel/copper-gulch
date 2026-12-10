@@ -1,37 +1,84 @@
-# Copper Gulch fresh-eyes review: a newcomer's first play (2026-11-23)
+# Copper Gulch fresh-eyes review: Evaluation 3 (2026-12-10)
 
-The progression and first-play clarity pass, part 1 (PLAN.md M6a). `tools/playthrough.js` ran the newcomer bot of
-`tools/firstplay.js` for 5.5 hours of play on seed 1 and loaded each moment that mattered in the real game at phone
-size: 83 moments (every tip card, unlock, new button and the sheet it opens, the first boss and the first lost wave in
-each place, the charter offer, and every stretch of 2 minutes or more with nothing new). A subagent got only those
-screenshots, the list of moments and the bot tables, never the code, and read them as a 12-year-old seeing the game
-for the first time. The earlier reviews (Evaluations 1 and 2) are in git history.
+PLAN.md M8, Evaluation 3 part 1. The build is 2026.12.10-1. Its release bots (`.checks/bots-pick`, every one green)
+and its full screenshot run (`.checks/shots-pick`, 232 scenes at phone, landscape and desktop) were read again. The
+new model contact sheet was added too (`node tools/sheet.js <dir>`: every building at its first and top level, every
+tower finish, every raider and the Capital's six buildings).
 
-## What the core run showed before the reviewer looked
+Four subagents read the work. They got only the pictures and the bot tables, never the code.
+- Three of them read the screenshots in play order, one stretch each: the first hour (55 shots), the middle game
+  (50 shots) and the late game (48 shots). Each covered all three sizes.
+- The fourth read the contact sheet and the bot tables.
 
-Traced on the release before this one (2026.11.23-1), seed 1:
+Each reader played a 12-year-old and sorted every finding into a tier.
+- STUCK: cannot tell what to tap next.
+- WRONG FACT: the screen says something false, or two things on it disagree.
+- WORDS: reads like a manual, uses jargon, or reads two ways.
+- LOOK: looks off, but nothing is hidden or wrong.
 
-- **The strip went blank.** Once Iron Ridge was founded the Gulch had no goal left, and the strip was empty for stretches of 7, 15, 19 and 25 minutes, about half of the time from minute 65 to 330. Nothing ever pointed at Silver Falls or the Capital.
-- **Goals the player could not act on.** "Tap the Smelter lot, then tap Build" sat 20 minutes (500 coins, never held at once, no count shown). "Tap a Mortar pit and build a Mortar" sat 17 minutes: the Mortar needs bricks and no Kiln was built or asked for. "Tap the Toolsmith lot, then tap Build" sat 14 of its 24 minutes on a lot still locked (Sawmill 10 and Smelter 5).
-- **The newcomer never reached the Capital or Silver Falls in 5.5 hours.** The purse stayed between 300 and 22K against the Capital's 150K, and Silver Falls also needs 5 deeds, which a player who never signs a charter never gets. From about hour 3 the Gulch and the Ridge sat at waves 40-45.
+The review before this one, the newcomer's first play of 2026-11-23, is in git history.
 
-Fixed in 2026.11.23-2 (the first fix box): the strip always names a step that can be taken now. A new lot shows its price as have / need, a locked lot asks for the level that opens it, a tower whose goods nothing here makes asks for that building first (the Mortar asks for the Kiln), and a town with no goal left shows the empire's next step (the wave, the deeds, the coins, then the map). On the same seed the Mortar wait fell from 17 minutes to 2, Iron Ridge came at 48 minutes instead of 61, and no stretch has a blank strip. The 20-minute Smelter and the Capital's coins remain: the newcomer still spends every coin.
+## What the reads found, by theme (tiers as read; each fix box probes its items first, rule 12)
 
-## The reviewer's top 10 (ranked by the reviewer)
+### 1. What the goal points at is unmarked or outshone (STUCK, all three stretches)
+- **The lot a goal names is not marked** (first hour: path, mortar, pit, foreman). The goal says "Tap the Sawmill lot, then tap Build". Every fenced plot looks alike, and nothing on screen says Sawmill. The reader tapped a Mortar pit by mistake.
+- **A running timer shines louder than the goal's button** (why-tower, why-income and orders, at phone and land). The goal says "Tap Map". Research ("Research 0:02") and To arms ("Back in 0:01") glow gold, while Map has only a small red dot. This item was on the polish list, and both the first-hour and the middle-game reads flagged it again, so it moves here.
+- **Resume waves outshines the towers it must wait for** (wall-strip, auto and badges-banner). The goal says "Tap towers and upgrade them, then tap Resume waves. 0 / 8 upgrades", and the gold Resume waves reads as the next tap.
+- **A save goal at +0/s while the town is on hold** (ridge-held). The goal says "Save coins to open Iron Ridge. 4.00K / 15K" while the Gulch reads "Wave 21 On hold" and +0/s, and nothing says to resume first.
+- **Radium's Tesla goal names no town** (radium-jam, radium-giant). It reads "Raise a Tesla Coil to level 5, pick its upgrade" while the Mesa already has a level-19 coil.
 
-1. **The Capital coin wall ends the game.** The strip reads "2.18K / 150K" for hours, the purse peaks at 22K, and the quiet stretches run 18, 25, 23 and 102 minutes (079-083). Fix idea: tie the Capital's price to income, or open it on waves and goods. Check: the newcomer opens the Capital by minute 150, with no quiet stretch over 10 minutes after hour 1.
-2. **Coin goals never fill because nothing says save.** The Smelter goal held 20 minutes with coins bouncing (037-045), and the Toolsmith 26 minutes at "1.72K / 9K" (076). Fix idea: say how soon it is ready if you save. Check: the Smelter goal held under 3 minutes in the median newcomer run.
-3. **Goals ask for things you cannot do yet.** In Dry Creek, "0 / 12" and "2.9 / 30" sat at +0/s for minutes, since every stone is saved for towers and none is sold (005-016). Research asked for 200 coins with 85 (032). A Mortar pit card shows before the Mortar opens at wave 12 (036). "You can build the Capital soon" with 1.6K of 150K (072). Check: no strip goal needs coins while income is 0 for more than 30 seconds.
-4. **The strip showed another town's count as if it were this town's.** "9 / 30" in the Gulch at wave 26 read as the Gulch's wave (061-073). Fixed in this release: the count says "wave 9 / 30" and the line says "Win waves in Iron Ridge to open the Capital".
-5. **Danger and losses are quiet.** A lost wave drops the wave number with no card (046, 074). The Gulch on hold while the strip talks about saving coins, with no dot on Map (047, 054). 2 hearts left in a boss fight while the strip talks about Iron Ridge (071).
-6. **Production chains stall without a word.** Tools at 0 after the Toolsmith is built (079, 083), Steel, Rails and Boilers at 0 (074-082), Pine Hollow promises clay that stays at 0 (054-060), and 33.4K timber piles up (083).
-7. **Too many cards early.** 18 cards in the first 5 minutes (001-018), Milestones (levels 10 to 100) at minute 4. (The "Booms and busts" card showing five times was the tool's fault, fixed: off the page the card was never due, so never marked seen.)
-8. **Names that do not match.** "Sell" and "Off" in a card against "Sell spare" and "Always" on the sheet (009, 017). "Save for towers off" against the "2 upgrades / 4 upgrades" buttons (010). Stockpile and vault, bandit wagon and war wagon, Copper Camp and Copper Mine. "A charter or two" against 5 deeds (070).
-9. **The charter, deeds and Silver Falls are never guided.** The Perks sheet's "Best wave 29 · 0 deeds / 85.2K coins earned here · 1 deed" is unreadable (067-open), the strip never asks for a charter, and the newcomer never signs, so Silver Falls stays shut.
-10. **Numbers that mislead, and spotlights that miss.** Coins climb while the rate reads +0/s (026-031), hearts go over 20 with no reason (043), decimal coins on the strip (fixed in this release), the spotlight on Hold waves rather than the pit (036, 040), and a Sawmill card that did not show (031).
+### 2. Facts that disagree on one screen (WRONG FACT)
+- **A badge earned and not earned** (chip against menu). The toast says "New badge. Bandit wagon. You beat the bandit wagon." The Badges list says "Bandit wagon. Not yet." Probe first whether the shot set the state by hand (rule 28).
+- **The vault's hits** (built). The toast says "The vault can take 31 hits now" while the heart beside it reads 26. The heart is never called hits.
+- **The foreman card before hiring** (foreman). "A foreman upgrades this building for you." sits right above "Hire foreman", so it reads as one already hired.
+- **Three ways out of a wall** (map-wall, map-lost, auto-retry). For one town at wave 18 they read "make 8 tower upgrades, then tap Resume waves", "Tap Play Copper Gulch, then Resume waves" and "Tries again after a tower goes up a level".
+- **To arms' lost income** (arms). "Income lost About 11.6K coins" for 40 seconds, beside +1.0/s in the top bar. Probe whether the shot set the coins by hand.
+- **Who can hit airships** (mesa-airship-card against airfield-sheet). The card says "Hit only by Tesla Coil", while the Airfield says its planes shoot raiders in the sky.
+- **Glowrock's good** (glowrock). Its bar shows Bauxite 48 while the Radium card says "Glowrock sends pitchblende".
+- **Wave 38 in a town that just started over** (conv-charter). After the Convention, an empty Copper Gulch reads "Wave 38 in 0:34". Probe whether this is the shot or the game.
+- **Three wave numbers for one town** (mesa-laws). The banner says "lost wave 20", the label says "Wave 18 On hold" and the sheet says "best wave 19". This was on the polish list as true states, but it was read as a contradiction again, so it moves here.
+- **The Goods button missing in one controller shot** (pad against pad-tip). Menu moves into its place, so LB and RB step through buttons that move.
 
-Also flagged, words that read as a manual, a narrator or jargon: 005 "Tap it right away and the wave has more raiders.", 009 "Sell too much of one good and its price drops for a while, so making several goods earns more.", 010 "It does not sell them, and other buildings leave them alone.", 016 "Tap Makes on its card to see how the number adds up.", 030 "The thin bar under a town fills as its wave goes on.", 037 "Tap a tower to see what it is best against.", 056 "That is a bust.", 077 "Boilers sells for less", 065 "reputation", 067 "deeds" and "charter", 026 and 060 "Raid in 1:56" and "Raids" (never explained).
+### 3. The Convention reads as a loss (STUCK, late game)
+- On one sheet, "You have 45 deeds · 1125% more coins" sits above "Legacy after calling 100% more coins". Nothing says Legacy comes from deeds, nor what stays (research, the Airfield, badges).
+- The gone list names only "other towns, coins, deeds, perks, laws and shares".
+- "Your perk: Old Trails" over "Pick one of these two: Capital Plans" reads as a swap.
+- The goal still says "Tap Perks, then tap Call the Convention".
 
-## What the plan does with it
+### 4. Two switches that seem to fight (WORDS, read in three stretches)
+- "Sell spare timber: Always" sits right above "Save timber for towers: On" (card, falls-power, ridge-stall-card and why-price). Clay reads "All for towers" while its switch says Always.
+- The three-bar icon on the sell switch reads as phone signal.
 
-The fix boxes are in PLAN.md right after part 2 (the bots' progression table), ranked with what part 2 finds.
+### 5. The models (contact sheet)
+- **Top-level buildings do not grow.** At tier 4 each building is its level-1 model on a gray slab with corner posts. Every building tested: Lumber Camp, Steel Mill, Refinery and Rocket Works.
+- **A level-20 tower hides its level-5 path.** "aa 20" and "ba 20" look the same for the Crossbow, the Cannon, the Mortar and the Tesla Coil. The level-10 paths differ only by small parts.
+- **The Snake Oil Still's eight looks are one copper pot.**
+- **Vehicle bosses read as people.** The war wagon looks like a dark standing figure, the armored train like a capsule a bandit's size, and the steamer like a gravestone.
+- **Clones.** The brick workshops, the mines, the pits and the Capital's market (against the Sawmill) look alike.
+
+These go to "Sharper buildings and people" part 3, where graphics wait behind gameplay (owner, 2026-11-22).
+
+### 6. The bot tables
+- **Shares first plays the active game until the Stock Exchange.** Its runs match the active player's to the number until 11-12 h, so its Capital and Falls milestones measure the active player.
+- **A hidden Falls wall for some seeds.** Defense seed 5 sat at Falls wave 45 from 9 h to 17 h, and swarm seed 5 at 47 from 11 h to 15 h. The medians (10% and 15% behind) hide them.
+- **The climb probe's seed 5.** Silver Falls never opens, with 51 of 52 waves and a 25-minute strip step. Coins lost to falls read 196.6K and 230.6K on seeds 4 and 5, against a 175K line, yet the probe passed.
+- **The stall probe.** Seed 6's Steel Mill stalled 1428 s on pig iron, while the verdict reads "every workshop runs within 300 s".
+- **Idle runs.** Silver Falls never opens in 12 h, contracts pay 0 after the first hour, and seeds 2, 3 and 5 research nothing.
+- **Radium's newcomer** never sees the Glowrock step, and on 3 of 6 seeds never sees the Tesla step.
+
+## The polish list, judged as a whole (rule 26)
+The three screenshot reads went through the whole game without the list in hand. Items they found again move into the fix boxes above:
+- the gold timers louder than Map;
+- the three wave numbers after a loss;
+- To arms with no hint of what it does (now read as STUCK in the first hour);
+- the boss bar's unlabeled shield.
+
+These were read again as LOOK only, and stay on the list for the graphics boxes:
+- the Jammer's rings over towers;
+- the goal's label fading over the road in a fight;
+- the airfield's plane mark.
+
+Every other item on the list was not seen again by three fresh reads at three sizes. They are closed as reading well enough.
+
+## The late game past the Convention's offer (Evaluation 3 part 2)
+See PLAN.md. In short, a player who skips the Convention climbs on with no wall and no sink, and this is decided in the open. The numbers were the one thing that broke. The suffixes ended at Qi (10^18), so a steam giant at wave 230 read "2214Qi".

@@ -659,13 +659,16 @@ async function run() {
         Object.assign(ws, { phase: 'break', timer: 30, queue: [], foes: [] });
         let first = null, painted = true;
         const steps = [[1, 1, 'in 0:09'], [9, 9, 'in 0:44'], [37, 10, 'On hold'], [99, 12, 'Fighting'], [999, 40, 'in 0:58'], [1000, 99, 'Fighting'],
-          [4840, 99, 'in 0:01'], [9999, 9, 'in 0:30'], [56789, 10, 'On hold'], [99999, 100, 'in 9:59'], [100000, 1, 'in 0:44'], [999999, 50, 'in 1:07'], [1.25e6, 99, 'in 2:00'], [9.99e8, 10, 'in 0:03']];
+          [4840, 99, 'in 0:01'], [9999, 9, 'in 0:30'], [56789, 10, 'On hold'], [99999, 100, 'in 9:59'], [100000, 1, 'in 0:44'], [999999, 50, 'in 1:07'], [1.25e6, 99, 'in 2:00'], [9.99e8, 10, 'in 0:03'],
+          // past the Convention's offer (Evaluation 3 part 2): a skipper's purse at 38 h, the steam giant's health at wave
+          // 230, and the widest suffixes, with waves in the hundreds
+          [3.75e13, 215, 'Fighting'], [2.21e21, 230, 'in 0:58'], [9.99e26, 588, 'On hold'], [9.99e45, 777, 'in 0:30'], [9.99e57, 999, 'Fighting'], [4e70, 999, 'in 0:03']];
         for (const [n, w, info] of steps) {
           for (const g of Object.keys(t.goods)) { t.goods[g] = n; t.sell[g] = false; }
           t.coins = n * 10; t.wave = w;
           await wait(450); // the HUD repaints 5 times a second
           painted = painted && document.querySelector('#goodsStrip .goodchip b').textContent === fmtLive(n);
-          for (const r of ['+0/s', '+8.1/s', '+999/s', '+99.9K/s', '+1.00M/s']) {
+          for (const r of ['+0/s', '+8.1/s', '+999/s', '+99.9K/s', '+1.00M/s', '+9.9Qa/s', '+999Qd/s', '+999Od/s', '+999Vg/s', '+8e70/s']) {
             inc.textContent = r; winfo.textContent = info;
             // the cell holds its longest form whole (clarity fix 8y: "+4.86K/s" lost its s on a 400 px phone)
             const cb = document.querySelector('.hud .coins b');

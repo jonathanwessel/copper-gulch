@@ -1,11 +1,16 @@
 /* Numbers and times on screen, short and plain. */
-const SUFFIX = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi'];
+// Past the Convention's offer the climb goes on with no wall (Evaluation 3 part 2): a steam giant at wave 230 has
+// 2.2 Sx health, so the suffixes run to Vg (10^63), and past that a number reads as one digit and its power ("4e70").
+const SUFFIX = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc', 'Ud', 'Dd', 'Td', 'Qd', 'Qn', 'Sd', 'St', 'Od', 'Nd', 'Vg'];
+const E_FROM = 10 ** (SUFFIX.length * 3);
+const sci = a => { const p = Math.floor(Math.log10(a)), m = Math.min(9, Math.max(1, Math.floor(a / 10 ** p + 1e-9))); return m + 'e' + p; };
 export function fmt(n) {
   if (!isFinite(n)) return '0';
   const a = Math.abs(n);
   if (a < 1) return (Math.round(n * 100) / 100).toString();
   if (a < 10) return (Math.round(n * 10) / 10).toString();
   if (a < 1000) return Math.floor(n + 1e-9).toString(); // 59.99999 from a product of factors is 60
+  if (a >= E_FROM) return (n < 0 ? '-' : '') + sci(a);
   const i = Math.min(SUFFIX.length - 1, Math.floor(Math.log10(a) / 3)), v = n / 10 ** (i * 3);
   return (v < 10 ? +v.toFixed(2) : v < 100 ? +v.toFixed(1) : Math.floor(v)).toString() + SUFFIX[i]; // 1.8K, not 1.80K
 }
@@ -142,8 +147,13 @@ export function fmtLive(n) {
   if (!isFinite(n) || n < .1) return '0'; // never 0.0 (review of 2026.11.19-14: +0.6/s flipped to +0.0/s beside +0/s)
   if (n < 10 && n % 1) return (Math.floor(n * 10 + 1e-9) / 10).toFixed(1);
   if (n < 1000) return String(Math.floor(n + 1e-9));
+  if (n >= E_FROM) return sci(n);
   const i = Math.min(SUFFIX.length - 1, Math.floor(Math.log10(n) / 3)), v = n / 10 ** (i * 3);
-  const s = v < 10 ? (Math.floor(v * 100 + 1e-9) / 100).toFixed(2) : v < 100 ? (Math.floor(v * 10 + 1e-9) / 10).toFixed(1) : String(Math.floor(v + 1e-9));
+  // the band is picked from the value as rounded down, so 10^29 / 10^27 = 99.99999999999999 reads 100Oc, not 100.0Oc
+  // a two-letter suffix (Qa and up) keeps one figure fewer, so the cell holds 5 characters at most: 9.9Qa, 99Qa, 999Qa
+  // (Evaluation 3 part 2: "+9.99Qa/s" was cut in a phone's rate column, sized for "+4.86K/s")
+  if (SUFFIX[i].length > 1) { const d = Math.floor(v * 10 + 1e-9); return (d < 100 ? (d / 10).toFixed(1) : String(Math.floor(d / 10))) + SUFFIX[i]; }
+  const c = Math.floor(v * 100 + 1e-9), s = c < 1000 ? (c / 100).toFixed(2) : c < 10000 ? (Math.floor(c / 10) / 10).toFixed(1) : String(Math.floor(c / 100));
   return s + SUFFIX[i];
 }
 /* The vault on the wave bar and the map labels: the hits it can take, beside a heart (src/ui/heart.js), at most 5
@@ -214,7 +224,9 @@ export const rateShort = v => '+' + v + (perMin(v) ? '' : '/s');
 export const rateWords = v => (perMin(v) ? v.replace('/min', ' a minute') : v + ' a second');
 const liveStep = n => {
   if (n < 1000) return 1;
+  if (n >= E_FROM) return 10 ** Math.floor(Math.log10(n));
   const i = Math.min(SUFFIX.length - 1, Math.floor(Math.log10(n) / 3)), v = n / 10 ** (i * 3);
+  if (SUFFIX[i].length > 1) return 10 ** (i * 3) * (v < 10 ? .1 : 1); // the figures fmtLive shows there
   return 10 ** (i * 3) * (v < 10 ? .01 : v < 100 ? .1 : 1);
 };
 export function splitLive(total, values) {

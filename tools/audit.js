@@ -120,7 +120,7 @@ export function audit() {
   const manifest = JSON.parse(read('manifest.webmanifest'));
   for (const i of manifest.icons) if (!fs.existsSync(path.join(root, i.src))) problems.push('manifest icon missing: ' + i.src);
   for (const m of read('index.html').matchAll(/(?:href|src)="([^"#:]+)"/g)) if (!fs.existsSync(path.join(root, m[1]))) problems.push('index.html links a missing file: ' + m[1]);
-  problems.push(...chainRules(), ...explainerRules(), ...mapRules(), ...textRules(), ...tapRules(), ...nameRules(), ...capRules(), ...modelRules(), ...swallowRules(), ...meterRules(), ...articleRules(), ...bufferRules(), ...memoRules());
+  problems.push(...chainRules(), ...explainerRules(), ...mapRules(), ...textRules(), ...tapRules(), ...nameRules(), ...capRules(), ...modelRules(), ...swallowRules(), ...meterRules(), ...articleRules(), ...bufferRules(), ...memoRules(), ...toolRules());
   return { problems, unlisted };
 }
 
@@ -166,6 +166,20 @@ export function articleRules() {
   const out = [];
   for (const f of walk('src').filter(f => f.endsWith('.js'))) read(f).split('\n').forEach((line, i) => { if (/[ '"`]a ['"`] *\+/.test(line)) out.push(f + ':' + (i + 1) + ' puts "a" before a name added at run time, use aName (a or an)'); });
   return out;
+}
+/* A tool a box names exists (PLAN.md rule 44): `tools/sheet.js` stood in the plan's open boxes from M5b on and was never
+   written, found only by Evaluation 3. An unticked box (its line and the lines under it up to the next box) that names a
+   `tools/<name>.js` the repo does not hold fails. */
+export function toolRules(plan = fs.existsSync(path.join(root, 'PLAN.md')) ? read('PLAN.md') : '', has = f => fs.existsSync(path.join(root, f))) {
+  const out = [];
+  let open = false;
+  plan.split('\n').forEach((line, i) => {
+    if (/^\s*- \[[ x]\]/.test(line)) open = /^\s*- \[ \]/.test(line);
+    else if (/^#/.test(line)) open = false;
+    if (!open) return;
+    for (const m of line.matchAll(/tools\/([A-Za-z0-9_-]+\.(?:js|mjs|html))/g)) if (!has('tools/' + m[1])) out.push('PLAN.md:' + (i + 1) + ' an open box names tools/' + m[1] + ', which does not exist');
+  });
+  return [...new Set(out)];
 }
 export function swallowRules() {
   const out = [], code = /\/\/[^'"`]*; *(this\.|const |let |if \(|for \(|return\b|[a-zA-Z_]+\.[a-zA-Z_]+ *(=|\())/;

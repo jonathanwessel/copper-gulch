@@ -3,6 +3,12 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.10-2',
+    lines: [
+      'Very big numbers now fit on screen. After T for trillion come Qa, Qi, Sx, Sp, Oc and more, each 1000 times the one before.',
+    ],
+  },
+  {
     v: '2026.12.10-1',
     lines: [
       'With a controller in use, the goal and tips say Pick instead of Tap. They say Tap again when you touch the screen.',

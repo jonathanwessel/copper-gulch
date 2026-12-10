@@ -111,8 +111,8 @@ html.no3d body { background: var(--bg); }
   box-shadow: inset 2px 2px 0 var(--bevel), inset -2px -2px 0 #24170f, 3px 3px 0 rgba(22, 15, 11, .5);
 }
 /* live numbers keep fixed cells (owner rule): room for the widest the formatter makes (fmtLive: "99.9K"), right-aligned */
-.coins b { font-size: 1.15rem; color: var(--gold); min-width: 5ch; }
-.coins .inc { font-size: .8rem; color: var(--good); min-width: 7.5ch; }
+.coins b { font-size: 1.15rem; color: var(--gold); min-width: 5.8ch; } /* "999Qd" */
+.coins .inc { font-size: .8rem; color: var(--good); min-width: 8.2ch; } /* "+999Qd/s", the widest rate (Evaluation 3 part 2) */
 .coin { width: 14px; height: 14px; background: var(--gold); border: 2px solid #7a5a12; box-shadow: inset -2px -2px 0 #c99a2a; flex: none; }
 /* coins flying to the counter (src/ui/coinburst.js): over the cards and toasts, under the tip cards, no touches */
 .coinfx { position: fixed; inset: 0; pointer-events: none; z-index: 35; overflow: hidden; }

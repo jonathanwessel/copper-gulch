@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Copper Gulch model sheet</title>
+<script type="importmap">{ "imports": { "three": "../vendor/three/three.module.min.js", "three/addons/": "../vendor/three/addons/" } }</script>
+<style>
+  html, body { margin: 0; background: #2a2118; color: #f3e6c8; font: 12px/1.2 system-ui, sans-serif; }
+  #grid { position: relative; }
+  .cell { position: absolute; box-sizing: border-box; border: 1px solid #4a3a28; }
+  .cell b { position: absolute; left: 3px; right: 3px; bottom: 2px; font-weight: 600; font-size: 11px; text-shadow: 0 1px 0 #000; white-space: nowrap; overflow: hidden; }
+  canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="grid"></div>
+<script type="module">
+// The model contact sheet (tools/sheet.js drives it): every model the game draws, one cell each, seen from the game's
+// own camera angle (the town view's pitch) under the game's sun and sky light, so a silhouette is judged as play shows it.
+// ?set=buildings|tall|towers|foes|capital  &cell=<px>  (cell size in CSS px; the game's home view on a phone draws a
+// building about 40-60 px wide, so the sheet's default 120 px is that view zoomed in about twice)
+import * as THREE from 'three';
+import { makeBuilding, makeVault, makeStockpile } from '../src/assets/models/gulch.js';
+import '../src/assets/models/ridge.js';
+import '../src/assets/models/falls.js';
+import '../src/assets/models/mesa.js';
+import '../src/assets/models/radium.js';
+import { makeTower, makeFoe } from '../src/assets/models/units.js';
+import { makeInstitution } from '../src/assets/models/capital.js';
+import { BUILDINGS } from '../src/data/buildings.js';
+import { FOES } from '../src/data/foes.js';
+import { TOWERS, FORKS } from '../src/data/towers.js';
+
+const q = new URLSearchParams(location.search), SET = q.get('set') || 'buildings', CELL = +(q.get('cell') || 120);
+const items = [];   // [label, () => Object3D]
+const obj = r => r.obj || r;
+if (SET === 'buildings' || SET === 'tall') {
+  const tier = SET === 'tall' ? 4 : 0;
+  for (const [id, b] of Object.entries(BUILDINGS)) items.push([b.name + (tier ? ' t' + tier : ''), () => obj(makeBuilding(b.model, tier))]);
+  items.push(['Vault', () => makeVault(1)], ['Stockpile', () => makeStockpile()], ['Empty lot', () => obj(makeBuilding('_lot'))]);
+} else if (SET === 'towers') {
+  for (const kind of Object.keys(TOWERS)) {
+    const forks = !!FORKS[kind];
+    items.push([kind + ' 1', () => makeTower(kind, null, 1)]);
+    for (const p of ['a', 'b']) items.push([kind + ' ' + p + ' 10', () => makeTower(kind, p, 10)]);
+    for (const p of ['a', 'b']) for (const f of ['a', 'b']) if (forks) items.push([kind + ' ' + p + f + ' 20', () => makeTower(kind, p, 20, f)]);
+  }
+} else if (SET === 'foes') {
+  for (const [kind, f] of Object.entries(FOES)) items.push([f.name, () => makeFoe(kind)]);
+} else if (SET === 'capital') {
+  for (const id of ['market', 'transport', 'bank', 'university', 'stocks', 'war']) items.push([id, () => { const g = makeInstitution(id); g.position.set(0, 0, 0); g.rotation.y = 0; return g; }]);
+}
+
+const W = Math.min(innerWidth, 1400), cols = Math.max(1, Math.floor(W / CELL)), rows = Math.ceil(items.length / cols);
+const grid = document.getElementById('grid'); grid.style.width = cols * CELL + 'px'; grid.style.height = rows * CELL + 'px';
+const canvas = document.createElement('canvas'); grid.appendChild(canvas);
+const r = new THREE.WebGLRenderer({ canvas, antialias: true });
+r.setPixelRatio(devicePixelRatio || 1); r.setSize(cols * CELL, rows * CELL);
+r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.05; r.outputColorSpace = THREE.SRGBColorSpace;
+r.setScissorTest(true); r.setClearColor('#cdb48a');
+const scene = new THREE.Scene();
+scene.add(new THREE.HemisphereLight('#d9e6f2', '#8a6244', 1.15));
+const sun = new THREE.DirectionalLight('#ffe0b5', 2.5); sun.position.set(-4, 8, 5); scene.add(sun, sun.target);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshLambertMaterial({ color: '#cdb48a' })); ground.rotation.x = -Math.PI / 2; scene.add(ground);
+const cam = new THREE.PerspectiveCamera(30, 1, .05, 200);
+const PITCH = .78;   // the town view's home pitch (src/render/camera.js)
+const out = [];
+items.forEach(([label, make], i) => {
+  const x = (i % cols) * CELL, y = Math.floor(i / cols) * CELL;
+  const div = document.createElement('div'); div.className = 'cell'; div.style.cssText = `left:${x}px;top:${y}px;width:${CELL}px;height:${CELL}px`;
+  const b = document.createElement('b'); b.textContent = label; div.appendChild(b); grid.appendChild(div);
+  let o; try { o = make(); } catch (e) { b.textContent = label + ' (error)'; out.push([label, 'error ' + e.message]); return; }
+  scene.add(o); o.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(o), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
+  const rad = Math.max(.3, size.length() / 2), dist = rad / Math.sin(cam.fov * Math.PI / 360) * 1.05;
+  cam.position.set(mid.x, mid.y + Math.sin(PITCH) * dist, mid.z + Math.cos(PITCH) * dist); cam.lookAt(mid); cam.updateProjectionMatrix();
+  const yy = (rows * CELL) - y - CELL;
+  r.setViewport(x, yy, CELL, CELL); r.setScissor(x, yy, CELL, CELL); r.render(scene, cam);
+  scene.remove(o);
+  out.push([label, size.toArray().map(v => +v.toFixed(2)).join('x')]);
+});
+window.__sheet = { set: SET, n: items.length, cols, rows, cell: CELL, out, done: true };
+</script>
+</body>
+</html>
