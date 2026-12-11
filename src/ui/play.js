@@ -1285,9 +1285,29 @@ export const FOE_BOX = { x: 80, up: 60, down: 95 }; // a boss stands about 100 p
 // words: its text again while it shows, read each tick, for a toast whose words follow the screen (a card opened after it)
 export function toast(text, ms = 4000, { first = false, kind = '', avoid = null, onTap = null, words = null } = {}) {
   if ((toasts.up && toasts.up.text === text) || toasts.queue.some(q => q.text === text)) return;
-  if (first) toasts.queue.unshift({ text, ms, kind, avoid, onTap, words }); else toasts.queue.push({ text, ms, kind, avoid, onTap, words });
-  if (toasts.queue.length > 3) { if (first) toasts.queue.pop(); else toasts.queue.shift(); }
+  const item = { text, ms, kind, avoid, onTap, words };
+  // A line that comes while a toast with a tap shows is said before it, and the tap toast waits at the front of the line
+  // with the time it had left. So a tap on it never brings up a line that came while it showed, which read as the tap's
+  // doing (fix 3j item 1: a tap on the Mesa's loss toast, then "Free Market is the law now." from the pick before it).
+  // A plain line also goes ahead of a tap toast still waiting its turn, so the tap toast is always the last thing said.
+  if (toasts.up && toasts.up.onTap && toasts.el && !onTap) {
+    const q = toasts.up, t = toasts.el;
+    q.ms = Math.max(2000, toasts.left); toasts.el = null; toasts.up = null; t.remove(); unhide(); clearTimeout(toasts.tick);
+    toasts.queue.unshift(item, q); trimToasts(false); nextToast();
+    return;
+  }
+  const tapAt = onTap ? -1 : toasts.queue.findIndex(q => q.onTap);
+  if (first) toasts.queue.unshift(item); else if (tapAt >= 0) toasts.queue.splice(tapAt, 0, item); else toasts.queue.push(item);
+  trimToasts(first);
   if (!toasts.up) nextToast();
+}
+/* At most 3 wait: the oldest plain line goes (the newest with first), never a toast with a tap, which leads somewhere. */
+function trimToasts(first) {
+  while (toasts.queue.length > 3) {
+    const plain = toasts.queue.map((q, i) => q.onTap ? -1 : i).filter(i => i >= 0);
+    const i = plain.length ? (first ? plain[plain.length - 1] : plain[0]) : (first ? toasts.queue.length - 1 : 0);
+    toasts.queue.splice(i, 1);
+  }
 }
 const boxes = sel => [...document.querySelectorAll(sel)].map(n => n.getBoundingClientRect()).filter(r => r.width && r.height);
 /* The lowest edge of the top bar's two columns (one read per toast), or null to keep the place in the stylesheet. */

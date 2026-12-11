@@ -1079,7 +1079,8 @@ export function perksSheet(ctx) {
       set(next, p.total ? 'Wait for wave ' + n.wave + ' or ' + fmt(n.coins) + ' coins earned here to get 1 more deed.' : ''); next.hidden = !p.total;
       sign.disabled = !p.total;
       const more = d => plural(d, 'deed') + ' · ' + Math.round(DEEDS.income * 100 * d) + '% more coins'; // review of 2026.11.20-13: "2 deeds, 50% more coins" ran on
-      set(have.l, 'You have'); set(have.v, c.deeds ? more(c.deeds) : 'No deeds yet');
+      // "0 deeds", so the row reads as one plain line (fix 3j item 4: "You have No deeds yet")
+      set(have.l, 'You have'); set(have.v, c.deeds ? more(c.deeds) : '0 deeds');
       const t = c.deeds + p.total;
       set(after.l, 'After signing'); set(after.v, p.total ? Math.round(DEEDS.income * 100 * t) + '% more coins' : ''); // the coins only: the deeds signing pays are listed just above (review of 2026.11.20-15: the deed count said twice)
       after.r.hidden = !p.total || !c.deeds; // with no deeds yet it only says the deed line times the deeds above (clarity fix 9)

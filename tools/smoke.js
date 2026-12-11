@@ -10,6 +10,7 @@ import { mergeCheck, towerCheck } from './merge-check.js';
 import { leanCheck } from './lean-check.js';
 import { burstCheck } from './burst-check.js';
 import { padCheck } from './pad-check.js';
+import { toastCheck } from './toast-check.js';
 import { NODE_COST } from '../src/data/institutions.js';
 
 const SIZES = { phone: [400, 860], land: [860, 400], desk: [1366, 800] };
@@ -460,6 +461,8 @@ async function run() {
       // A opens that thing's card, a push rings a card button, B closes it, the right stick pans, the trigger zooms in,
       // Start pauses and starts again, and a finger takes the box away
       bad.push(...(await padCheck(page)));
+      // a line that comes while a toast with a tap shows is said before it, so a tap never brings up an older line (fix 3j)
+      bad.push(...(await toastCheck(page)));
       // the workers called to arms can be tapped too (roadmap review 2026.11.22-9): a real tap on a pair by the road
       // opens their card with their building's name and the seconds left, the ring sits on them, and it says Back to work!
       // once the call ends

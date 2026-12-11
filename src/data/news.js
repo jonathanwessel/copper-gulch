@@ -3,6 +3,13 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.10-12',
+    lines: [
+      'A tap on a town loss message now opens that town and shows nothing else after it.',
+      'Before your first deed, the Perks sheet now shows 0 deeds.',
+    ],
+  },
+  {
     v: '2026.12.10-11',
     lines: [
       'The war wagon has an iron cover, big wheels and two horses, so it looks like a wagon from every side.',
