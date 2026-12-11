@@ -25,7 +25,7 @@
 // Prints a table per seed and "ok" or the misses.
 import { empire, CAP_AT, nearMin, nearMax, nearWin, printClose } from './balance.js';
 import { STEP } from '../src/core/clock.js';
-import { KINDS, autoOpen, setAuto, setForemen, lostTry } from '../src/core/automation.js';
+import { KINDS, autoOpen, setAuto, setForemen, lostTry, towerBlock } from '../src/core/automation.js';
 import { setHold, bossWave } from '../src/core/defense.js';
 import { AUTO } from '../src/data/automation.js';
 import { SHARE } from '../src/core/foremen.js';
@@ -111,9 +111,22 @@ export function idle(seed, hours = HOURS) {
   g.bus.on('auto:retry', () => out.retry.tries++);
   g.bus.on('breach', x => { if (x.why === 'boss') out.retry.lost++; });
   g.bus.on('wave:clear', x => { const t = g.towns[x.town]; if (t && !t.won && bossWave(t, x.wave)) out.retry.beaten++; });
+  // why Auto-towers stood still in each town, in seconds, read each minute (Evaluation 3 fix 3e: the idle tables showed
+  // best waves flat for six hours beside a purse of 13-35M with no word why; 'path' is a tower waiting for the player's
+  // path or level-20 pick, which Automation never makes, and the Auto sheet says "Tap a level 19 tower and pick its
+  // upgrade.")
+  out.block = {};
   for (let h = 0; h < hours; h++) {
     const before = g.earned, sold = trade(g), sales = trade(g, false);
-    for (let i = 0; i < 3600 / STEP; i++) g.step(STEP);
+    for (let i = 0; i < 3600 / STEP; i++) {
+      g.step(STEP);
+      if (i % Math.round(60 / STEP)) continue;
+      for (const t of Object.values(g.towns)) {
+        if (t.won || !t.towers || !t.towers.length) continue;
+        const b = towerBlock(g, t) || 'buys', k = out.block[t.id] ||= {};
+        k[b] = (k[b] || 0) + 60;
+      }
+    }
     out.hours.push({
       income: g.earned - before, trade: trade(g) - sold, sales: trade(g, false) - sales, coins: g.shared.purse.coins,
       waves: Object.fromEntries(Object.values(g.towns).map(t => [t.id, t.won ? 'won' : t.bestWave + (t.waves && t.waves.hold ? ' held' : '')])),
@@ -159,6 +172,9 @@ if (process.argv[1] && process.argv[1].replace(/\\/g, '/').endsWith('tools/idle.
     r.hours.forEach((x, i) => console.log(`  ${i + 1} | ${fmtK(x.income)} | ${fmtK(x.sales)} | ${fmtK(x.trade - x.sales)} | ${fmtK(x.coins)} | ${Object.entries(x.waves).map(([k, v]) => k + ' ' + v).join(', ')}`));
     if (r.buys) console.log('  bought: ' + ['foremen', 'towers', 'research', 'other', 'loss'].filter(k => r.buys[k]).map(k => `${k} ${r.buys[k].n} for ${fmtK(r.buys[k].coins)} (most ${Math.round(100 * r.buys[k].top)}% of the coins)`).join(' | '));
     if (r.fill != null) console.log(`  sales in the last hour: ${Math.round(100 * r.fill)}% of the market's ceiling`);
+    // the words of the Auto sheet's reasons (towerBlock): the hours of the idle run each town's Auto-towers spent in each
+    const WHY = { path: 'waits for a path or level-20 pick', coins: 'waits for coins or goods', wait: 'between upgrades', buys: 'upgrading', none: 'no tower', off: 'off' };
+    if (r.block) console.log('  Auto-towers, hours by reason: ' + Object.entries(r.block).map(([id, k]) => id + ' ' + Object.entries(k).sort((a, b) => b[1] - a[1]).map(([b, s]) => (WHY[b] || b) + ' ' + (s / 3600).toFixed(1)).join(', ')).join(' | '));
     console.log(`  boss: ${r.retry.lost} lost, ${r.retry.tries} tries again, ${r.retry.beaten} beaten | most one purchase took: ${r.top ? Math.round(100 * r.top.share) + '% (' + r.top.kind + ' in ' + r.top.town + ', ' + fmtK(r.top.coins) + ')' : 'nothing bought'}`);
   }
   const misses = idleCheck(runs);

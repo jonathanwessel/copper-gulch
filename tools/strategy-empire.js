@@ -123,6 +123,13 @@ const { SHARE_MOST, sharesDistinct } = await import('./shares.js');
 if (who.includes('shares') && who.includes('active')) misses.push(...sharesDistinct(runs));
 for (const x of runs) if (x.shares && x.shares.part > SHARE_MOST) misses.push(`${x.who} ${x.seed}: shares carried ${(100 * x.shares.part).toFixed(1)}% of the empire's coins (at most ${100 * SHARE_MOST}%)`);
 misses.push(...sharesCopied(runs, h));
+// every seed, not only the median: a seed over WORST times the best median is a wall the median hides (fix 3e part 2)
+const { worstMisses, WORST } = await import('./strategy-worst.js');
+misses.push(...worstMisses(runs, 'falls', best, 'Silver Falls', w => copied(w)));
+if (rows.some(r => r.mesaRun)) misses.push(...worstMisses(runs, 'mesa', mBest, 'Thunder Mesa', w => copied(w), x => x.mesaRun));
+if (rows.some(r => r.radRun)) misses.push(...worstMisses(runs, 'radium', rBest, 'Radium Springs', () => false, x => x.radRun));
+const worstOf = f => runs.filter(x => x[f] != null && !copied(x.who)).sort((a, b) => b[f] - a[f])[0];
+for (const [f, b, n] of [['falls', best, 'Silver Falls'], ['mesa', mBest, 'Thunder Mesa'], ['radium', rBest, 'Radium Springs']]) { const x = worstOf(f); if (x && Number.isFinite(b)) console.log(`worst seed: ${n} ${x.who} ${x.seed} at ${h(x[f])}, ${(x[f] / b).toFixed(2)} times the best median (limit ${WORST})`); }
 for (const r of rows) {
   // a copied run's Falls and Mesa are the active player's (SAME_TO_MESA): only its Radium Springs is gated
   if (!r.copy) {

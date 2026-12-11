@@ -439,6 +439,8 @@ export const standFor = (S, t) => (typeof S.stand === 'function' ? S.stand(t) : 
 /* From Silver Falls on, a strategy's slowing towers count only the raiders still standing in their reach (standShare,
    the Frost Lens box; before the Falls it changed the road to the Capital that idle starts from, 2026.11.27-9). */
 const fromFalls = t => TOWN_ORDER.indexOf(t.id) >= TOWN_ORDER.indexOf('falls');
+/* The vault falls at a wall that raise defense's and swarm's level target by one (Evaluation 3 fix 3e part 2). */
+export const WALL_UP = 3;
 export const STRATEGIES = {
   active: { want: w => 1 + Math.ceil(w / 2.8), level: (w, r) => 1.4 + w / 2.9 + guard(w, r), stand: fromFalls },
   // bossSave: from this many waves before a boss the towers come before the town, and it keeps its coins for the
@@ -457,7 +459,8 @@ export const STRATEGIES = {
   // full: once every pad holds a tower, a swarm player has nowhere to put a new one and raises them all evenly on this
   // curve (PLAN.md M6a, the swarm's Ridge wall: at 1 + w / 4 its 23 Ridge towers stopped at level 13-15 by wave 46
   // with 300-700K coins in the purse, and it never opened Silver Falls on any of 6 seeds)
-  swarm: { want: w => 2 + Math.ceil(w / 1.5), level: w => 1 + w / 4, even: true, full: w => 1.4 + w / 2.9 },
+  // wallUp: see defend (Evaluation 3 fix 3e part 2)
+  swarm: { want: w => 2 + Math.ceil(w / 1.5), level: w => 1 + w / 4, even: true, full: w => 1.4 + w / 2.9, wallUp: WALL_UP },
   // callAge: a coins-first player calls the next wave early for its bonus sooner than the others (PLAN.md M6a, the
   // economy box: with CALL_AGE it called 2-4 waves by wave 10 against 5-7 for defense and sat 24% behind at wave 10)
   // economy keeps the old guess (Radium Springs part 1d): with the standing one from the Falls on it signed the Mesa's
@@ -471,7 +474,7 @@ export const STRATEGIES = {
   // defense stands as the active player (part 1d): on the old guess its Frost Lenses beat the Tesla Coil for Radium's
   // fourth and fifth pads, the slowed waves ran long, so it stopped calling, and its wave 10 came at 9.1 min on seed 6
   // (tools/radium-w10-probe.js; 7.6 with the standing guess)
-  defense: { want: w => 1 + Math.ceil(w / 2.5), level: w => 1.5 + w / 2.8, stand: fromFalls },
+  defense: { want: w => 1 + Math.ceil(w / 2.5), level: w => 1.5 + w / 2.8, stand: fromFalls, wallUp: WALL_UP },
 };
 
 /* A strategy with `wallSave` (a rule by town) losing at a wall in this town: its vault fell since its best wave last
@@ -665,6 +668,11 @@ export function play(seed, minutes = MINUTES, strategy = 'active', watch = null,
     let lv = S.level(w, r) + bossExtra(t, r, S);
     // every pad full (no tower can be built anywhere): a strategy with a `full` curve raises its towers on it instead
     if (S.full && !options(t, standFor(S, t)).some(o => !o.up)) lv = Math.max(lv, S.full(w) + bossExtra(t, r, S));
+    // wallUp: at a wall (the vault fell since its best wave last moved) it aims a level higher for every wallUp falls
+    // (Evaluation 3 fix 3e part 2: defense and swarm had no answer to a wall, since their level curves follow the wave
+    // alone; on seed 5 each sat at Silver Falls waves 44-47 with every tower at level 18 for 4-8 hours while 300K-1.5M
+    // coins waited and a level 19 cost 34K, until the charter's deeds came. A player who keeps losing raises towers.)
+    if (S.wallUp && (r.wall || 0) > 0 && t.bestWave <= (r.wallBest ?? -1)) lv += Math.floor(r.wall / S.wallUp);
     PLAN.level = lv; // what a Still will eat once its level target reaches EATS_ARMOR.from (eatSoon)
     // the goal strip asks for a kind it has not built yet (after the first boss): it builds one once it can pay, even
     // with all the towers it wants (seed 4 had a Mortar's coins and goods from minute 25 and its pads full, and built

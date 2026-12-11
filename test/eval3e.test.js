@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { sharesCopied, SAME_TO_MESA } from '../tools/shares.js';
 import { climbVerdict } from '../tools/climb-probe.js';
+import { worstMisses, WORST } from '../tools/strategy-worst.js';
 
 const run = (who, seed, capital, falls, mesa) => ({ who, seed, capital, falls, mesa });
 
@@ -20,6 +21,19 @@ test('fix 3e: the shares-first run copies the active run to the Mesa, and a run 
   assert.match(out[0], /shares 1: .*differ from the active run/);
   // a seed the active player did not run is not judged
   assert.deepEqual(sharesCopied([run('shares', 2, 1, 2, 3)]), []);
+});
+
+test('fix 3e part 2: a seed over the worst-seed line fails though its median passes (seen red on 2026.12.10-9)', () => {
+  assert.equal(WORST, 1.5);
+  const H = 3600, m = (who, seed, mesa) => ({ who, seed, mesa: mesa * H, mesaRun: true });
+  // Thunder Mesa on the release bots of 2026.12.10-9: the best median 9.78 h (economy), defense seed 5 at 18.73 h and
+  // swarm seed 5 at 15.96 h, while defense's median read 10% and swarm's 15% behind
+  const runs = [m('defense', 1, 10.19), m('defense', 5, 18.73), m('swarm', 5, 15.96), m('swarm', 1, 10.87), m('economy', 1, 9.49), m('shares', 5, 18.73)];
+  const out = worstMisses(runs, 'mesa', 9.78 * H, 'Thunder Mesa', w => w === 'shares', x => x.mesaRun);
+  assert.deepEqual(out.map(l => l.split(':')[0]), ['defense 5', 'swarm 5']);
+  // a run that played on and never got there is a miss; one that never played that far is not judged
+  assert.equal(worstMisses([{ who: 'minmax', seed: 2, mesa: null, mesaRun: true }], 'mesa', 9.78 * H, 'Thunder Mesa', () => false, x => x.mesaRun).length, 1);
+  assert.equal(worstMisses([{ who: 'minmax', seed: 2, mesa: null, mesaRun: false }], 'mesa', 9.78 * H, 'Thunder Mesa', () => false, x => x.mesaRun).length, 0);
 });
 
 test('fix 3e: the climb verdict names the worst seed and the allowance it used', () => {
