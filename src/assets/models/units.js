@@ -62,73 +62,112 @@ FOE.runner = () => {
   const legsA = [[-.06, .17], [.06, .17], [-.06, -.17], [.06, -.17]].map(([x, z]) => { const l = part(k => k.box(0, -.3, 0, .05, .3, .05, 'woodD', { ao: false }), { ao: false }); l.position.set(x, .32, z); return l; });
   root.add(body, ...legsA); root.userData = { body, legs: legsA, gallop: 1 }; return root;
 };
-function wheel(r, c = 'woodD', hub = 'iron') { return part(k => { k.torus(0, 0, 0, r, r * .16, c, { ts: 10 }); for (let i = 0; i < 3; i++) k.box(0, -r, 0, r * .14, r * 2, r * .14, c, { rz: i * 1.05 }); k.cyl(0, 0, -.03, r * .25, .06, hub, { rx: Math.PI / 2, seg: 8 }); }); }
-function wheels(root, list, r, c) { const ws = list.map(([x, y, z, ry]) => { const w = wheel(r, c); const h = G(); h.add(w); w.rotation.y = ry || Math.PI / 2; h.position.set(x, y, z); root.add(h); return h; }); root.userData.wheels = ws; }
+/* A wheel in its xy plane, turning on z: a rim, three spokes across the hub (each turned about its middle) and a hub. */
+function spokes(k, r, c, n = 3, w = r * .14, d = r * .14) { for (let i = 0; i < n; i++) { const a = i * Math.PI / n; k.box(r * Math.sin(a), -r * Math.cos(a), 0, w, r * 2, d, c, { rz: a }); } }
+function wheel(r, c = 'woodD', hub = 'iron', rim = c) { return part(k => { k.torus(0, 0, 0, r, r * .16, rim, { ts: 12 }); spokes(k, r, c); k.cyl(0, 0, -.03, r * .25, .06, hub, { rx: Math.PI / 2, seg: 8 }); }); }
+/* Wheels at [x, r, z]: each in a holder whose child turns (src/render/battle.js), set across the vehicle. */
+function wheelSet(root, list, c, hub, rim) { root.userData.wheels = list.map(([x, r, z]) => { const w = wheel(r, c, hub, rim), h = G(); h.add(w); w.rotation.y = Math.PI / 2; h.position.set(x, r, z); root.add(h); return h; }); }
+/* A team of horses side by side at xs, their middles at z, harnessed toward -z; legs are their own parts (gallop). */
+function team(k, xs, z, c = 'wood', mane = 'bark', s = 1) {
+  for (const x of xs) {
+    k.box(x, .3 * s, z, .15 * s, .17 * s, .44 * s, c, { ao: false });
+    k.box(x, .38 * s, z + .24 * s, .09 * s, .2 * s, .11 * s, c, { rx: -.5, ao: false }); k.box(x, .5 * s, z + .33 * s, .08 * s, .08 * s, .17 * s, c, { ao: false });
+    k.box(x, .43 * s, z + .18 * s, .03 * s, .16 * s, .13 * s, mane, { rx: -.5, ao: false }); k.box(x, .36 * s, z - .24 * s, .035 * s, .18 * s, .035 * s, mane, { rx: .5, ao: false });
+  }
+}
+function teamLegs(root, xs, z, c = 'bark', s = 1) {
+  const hl = [];
+  for (const x of xs) for (const dz of [-.16, .16]) { const l = part(k => k.box(0, -.3 * s, 0, .04 * s, .3 * s, .04 * s, c, { ao: false }), { ao: false }); l.position.set(x, .32 * s, z + dz * s); root.add(l); hl.push(l); }
+  return hl;
+}
 FOE.wagon = () => {
-  // the war wagon: an iron-plated wagon with spikes and a cannon, drawn by two armored horses
+  // the war wagon: a wagon under an arched iron cover with spikes down its sides and a cannon out of its front, drawn
+  // by two brown horses side by side (Sharper part 3a: with black horses one behind the other, a flat top and small dark
+  // wheels under its sides, it read head-on as a dark standing figure). The arch, the big light wheels out from its sides
+  // and the pair of horses say wagon from any heading, head-on out of an entrance too.
   const root = G(); root.userData = {};
   root.add(part(k => {
-    k.box(0, .2, -.15, .5, .08, .8, 'woodD'); k.box(0, .28, -.15, .46, .3, .72, 'iron', { mat: 'metal' }); k.box(0, .58, -.15, .5, .05, .76, 'ironL', { mat: 'metal' });
-    for (let i = 0; i < 4; i++) for (const sx of [-1, 1]) k.cone(sx * .25, .38, -.45 + i * .2, .03, .1, 'steel', { rz: -sx * Math.PI / 2, mat: 'metal', seg: 5 });
-    k.cyl(0, .63, -.2, .09, .1, 'iron'); k.cyl(0, .7, -.05, .05, .4, 'black', { rx: Math.PI / 2 - .2, seg: 8 });
-    k.box(0, .6, -.5, .06, .3, .02, 'woodD'); k.box(.08, .78, -.5, .16, .12, .01, 'paintR');
-    for (const sx of [-1, 1]) { const off = sx * .12; k.box(off, .3, .5, .14, .16, .36, 'black', { ao: false }); k.box(off, .4, .7, .08, .16, .1, 'black', { rx: -.5, ao: false }); k.box(off, .31, .5, .15, .1, .3, 'steel', { mat: 'metal', ao: false }); }
+    k.box(0, .16, -.17, .54, .07, .96, 'woodD');                                                         // the bed
+    k.box(0, .23, -.2, .46, .2, .8, 'iron', { mat: 'metal' });                                           // the plated sides
+    k.cyl(0, .43, -.6, .25, .8, 'steel', { rx: Math.PI / 2, seg: 12 });                                   // the arched iron cover
+    for (const z of [-.58, -.33, -.08, .17]) k.cyl(0, .43, z, .262, .04, 'iron', { rx: Math.PI / 2, seg: 12, mat: 'metal' }); // its hoops
+    k.cyl(0, .43, .2, .2, .02, 'black', { rx: Math.PI / 2, seg: 12 });                                  // the dark front opening
+    k.cyl(0, .43, .18, .055, .3, 'ink', { rx: Math.PI / 2, seg: 8 });                                   // the cannon out of it
+    for (let i = 0; i < 4; i++) for (const sx of [-1, 1]) k.cone(sx * .24, .3, -.5 + i * .2, .03, .1, 'steel', { rz: -sx * Math.PI / 2, mat: 'metal', seg: 5 });
+    k.box(0, .28, .3, .34, .05, .14, 'wood');                                                           // the driver's bench
+    k.box(0, .68, -.56, .03, .3, .03, 'woodD'); k.box(.09, .86, -.56, .18, .13, .01, 'paintR');         // the flag
+    for (const sx of [-1, 1]) k.box(sx * .15, .26, .4, .025, .025, .36, 'woodL', { ao: false });         // the shafts
+    // the horses stand wider than the cover, with a yoke across them, so head-on they flank it (fresh-eyes read of part
+    // 3a: packed under its front, they read as its legs)
+    team(k, [-.22, .22], .66); k.box(0, .44, .5, .58, .03, .04, 'woodL', { ao: false });
+    for (const x of [-.22, .22]) k.box(x, .465, .66, .16, .025, .26, 'steel', { mat: 'metal', ao: false }); // a plate over each back
   }));
-  wheels(root, [[-.27, .16, -.4], [.27, .16, -.4], [-.27, .16, .1], [.27, .16, .1]], .16);
-  // the crew: a driver up front and two gunners behind the cannon; they jump off at half health (crewStage)
+  // light wooden wheels on iron rims, set out from the sides: big at the back, smaller at the front
+  wheelSet(root, [[-.3, .21, -.46], [.3, .21, -.46], [-.3, .17, .1], [.3, .17, .1]], 'woodL', 'woodD', 'iron');
+  // the crew: a driver on the bench and two gunners on the tailboard; they jump off at half health (crewStage)
   const crew = part(k => {
-    for (const [x, z, c] of [[0, .3, 'cloth'], [-.14, -.38, 'cloth'], [.14, -.38, 'cloth']]) {
-      k.box(x, .7, z, .12, .14, .1, c, { ao: false }); k.box(x, .83, z, .09, .09, .09, 'skin', { ao: false }); k.box(x, .89, z, .11, .03, .1, 'iron', { ao: false });
+    for (const [x, y, z] of [[0, .33, .3], [-.13, .23, -.68], [.13, .23, -.68]]) {
+      k.box(x, y, z, .12, .14, .1, 'cloth', { ao: false }); k.box(x, y + .13, z, .09, .09, .09, 'skin', { ao: false }); k.box(x, y + .19, z, .11, .03, .1, 'iron', { ao: false });
     }
   }, { ao: false });
   root.add(crew); root.userData.crew = crew;
-  const hl = [[-.12, .36], [.12, .36], [-.12, .64], [.12, .64]].map(([x, z]) => { const l = part(k => k.box(0, -.3, 0, .045, .3, .045, 'black', { ao: false }), { ao: false }); l.position.set(x, .32, z); root.add(l); return l; });
-  root.userData.legs = hl; root.userData.gallop = 1; return root;
+  root.userData.legs = teamLegs(root, [-.22, .22], .66); root.userData.gallop = 1; return root;
 };
 FOE.bandits = () => {
-  // the bandit wagon (Dry Creek's boss): a patched canvas wagon with a driver in a red bandana, drawn by one horse
+  // the bandit wagon (Dry Creek's boss): a patched red canvas wagon with a driver in a red bandana and a rider on the
+  // tailboard, drawn by two small horses side by side (Sharper part 3a: one horse in front read head-on as a figure)
   const root = G(); root.userData = {};
   root.add(part(k => {
-    k.box(0, .2, -.12, .4, .07, .62, 'woodD'); for (const sx of [-1, 1]) k.box(sx * .19, .27, -.12, .03, .12, .62, 'wood');
+    k.box(0, .2, -.14, .42, .07, .72, 'woodD'); for (const sx of [-1, 1]) k.box(sx * .19, .27, -.12, .03, .12, .62, 'wood');
     k.cyl(0, .38, -.42, .19, .5, 'paintR', { rx: Math.PI / 2, seg: 10 }); // the canvas cover, lying along the wagon, red like its picture (clarity fix 8l)
     for (const z of [-.4, -.17, .06]) k.torus(0, .38, z, .2, .012, 'woodD', { ts: 10 });
     k.box(.19, .4, -.25, .01, .09, .1, 'sand'); k.box(-.19, .44, -.05, .01, .08, .09, 'cloth'); // patches
     barrelBits(k);
     k.box(0, .3, .2, .3, .05, .12, 'wood'); // the driver's bench
-    k.box(0, .3, .58, .14, .15, .32, 'woodD', { ao: false }); k.box(0, .4, .76, .08, .16, .1, 'woodD', { rx: -.5, ao: false }); k.box(0, .49, .84, .07, .07, .14, 'woodD', { ao: false });
-    for (const sx of [-1, 1]) k.box(sx * .05, .3, .32, .02, .02, .3, 'woodL', { ao: false }); // the shafts
+    for (const sx of [-1, 1]) k.box(sx * .12, .3, .32, .02, .02, .3, 'woodL', { ao: false }); // the shafts
+    team(k, [-.18, .18], .62, 'wood', 'bark', .85); k.box(0, .38, .47, .46, .03, .04, 'woodL', { ao: false });
   }));
-  wheels(root, [[-.23, .13, -.35], [.23, .13, -.35], [-.23, .13, .08], [.23, .13, .08]], .13, 'wood');
-  // its crew, on the bench and on the back: they ride off at half health
+  wheelSet(root, [[-.24, .13, -.35], [.24, .13, -.35], [-.24, .13, .08], [.24, .13, .08]], 'wood', 'iron', 'woodD');
+  // its crew, on the bench and on the tailboard: they ride off at half health
   const crew = part(k => {
     k.box(0, .42, .2, .14, .2, .1, 'cloth'); k.box(0, .58, .2, .1, .1, .1, 'skin'); k.box(0, .56, .26, .11, .05, .02, 'paintR');
     k.cyl(0, .64, .2, .12, .02, 'bark', { seg: 8 }); k.cyl(0, .66, .2, .055, .06, 'bark', { seg: 8 });
-    k.box(.1, .62, -.62, .12, .14, .1, 'paintY', { ao: false }); k.box(.1, .75, -.62, .09, .09, .09, 'skin', { ao: false }); k.cyl(.1, .81, -.62, .1, .02, 'bark', { seg: 8, ao: false });
+    k.box(.1, .27, -.56, .12, .14, .1, 'paintY', { ao: false }); k.box(.1, .4, -.56, .09, .09, .09, 'skin', { ao: false }); k.cyl(.1, .46, -.56, .1, .02, 'bark', { seg: 8, ao: false });
   }, { ao: false });
   root.add(crew); root.userData.crew = crew;
-  const hl = [[-.05, .47], [.05, .47], [-.05, .69], [.05, .69]].map(([x, z]) => { const l = part(k => k.box(0, -.3, 0, .04, .3, .04, 'woodD', { ao: false }), { ao: false }); l.position.set(x, .32, z); root.add(l); return l; });
-  root.userData.legs = hl; root.userData.gallop = 1; return root;
+  root.userData.legs = teamLegs(root, [-.18, .18], .62, 'bark', .85); root.userData.gallop = 1; return root;
 };
 FOE.train = () => {
-  // the armored train (Iron Ridge's boss): a riveted, plated engine with a cowcatcher and a gun turret on its tender
+  // the armored train (Iron Ridge's boss): a locomotive with a round boiler, a black smokebox face with a pale door and
+  // a headlamp, a tall flared stack, a brass dome, a cab with an overhanging roof, red drive wheels, a red buffer beam
+  // over the cowcatcher, and a coal tender with a gun turret (Sharper part 3a: a box boiler read as a capsule head-on)
   const root = G(); root.userData = {};
   root.add(part(k => {
-    k.box(0, .12, -.1, .42, .06, 1.1, 'ink');                                                          // the frame
-    k.box(0, .18, .12, .36, .3, .6, 'iron', { mat: 'metal' });                                         // the plated boiler
-    k.cyl(0, .48, .32, .06, .2, 'black', { r2: .09, seg: 8 });                                         // the stack
-    k.box(0, .18, -.3, .4, .42, .3, 'iron', { mat: 'metal' }); k.box(0, .52, -.3, .42, .05, .33, 'ironL', { mat: 'metal' }); // the cab
-    k.box(0, .38, -.15, .3, .06, .02, 'black'); k.box(.15, .3, -.3, .01, .06, .18, 'black');          // slits
-    k.box(0, .18, -.56, .4, .26, .26, 'iron', { mat: 'metal' }); k.cyl(0, .44, -.56, .1, .08, 'ink', { seg: 8 });
-    k.cyl(0, .5, -.48, .035, .26, 'black', { rx: Math.PI / 2, seg: 6 });                               // the turret gun
-    for (const sx of [-1, 1]) k.box(sx * .1, .06, .5, .14, .12, .12, 'steel', { ry: -sx * .5, mat: 'metal' }); // the cowcatcher
-    k.box(0, .28, .44, .08, .08, .03, 'glowW', { mat: 'glow' });                                       // the headlamp
-    k.box(.21, .26, -.05, .01, .1, .2, 'paintR');
+    k.box(0, .08, -.12, .44, .06, 1.3, 'ink');                                                          // the frame
+    k.cyl(0, .34, -.16, .17, .62, 'iron', { rx: Math.PI / 2, seg: 12, mat: 'metal' });                 // the round boiler
+    k.cyl(0, .34, .46, .18, .07, 'black', { rx: Math.PI / 2, seg: 12 });                                // the smokebox face
+    k.cyl(0, .34, .53, .11, .015, 'ironL', { rx: Math.PI / 2, seg: 10, mat: 'metal' });                // its pale door
+    k.box(0, .52, .47, .08, .07, .06, 'black'); k.box(0, .53, .5, .055, .05, .02, 'glowW', { mat: 'glow' }); // the headlamp
+    k.cyl(0, .48, .32, .05, .22, 'black', { r2: .1, seg: 8 }); k.cyl(0, .7, .32, .1, .04, 'black', { seg: 8 }); // the flared stack
+    k.ball(0, .5, .08, .075, 'copper', { det: 1, sy: .8, mat: 'metal' });                              // the brass dome
+    k.box(0, .12, -.36, .42, .44, .3, 'iron', { mat: 'metal' });                                        // the cab
+    k.box(0, .56, -.38, .5, .04, .4, 'ironL', { mat: 'metal' });                                        // its roof, overhanging
+    for (const sx of [-1, 1]) k.box(sx * .212, .36, -.36, .01, .1, .14, 'black');                       // its windows
+    k.box(0, .12, -.66, .4, .26, .28, 'iron', { mat: 'metal' }); k.box(0, .38, -.66, .34, .05, .24, 'coal'); // the tender and its coal
+    k.cyl(0, .43, -.68, .08, .07, 'ink', { seg: 8 }); k.cyl(0, .47, -.62, .03, .24, 'black', { rx: Math.PI / 2, seg: 6 }); // the turret gun
+    k.box(0, .1, .5, .46, .08, .05, 'paintR');                                                          // the buffer beam
+    for (const sx of [-1, 1]) k.box(sx * .1, .02, .56, .14, .1, .12, 'steel', { ry: -sx * .5, mat: 'metal' }); // the cowcatcher
   }));
-  wheels(root, [[-.21, .1, .3], [.21, .1, .3], [-.21, .1, .05], [.21, .1, .05], [-.21, .1, -.3], [.21, .1, -.3], [-.21, .1, -.56], [.21, .1, -.56]], .1, 'iron');
-  // the armor: bands round the boiler and skirts over the wheels; they fall off at half health
+  // red drive wheels under the boiler, small iron ones under the cab and the tender
+  const ws = [];
+  for (const [z, r, c] of [[.3, .1, 'iron'], [.08, .14, 'paintR'], [-.18, .14, 'paintR'], [-.6, .09, 'iron']]) for (const sx of [-1, 1]) {
+    const w = wheel(r, c, 'ink'); const h = G(); h.add(w); w.rotation.y = Math.PI / 2; h.position.set(sx * .21, r, z); root.add(h); ws.push(h);
+  }
+  root.userData.wheels = ws;
+  // the armor: bands round the boiler and skirts over the wheels' tops; they fall off at half health
   const plates = part(k => {
-    for (const z of [-.12, .12, .36]) k.box(0, .18, z, .38, .3, .025, 'ironL', { mat: 'metal' });
-    for (const sx of [-1, 1]) k.box(sx * .235, .13, -.13, .03, .14, .98, 'ironL', { mat: 'metal' });
+    for (const z of [-.1, .14, .36]) k.cyl(0, .34, z, .185, .05, 'ironL', { rx: Math.PI / 2, seg: 12, mat: 'metal' });
+    for (const sx of [-1, 1]) k.box(sx * .245, .2, -.15, .03, .12, .9, 'ironL', { mat: 'metal' });
   });
   root.add(plates); root.userData.plates = plates;
   return root;
@@ -148,27 +187,35 @@ FOE.boat = () => {
   return root;
 };
 FOE.steamer = () => {
-  // the ironclad steamer (Silver Falls' boss): a low iron hull with a sloped, riveted casemate, a tall stack, a gun
-  // port glowing at the bow and a paddle wheel turning at the stern
+  // the ironclad steamer (Silver Falls' boss): a long iron hull with a pointed bow and a white bow wave, a sloped plated
+  // casemate, a white pilot house, twin tall stacks, and a red-housed paddle wheel out at each side (Sharper part 3a: a
+  // square hull with one stack read head-on as a gravestone; side wheels and a bow say boat from any heading)
   const root = G(); root.userData = {};
   root.add(part(k => {
-    k.box(0, -.05, 0, .5, .14, 1.15, 'iron');
-    k.box(0, .09, 0, .52, .04, 1.2, 'steel', { mat: 'metal' });
-    k.box(0, .02, .55, .3, .14, .12, 'ironL', { rx: -.5, mat: 'metal' });
-    k.cyl(0, .13, .05, .36, .26, 'ironL', { r2: .24, seg: 4, ry: Math.PI / 4, sz: 1.5, mat: 'metal' }); // the casemate
-    for (const z of [-.2, .05, .3]) k.box(0, .13, z, .46, .02, .02, 'steel', { mat: 'metal' });
-    for (const sx of [-1, 1]) k.box(sx * .26, .02, 0, .02, .06, 1.1, 'paintR');                         // a red waterline
-    k.box(0, .22, .33, .08, .05, .02, 'glowO', { mat: 'glow' });
-    k.cyl(0, .34, -.32, .025, .2, 'woodD', { seg: 5 }); k.box(.05, .5, -.32, .1, .06, .01, 'paintR');
+    k.box(0, -.05, -.12, .5, .14, .88, 'iron');                                                         // the hull
+    k.box(0, -.05, .32, .354, .14, .354, 'iron', { ry: Math.PI / 4 });                                   // the pointed bow
+    k.box(0, .09, -.12, .52, .03, .9, 'steel', { mat: 'metal' });
+    for (const sx of [-1, 1]) k.box(sx * .26, .02, -.12, .02, .05, .86, 'paintR');                       // a red waterline
+    for (const sx of [-1, 1]) k.box(sx * .14, -.04, .62, .03, .03, .32, 'white', { ry: sx * .6, ao: false }); // the bow wave
+    k.cyl(0, .12, -.1, .3, .22, 'ironL', { r2: .2, seg: 4, ry: Math.PI / 4, sz: 1.5, mat: 'metal' });  // the casemate
+    for (const z of [-.3, -.1, .1]) k.box(0, .12, z, .4, .02, .02, 'steel', { mat: 'metal' });
+    k.box(0, .2, .18, .08, .05, .02, 'glowO', { mat: 'glow' });                                         // the gun port
+    k.box(0, .34, .12, .18, .14, .14, 'white'); k.box(0, .48, .12, .22, .03, .18, 'woodD');              // the pilot house
+    k.box(-.05, .38, .195, .08, .05, .01, 'black'); k.box(.05, .38, .195, .08, .05, .01, 'black');
+    k.cyl(0, .34, -.5, .025, .24, 'woodD', { seg: 5 }); k.box(.05, .52, -.5, .1, .07, .01, 'paintR');   // the stern flag
+    // the paddle drums: a round red housing out at each side
+    for (const sx of [-1, 1]) k.cyl(sx * .26, .1, -.1, .21, .15, 'paintR', { rz: -sx * Math.PI / 2, seg: 14 });
   }));
-  // the paddle wheel turns on its child's z axis like a wagon wheel (src/render/battle.js); the holder turns that axis
-  // across the hull
-  const wheel = part(k => { k.torus(0, 0, 0, .17, .025, 'woodD', { ts: 10 }); for (let i = 0; i < 6; i++) k.box(0, -.17, 0, .03, .34, .3, 'wood', { rz: i / 6 * Math.PI }); });
-  const hold = G(); hold.add(wheel); hold.rotation.y = Math.PI / 2; hold.position.set(0, .12, -.66); root.add(hold);
-  root.userData.wheels = [hold];
-  // the stack is hinged at its foot, so it folds back under the bridges (src/render/battle.js)
-  const stack = part(k => { k.cyl(0, 0, 0, .06, .36, 'black', { r2: .075, seg: 8 }); k.cyl(0, .34, 0, .085, .04, 'paintR', { seg: 8 }); });
-  stack.position.set(0, .39, -.05); root.add(stack); root.userData.stack = stack;
+  // the paddle wheels turn on their child's z axis like a wagon wheel (src/render/battle.js); each holder turns that
+  // axis across the hull, and its spokes lie on the drum's outer face
+  const ws = [-1, 1].map(sx => {
+    const wheel = part(k => { k.torus(0, 0, 0, .15, .02, 'woodD', { ts: 12 }); spokes(k, .15, 'woodD', 3, .03, .01); k.cyl(0, 0, -.01, .04, .02, 'ink', { rx: Math.PI / 2, seg: 8 }); });
+    const hold = G(); hold.add(wheel); hold.rotation.y = Math.PI / 2; hold.position.set(sx * .415, .1, -.1); root.add(hold); return hold;
+  });
+  root.userData.wheels = ws;
+  // the stacks are hinged at their foot, so they fold back under the bridges (src/render/battle.js)
+  const stack = part(k => { for (const sx of [-1, 1]) { k.cyl(sx * .08, 0, 0, .055, .4, 'black', { r2: .07, seg: 8 }); k.cyl(sx * .08, .37, 0, .08, .05, 'paintR', { seg: 8 }); } });
+  stack.position.set(0, .3, -.12); root.add(stack); root.userData.stack = stack;
   return root;
 };
 FOE.airship = () => {

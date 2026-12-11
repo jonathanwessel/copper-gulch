@@ -671,7 +671,9 @@ const MESA = [
   ['mesa-lost-tap', async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); const g = CG.game;
     if (!g.towns.mesa || !g.towns.mesa.lost) { window.__tipMiss = 'a Mesa loss'; return; }
     let t = [...document.querySelectorAll('.toast.tap')].find(x => /Tap\sthis\smessage/.test(x.textContent));
-    if (!t) { g.bus.emit('breach', { town: 'mesa', held: true }); for (let i = 0; i < 30 && !t; i++) { await wait(100); t = [...document.querySelectorAll('.toast.tap')].find(x => /Tap\sthis\smessage/.test(x.textContent) && !x.classList.contains('wait')); } }
+    // the wait outlasts a 4 s toast still up ahead of it in the queue (2026.12.10-11: the law pick's toast from
+    // mesa-laws was up, and a 3 s wait failed the shot with "Free Market is the law now." on screen)
+    if (!t) { g.bus.emit('breach', { town: 'mesa', held: true }); for (let i = 0; i < 70 && !t; i++) { await wait(100); t = [...document.querySelectorAll('.toast.tap')].find(x => /Tap\sthis\smessage/.test(x.textContent) && !x.classList.contains('wait')); } }
     if (!t) { window.__tipMiss = 'the toast that says Tap this message (' + [...document.querySelectorAll('.toast')].map(x => x.textContent).join(' / ') + ')'; return; }
     const b = t.getBoundingClientRect(), hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
     if (!(hit === t || t.contains(hit))) { window.__tipMiss = 'a toast on top at its middle (' + (hit ? hit.className : 'none') + ')'; return; }

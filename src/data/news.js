@@ -3,6 +3,15 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.10-11',
+    lines: [
+      'The war wagon has an iron cover, big wheels and two horses, so it looks like a wagon from every side.',
+      'The armored train looks like a steam engine, with a round black front, a tall stack and red wheels.',
+      'The ironclad steamer has a pointed bow, two stacks and a red paddle wheel on each side.',
+      'The bandit wagon has two horses now, and the boss bar shows each boss as it looks on the road.',
+    ],
+  },
+  {
     v: '2026.12.10-10',
     lines: [
       'When a town loses a wave while a card is open on the map, tap the message to see that town.',

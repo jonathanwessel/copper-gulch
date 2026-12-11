@@ -46,7 +46,13 @@ if (SET === 'buildings' || SET === 'tall') {
     for (const p of ['a', 'b']) for (const f of ['a', 'b']) if (forks) items.push([kind + ' ' + p + f + ' 20', () => makeTower(kind, p, 20, f)]);
   }
 } else if (SET === 'foes') {
-  for (const [kind, f] of Object.entries(FOES)) items.push([f.name, () => makeFoe(kind)]);
+  // each raider at a three-quarter heading (the road turns every way under the camera), and the vehicles head-on too,
+  // as they come out of an entrance toward the camera (Sharper part 3a: head-on alone read the war wagon as a figure)
+  const turned = (kind, ry) => () => { const o = makeFoe(kind); o.rotation.y = ry; return o; };
+  for (const [kind, f] of Object.entries(FOES)) {
+    items.push([f.name, turned(kind, -.8)]);
+    if (f.boss || kind === 'boat') items.push([f.name + ' ahead', turned(kind, 0)]);
+  }
 } else if (SET === 'capital') {
   for (const id of ['market', 'transport', 'bank', 'university', 'stocks', 'war']) items.push([id, () => { const g = makeInstitution(id); g.position.set(0, 0, 0); g.rotation.y = 0; return g; }]);
 }
