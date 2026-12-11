@@ -322,33 +322,63 @@ export function makeTower(type, br, lvl, fk = null) {
   const root = G(), head = G(), bar = G(); root.add(head); head.add(bar); root.userData = { head, bar };
   const gold = lvl >= 3, R2 = rng(type.length * 7 + (br || '').length);
   const base = part(k => {
-    if (type === 'crossbow') { for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.box(sx * .26, 0, sz * .26, .07, .5, .07, 'wood', { rz: -sx * .06, rx: sz * .06 }); k.box(0, .2, 0, .58, .04, .04, 'woodD', { rz: .4 }); k.box(0, .5, 0, .66, .07, .66, 'woodL'); for (let i = 0; i < 6; i++) k.box(-.28 + i * .112, .57, .3, .05, .12, .05, 'woodD'); }
-    else if (type === 'mortar') { k.cyl(0, 0, 0, .36, .08, 'woodD', { seg: 10 }); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; k.ball(Math.cos(a) * .36, .1, Math.sin(a) * .36, .1, 'sand', { sy: .55, ry: -a }); }
-      k.box(-.06, .08, 0, .22, .12, .3, 'woodD'); if (br === 'b') k.box(.18, .08, .18, .1, .1, .1, 'paintR');
+    // the Crossbow's level-5 path stays on its base past level 20, where the fork changes the head (Sharper part 3b: from
+    // the home view every level-20 Crossbow was one yellow box): Repeater a red deck with a red rail and a crate of bolts,
+    // Longbow a taller stand on long legs with a green deck and a green flag
+    if (type === 'crossbow') { const h = br === 'b' ? .78 : .5, deck = br === 'a' ? 'roofR' : br === 'b' ? 'roofG' : 'woodL', rail = br === 'a' ? 'roofRD' : 'woodD';
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.box(sx * .26, 0, sz * .26, .07, h, .07, 'wood', { rz: -sx * .06, rx: sz * .06 }); k.box(0, h * .4, 0, .58, .04, .04, 'woodD', { rz: .4 }); if (br === 'b') k.box(0, h * .4, 0, .04, .04, .58, 'woodD', { rx: .4 });
+      k.box(0, h, 0, .66, .07, .66, deck); for (let i = 0; i < 6; i++) k.box(-.28 + i * .112, h + .07, .3, .05, .12, .05, rail);
+      if (br === 'a') { for (const sz of [-1, 1]) k.box(sz * .3, h + .07, -.02, .05, .12, .6, rail); k.box(-.21, h + .07, -.21, .16, .1, .14, 'woodD'); for (let i = 0; i < 3; i++) k.box(-.21, h + .13, -.25 + i * .04, .2, .02, .02, 'steel', { mat: 'metal' }); }
+      if (br === 'b') { k.cyl(-.3, h, -.3, .02, .5, 'woodD', { seg: 5 }); k.box(-.3, h + .4, -.19, .02, .14, .22, 'roofG'); } }
+    // the Mortar's path on its ring, kept past level 20 (Sharper part 3b): Siege Mortar a ring of pale stone blocks with
+    // big shells stacked by it; Shrapnel the sandbags on a scorched patch with embers glowing round them
+    else if (type === 'mortar') { k.cyl(0, 0, 0, .36, .08, 'woodD', { seg: 10 });
+      if (br === 'a') { for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; k.box(Math.cos(a) * .37, .04, Math.sin(a) * .37, .14, .2, .24, i % 2 ? 'stoneL' : 'stone', { ry: -a }); } for (const [x, z] of [[-.1, -.1], [-.02, -.1], [-.06, -.03]]) k.ball(x, .25, z, .055, 'black', { mat: 'metal' }); }
+      else for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; k.ball(Math.cos(a) * .36, .1, Math.sin(a) * .36, .1, 'sand', { sy: .55, ry: -a }); }
+      k.box(-.06, .08, 0, .22, .12, .3, 'woodD');
+      if (br === 'b') { k.cyl(0, .004, 0, .56, .01, 'coal', { seg: 14 }); for (let i = 0; i < 7; i++) { const a = i * .9 + .3, r = .46 + (i % 3) * .03; k.box(Math.cos(a) * r, .012, Math.sin(a) * r, .07, .02, .05, 'glowO', { ry: a, mat: 'fire' }); } }
       // Shockwave: two dark rings on the ground round the sandbags, like the ring its shells throw out (clarity fix 8bb2
       // item 1: from the home view its bell read as a hole, the same as a Mortar with no fork)
       if (fk === 'b') for (const rr of [.6, .74]) k.torus(0, .01, 0, rr, .028, 'ink', { rx: Math.PI / 2, ts: 28 }); }
-    else if (type === 'cannon') { k.cyl(0, 0, 0, .36, .3, 'stone', { r2: .32, seg: 10, jit: .1 }); for (let i = 0; i < 8; i++) k.box(Math.cos(i * .785) * .3, .3, Math.sin(i * .785) * .3, .12, .1, .12, 'stoneL', { ry: -i * .785 }); }
-    else if (type === 'frost') { k.cyl(0, 0, 0, .3, .12, 'stoneL', { seg: 6 }); k.cyl(0, .12, 0, .14, .42, 'stone', { r2: .1, seg: 6 }); k.cyl(0, .54, 0, .2, .05, 'glowI', { seg: 6, mat: 'glow' });
-      // the level-20 fork: Blizzard three tall white shards leaning out round the pillar under a wide pale ring; Cold Snap
+    // the Cannon's path on its wall, kept past level 20 (Sharper part 3b): Heavy Cannon a dark wall with a smooth steel
+    // collar and a pile of big black balls on it; Grapeshot a ring of light plank shields and two sacks of shot
+    else if (type === 'cannon') { k.cyl(0, 0, 0, .36, .3, br === 'a' ? 'stoneD' : 'stone', { r2: .32, seg: 10, jit: .1 });
+      if (br === 'a') { k.cyl(0, .28, 0, .345, .08, 'steel', { r2: .335, seg: 14, mat: 'metal' }); k.cyl(0, .12, 0, .365, .05, 'steel', { r2: .355, seg: 14, mat: 'metal' }); for (const [x, y, z] of [[-.27, .4, .2], [-.2, .4, .27], [-.29, .4, .29], [-.255, .48, .255]]) k.ball(x, y, z, .065, 'black', { mat: 'metal' }); }
+      else if (br === 'b') { for (let i = 0; i < 10; i++) { const a = i * .628; k.box(Math.cos(a) * .31, .3, Math.sin(a) * .31, .05, .2, .17, 'woodL', { ry: -a }); } for (const [x, z] of [[.26, .3], [.33, .18]]) k.ball(x, .36, z, .08, 'cream', { sy: .8 }); }
+      else for (let i = 0; i < 8; i++) k.box(Math.cos(i * .785) * .3, .3, Math.sin(i * .785) * .3, .12, .1, .12, 'stoneL', { ry: -i * .785 }); }
+    // the Frost Lens's path on its pillar, kept past level 20 (Sharper part 3b): Deep Freeze a white pillar of ice with
+    // icicles hanging round its top; Brittle Ice a purple pillar under a purple ring, the color of its crystal
+    else if (type === 'frost') { k.cyl(0, 0, 0, .3, .12, 'stoneL', { seg: 6 }); k.cyl(0, .12, 0, br === 'a' ? .17 : .14, .42, br === 'a' ? 'white' : br === 'b' ? 'paintP' : 'stone', { r2: br === 'a' ? .13 : .1, seg: 6 }); k.cyl(0, .54, 0, .2, .05, br === 'b' ? 'paintP' : 'glowI', { seg: 6, mat: br === 'b' ? 'solid' : 'glow' });
+      if (br === 'a') for (let i = 0; i < 6; i++) { const a = i * 1.047 + .5; k.cone(Math.cos(a) * .17, .54, Math.sin(a) * .17, .035, .2, 'glowI', { seg: 4, mat: 'glow', rx: Math.PI }); }
+      // the level-20 fork: Blizzard three tall white shards leaning out round the pillar under six snow lumps in a ring (Sharper part 3b: a whole pale ring read as a selection ring); Cold Snap
       // a low crown of thick ice spikes round the foot, snow piled between them
-      if (fk === 'a') { for (let i = 0; i < 3; i++) { const a = i * 2.094 + .5; k.cone(Math.cos(a) * .2, .1, Math.sin(a) * .2, .045, .62, 'white', { seg: 4, rz: -Math.cos(a) * .28, rx: Math.sin(a) * .28 }); } k.torus(0, .6, 0, .3, .025, 'glowI', { rx: Math.PI / 2, mat: 'glow', ts: 12 }); }
+      if (fk === 'a') { for (let i = 0; i < 3; i++) { const a = i * 2.094 + .5; k.cone(Math.cos(a) * .2, .1, Math.sin(a) * .2, .045, .62, 'white', { seg: 4, rz: -Math.cos(a) * .28, rx: Math.sin(a) * .28 }); } for (let i = 0; i < 6; i++) { const a = i * 1.047 + .26; k.ball(Math.cos(a) * .3, .62 + (i % 2) * .06, Math.sin(a) * .3, .045, 'white'); } }
       if (fk === 'b') { for (let i = 0; i < 6; i++) { const a = i * 1.047; k.cone(Math.cos(a) * .3, .04, Math.sin(a) * .3, .08, .26 + (i % 2) * .1, 'glowI', { seg: 5, mat: 'glow', rz: -Math.cos(a) * .35, rx: Math.sin(a) * .35 }); } k.cyl(0, .1, 0, .3, .04, 'white', { seg: 8 }); } }
     else if (type === 'still') { k.cyl(0, 0, 0, .32, .1, 'stoneD', { seg: 8 }); for (let i = 0; i < 5; i++) k.log(Math.cos(i * 1.26) * .12, .1, Math.sin(i * 1.26) * .12, .22, .03, 'log', { ry: i * 1.26 }); k.ball(0, .14, 0, .07, 'glowO', { mat: 'fire' });
-      k.ball(0, .36, 0, .24, 'copper', { det: 1, sy: .9, mat: 'metal' }); k.cyl(0, .55, 0, .06, .22, 'copper', { r2: .03, mat: 'metal' }); k.cyl(.12, .75, 0, .025, .3, 'copper', { rz: -1.2, mat: 'metal' });
+      // the pot and the marks round it tell the paths apart past level 20 (Sharper part 3b: the eight looks were one copper
+      // pot): Plague Cloud a green pot under a tall chimney with big green puffs rising; Spreading Fever a copper pot in
+      // red bands with red jugs set all round it
+      k.ball(0, .36, 0, .24, br === 'a' ? 'verd' : 'copper', { det: 1, sy: .9, mat: 'metal' }); k.cyl(0, .55, 0, .06, .22, 'copper', { r2: .03, mat: 'metal' }); k.cyl(.12, .75, 0, .025, .3, 'copper', { rz: -1.2, mat: 'metal' });
       for (let i = 0; i < 4; i++) k.torus(.32, .3 + i * .07, 0, .07, .015, 'copper', { rx: Math.PI / 2, mat: 'metal', ts: 8 }); k.cyl(.32, 0, .18, .09, .26, 'glowT', { seg: 8, mat: 'glow' }); k.cyl(.32, .26, .18, .05, .05, 'woodD', { seg: 6 });
-      if (br === 'a') for (let i = 0; i < 3; i++) k.ball(-.2 + i * .12, .75 + i * .05, -.1, .06 + i * .02, 'verd', { mat: 'glow' });
-      if (br === 'b') { k.cyl(-.3, 0, .2, .08, .2, 'paintR', { seg: 8 }); k.box(-.3, .2, .2, .06, .06, .06, 'white'); }
-      // the level-20 fork: Slow Rot a green vat bubbling over, Last Call a rack of red bottles with gold caps
-      if (fk === 'a') { k.cyl(-.26, 0, -.22, .11, .28, 'woodD', { seg: 8 }); k.ball(-.26, .3, -.22, .1, 'verd', { sy: .5, mat: 'glow' }); k.ball(-.2, .36, -.18, .04, 'verd', { mat: 'glow' }); }
-      if (fk === 'b') { k.box(.02, 0, -.3, .3, .06, .1, 'woodD'); for (let i = 0; i < 3; i++) { k.cyl(-.08 + i * .1, .06, -.3, .035, .16, 'paintR', { seg: 6 }); k.cyl(-.08 + i * .1, .22, -.3, .02, .04, 'gold', { seg: 6, mat: 'metal' }); } } }
+      if (br === 'a') { k.cyl(-.17, .3, -.06, .05, .62, 'iron', { seg: 8 }); for (let i = 0; i < 3; i++) k.ball(-.17 + i * .05, 1 + i * .14, -.06 - i * .03, .1 + i * .04, 'verd', { mat: 'glow', det: 1 }); }
+      if (br === 'b') { for (const y of [.26, .46]) k.torus(0, y, 0, .23 - Math.abs(y - .36) * .4, .03, 'paintR', { rx: Math.PI / 2, ts: 12 }); for (let i = 0; i < 5; i++) { const a = i * 1.257 + 2.2; k.cyl(Math.cos(a) * .4, 0, Math.sin(a) * .4, .065, .17, 'paintR', { r2: .04, seg: 8 }); k.cyl(Math.cos(a) * .4, .17, Math.sin(a) * .4, .025, .05, 'white', { seg: 6 }); } }
+      // the level-20 fork: Slow Rot a green vat bubbling over, Last Call a rack of red bottles with gold caps (each half
+      // again as big, Sharper part 3b)
+      if (fk === 'a') { k.cyl(-.3, 0, -.26, .16, .38, 'woodD', { seg: 8 }); k.torus(-.3, .3, -.26, .16, .02, 'iron', { rx: Math.PI / 2, ts: 10 }); k.ball(-.3, .4, -.26, .15, 'verd', { sy: .6, mat: 'glow' }); k.ball(-.22, .48, -.2, .06, 'verd', { mat: 'glow' }); k.ball(-.36, .47, -.3, .045, 'verd', { mat: 'glow' }); }
+      if (fk === 'b') { k.box(.04, 0, -.34, .44, .08, .14, 'woodD'); for (let i = 0; i < 4; i++) { k.cyl(-.12 + i * .11, .08, -.34, .045, .22, 'paintR', { seg: 6 }); k.cyl(-.12 + i * .11, .3, -.34, .025, .06, 'gold', { seg: 6, mat: 'metal' }); } } }
     // the Tesla Coil: a copper coil wound round an iron mast on a stone foot, braced by three struts; Storm Coil adds two
     // small coils on arms with their own sparks, Lightning Rod a tall iron spike over the ball (the head, below)
-    else if (type === 'tesla') { k.cyl(0, 0, 0, .3, .1, 'stoneD', { seg: 8 }); k.cyl(0, .1, 0, .07, .72, 'iron', { r2: .05, seg: 8, mat: 'metal' });
-      for (let i = 0; i < 6; i++) k.torus(0, .2 + i * .09, 0, .14 - i * .01, .024, 'copper', { rx: Math.PI / 2, mat: 'metal', ts: 10 });
-      for (const a of [.5, 2.6, 4.7]) k.box(Math.cos(a) * .19, 0, Math.sin(a) * .19, .04, .26, .04, 'woodD', { rz: Math.cos(a) * .35, rx: -Math.sin(a) * .35 });
-      if (br === 'a') for (const sx of [-1, 1]) { k.box(sx * .17, .52, 0, .22, .03, .03, 'iron', { mat: 'metal' }); k.cyl(sx * .28, .4, 0, .05, .24, 'copper', { seg: 6, mat: 'metal' }); k.ball(sx * .28, .68, 0, .055, 'glowI', { mat: 'glow' }); }
-      if (br === 'b') for (let i = 0; i < 3; i++) k.torus(0, .74 + i * .05, 0, .1, .018, 'gold', { rx: Math.PI / 2, mat: 'metal', ts: 10 });
+    // (Sharper part 3b: from the far view the thin mast and blue ball read as a lamp post with a Frost Lens's ball, so
+    // the coil is a fat copper drum in dark bands and its head a steel ring round a small spark; the path stays on the
+    // base past level 20: Storm Coil two small coils standing out wide on their own feet, joined to the mast by iron arms,
+    // Lightning Rod gold bands up the mast under a tall black spike on the head; the drum's bands blue for Storm Coil
+    // and gold for Lightning Rod)
+    else if (type === 'tesla') { k.cyl(0, 0, 0, .3, .1, 'stoneD', { seg: 8 }); k.cyl(0, .1, 0, .16, .5, 'copper', { r2: .14, seg: 10, mat: 'metal' });
+      for (let i = 0; i < 4; i++) k.torus(0, .16 + i * .12, 0, .155 - i * .005, br ? .032 : .02, br === 'a' ? 'roofB' : br === 'b' ? 'gold' : 'woodD', { rx: Math.PI / 2, ts: 12, mat: br === 'b' ? 'metal' : 'solid' });
+      k.cyl(0, .6, 0, .06, .36, 'iron', { r2: .045, seg: 8, mat: 'metal' });
+      for (const a of [.5, 2.6, 4.7]) k.box(Math.cos(a) * .23, 0, Math.sin(a) * .23, .04, .26, .04, 'woodD', { rz: Math.cos(a) * .35, rx: -Math.sin(a) * .35 });
+      if (br === 'a') for (const sx of [-1, 1]) { k.box(sx * .3, .6, 0, .4, .035, .035, 'iron', { mat: 'metal' }); k.cyl(sx * .5, 0, 0, .1, .06, 'stoneD', { seg: 6 }); k.cyl(sx * .5, .06, 0, .07, .5, 'copper', { r2: .06, seg: 8, mat: 'metal' }); for (let i = 0; i < 3; i++) k.torus(sx * .5, .14 + i * .14, 0, .074, .022, 'roofB', { rx: Math.PI / 2, ts: 8 }); k.ball(sx * .5, .62, 0, .07, 'glowW', { mat: 'glow' }); }
+      if (br === 'b') for (let i = 0; i < 4; i++) k.torus(0, .64 + i * .07, 0, .075, .022, 'gold', { rx: Math.PI / 2, mat: 'metal', ts: 10 });
       // the level-20 fork (2026.12.03): Ground Strike three thick copper rods leaning out from the mast into the ground,
       // each ending in a glowing pool on the sand (read from above as a three-legged star round the foot); Sky Hunter's
       // ring is on the head
@@ -365,16 +395,20 @@ export function makeTower(type, br, lvl, fk = null) {
     if (lvl >= 6) for (let i = 0; i < 3; i++) k.box(-.2 + i * .2, 0, .42, .06, .06, .06, 'gold', { mat: 'metal' });
   });
   root.add(base);
-  const hy = type === 'mortar' ? .26 : type === 'still' ? .9 : type === 'crossbow' ? .62 : type === 'cannon' ? .4 : type === 'frost' ? .85 : type === 'tesla' ? .95 : .42;
+  const hy = type === 'mortar' ? .26 : type === 'still' ? .9 : type === 'crossbow' ? (br === 'b' ? .9 : .62) : type === 'cannon' ? .4 : type === 'frost' ? .85 : type === 'tesla' ? .95 : .42;
   head.position.y = hy;
   if (type === 'crossbow') bar.add(part(k => {
-    k.box(.05, 0, 0, .5, .06, .07, 'woodL'); k.box(.27, -.02, 0, .04, .05, .52, 'woodD', { ry: 0 });
-    for (const sz of [-1, 1]) k.box(.24, -.01, sz * .27, .05, .04, .05, 'woodD');
+    // Repeater two bows one over the other with a box of bolts on top; Longbow one bow half again as wide
+    const span = br === 'b' ? .78 : .52;
+    k.box(.05, 0, 0, .5, .06, .07, 'woodL'); k.box(.27, -.02, 0, .04, .05, span, 'woodD', { ry: 0 });
+    for (const sz of [-1, 1]) k.box(.24, -.01, sz * span / 2, .05, .04, .05, 'woodD');
     k.box(.08, .03, 0, .44, .015, .015, 'ink');
-    if (br === 'a') k.box(.02, .06, 0, .16, .12, .1, 'iron'); if (br === 'b') { k.box(-.12, 0, 0, .3, .05, .06, 'woodD'); k.cyl(.05, .07, 0, .025, .22, 'black', { rz: Math.PI / 2, seg: 6 }); }
-    // the level-20 fork: Piercing Bolts a long steel bolt laid in the groove with a rack of three more; Sharpshooter a brass scope on a long stock
-    if (fk === 'a') { k.box(.18, .05, 0, .5, .025, .025, 'steel', { mat: 'metal' }); k.cone(.45, .05, 0, .03, .08, 'steel', { rz: -Math.PI / 2, seg: 4, mat: 'metal' }); for (let i = 0; i < 3; i++) k.box(-.06, .1 + i * .045, -.08, .34, .02, .02, 'steel', { mat: 'metal' }); }
-    if (fk === 'b') { k.cyl(.02, .13, 0, .04, .3, 'gold', { rz: Math.PI / 2, seg: 8, mat: 'metal' }); k.cyl(.18, .13, 0, .05, .03, 'black', { rz: Math.PI / 2, seg: 8 }); k.box(-.06, .09, 0, .03, .05, .03, 'gold', { mat: 'metal' }); k.box(-.26, -.02, 0, .22, .08, .07, 'woodD'); }
+    if (br === 'a') { k.box(.27, .07, 0, .04, .05, .46, 'woodD'); k.box(.02, .08, 0, .18, .14, .14, 'iron'); }
+    if (br === 'b') { k.box(-.12, 0, 0, .3, .05, .06, 'woodD'); k.cyl(.05, .07, 0, .025, .22, 'black', { rz: Math.PI / 2, seg: 6 }); }
+    // the level-20 fork: Piercing Bolts a long steel bolt laid in the groove with a rack of more beside it; Sharpshooter a
+    // brass scope on a long stock (Sharper part 3b: each half again as big, so it reads at phone size)
+    if (fk === 'a') { k.box(.2, .06, 0, .62, .035, .035, 'steel', { mat: 'metal' }); k.cone(.53, .06, 0, .045, .12, 'steel', { rz: -Math.PI / 2, seg: 4, mat: 'metal' }); for (let i = 0; i < 4; i++) k.box(-.04, .12 + i * .05, -.12, .44, .03, .03, 'steel', { mat: 'metal' }); }
+    if (fk === 'b') { k.cyl(.04, .18, 0, .06, .44, 'gold', { rz: Math.PI / 2, seg: 8, mat: 'metal' }); k.cyl(.27, .18, 0, .075, .04, 'black', { rz: Math.PI / 2, seg: 8 }); k.box(-.06, .12, 0, .04, .07, .04, 'gold', { mat: 'metal' }); k.box(-.28, -.02, 0, .26, .1, .09, 'woodD'); }
   }));
   else if (type === 'cannon') bar.add(part(k => {
     k.box(0, -.12, 0, .3, .1, .26, 'woodD'); for (const sz of [-1, 1]) k.cyl(-.05, -.12, sz * .14, .08, .03, 'woodD', { rx: Math.PI / 2, seg: 8 });
@@ -405,8 +439,8 @@ export function makeTower(type, br, lvl, fk = null) {
   }
   else if (type === 'still') bar.add(part(k => k.ball(0, 0, 0, .001, 'copper')));
   else if (type === 'tesla') bar.add(part(k => { // the glowing ball on top, ringed in copper (from level 6 a crown of copper points)
-    k.ball(0, .04, 0, br === 'b' ? .1 : .13, 'glowI', { mat: 'glow', det: 1 }); k.torus(0, -.02, 0, .15, .025, 'copper', { rx: Math.PI / 2, mat: 'metal', ts: 12 });
-    if (br === 'b') k.cone(0, .12, 0, .035, .42, 'iron', { seg: 6, mat: 'metal' });
+    k.ball(0, .02, 0, .075, 'glowI', { mat: 'glow', det: 1 }); k.torus(0, .02, 0, .17, .065, 'steel', { rx: Math.PI / 2, mat: 'metal', ts: 14 });
+    if (br === 'b') { k.cone(0, .06, 0, .06, .62, 'black', { seg: 6, mat: 'metal' }); k.cyl(0, .3, 0, .05, .04, 'gold', { seg: 6, mat: 'metal' }); }
     // Sky Hunter: a wide gold ring on four spokes round the ball and three spikes leaning out at the sky (from above a
     // wheel round the light)
     // (clarity fix 8be item 6: wider and thicker, so the gold wheel reads from the home view)

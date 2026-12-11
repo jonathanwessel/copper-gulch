@@ -1,4 +1,4 @@
 {
-  "version": "2026.12.11-1",
-  "notes": "After a lost wave the goal bar counts tower upgrades"
+  "version": "2026.12.11-2",
+  "notes": "Each tower keeps the look of its level 5 upgrade past level 20"
 }

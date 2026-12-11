@@ -3,6 +3,14 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.11-2',
+    lines: [
+      'Each tower now shows the upgrade you picked by its color and shape.',
+      'A red Crossbow is a Repeater. A tall green one is a Longbow.',
+      'The Tesla Coil is now a thick copper coil with a steel ring on top.',
+    ],
+  },
+  {
     v: '2026.12.11-1',
     lines: [
       'After a lost wave, the goal bar counts the tower upgrades it waits for.',

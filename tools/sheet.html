@@ -70,7 +70,7 @@ const sun = new THREE.DirectionalLight('#ffe0b5', 2.5); sun.position.set(-4, 8, 
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshLambertMaterial({ color: '#cdb48a' })); ground.rotation.x = -Math.PI / 2; scene.add(ground);
 const cam = new THREE.PerspectiveCamera(30, 1, .05, 200);
 const PITCH = .78;   // the town view's home pitch (src/render/camera.js)
-const out = [];
+const out = [], hist = {};
 items.forEach(([label, make], i) => {
   const x = (i % cols) * CELL, y = Math.floor(i / cols) * CELL;
   const div = document.createElement('div'); div.className = 'cell'; div.style.cssText = `left:${x}px;top:${y}px;width:${CELL}px;height:${CELL}px`;
@@ -82,10 +82,44 @@ items.forEach(([label, make], i) => {
   cam.position.set(mid.x, mid.y + Math.sin(PITCH) * dist, mid.z + Math.cos(PITCH) * dist); cam.lookAt(mid); cam.updateProjectionMatrix();
   const yy = (rows * CELL) - y - CELL;
   r.setViewport(x, yy, CELL, CELL); r.setScissor(x, yy, CELL, CELL); r.render(scene, cam);
+  hist[label] = cellColors(x, yy);
   scene.remove(o);
   out.push([label, size.toArray().map(v => +v.toFixed(2)).join('x')]);
 });
+// Sharper part 3b: a tower's two level-5 paths look apart at level 10 and still at level 20 under each fork, judged by
+// the colors the cell draws (what a player sees, not the parts list): the share of the model's drawn pixels whose color
+// one side has and the other has not. Before 3b a level-20 Cannon or Crossbow drew the same base on both paths.
+const pairs = [];
+if (SET === 'towers') for (const kind of Object.keys(TOWERS)) {
+  pairs.push([kind + ' a 10', kind + ' b 10']);
+  if (FORKS[kind]) for (const f of ['a', 'b']) pairs.push([kind + ' a' + f + ' 20', kind + ' b' + f + ' 20']);
+}
+// the line: on 2026.12.11-1 the closest pair was the Tesla Coil at 10 (0.20, read as "small parts" by Evaluation 3) and
+// the Cannon and Crossbow at 20 drew 0.00 to 0.06; the reworked towers draw 0.27 (the Tesla Coil under Sky Hunter, whose
+// wide wheel covers both paths) to 0.69
+const APART = .25;
+for (const [p, q] of pairs) {
+  const d = apart(hist[p], hist[q]);
+  out.push([p + ' / ' + q, d < APART ? `error paths look alike: ${d.toFixed(2)} of the drawn colors differ, under ${APART}` : 'apart ' + d.toFixed(2)]);
+}
 window.__sheet = { set: SET, n: items.length, cols, rows, cell: CELL, out, done: true };
+// the colors one cell drew, each to 4 bits a channel, leaving out the ground (the color at the cell's corner)
+function cellColors(x, y) {
+  const gl = r.getContext(), w = Math.round(CELL * r.getPixelRatio()), px = new Uint8Array(w * w * 4);
+  gl.readPixels(Math.round(x * r.getPixelRatio()), Math.round(y * r.getPixelRatio()), w, w, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  const key = i => (px[i] >> 4) << 8 | (px[i + 1] >> 4) << 4 | (px[i + 2] >> 4), bg = key(0), h = new Map();
+  let n = 0;
+  for (let i = 0; i < px.length; i += 4) { const k = key(i); if (k === bg) continue; h.set(k, (h.get(k) || 0) + 1); n++; }
+  for (const [k, v] of h) h.set(k, v / Math.max(1, n));
+  return h;
+}
+// the share of drawn pixels that do not match between two cells' colors (0 the same colors, 1 none in common)
+function apart(a, b) {
+  if (!a || !b) return 0;
+  let same = 0;
+  for (const [k, v] of a) same += Math.min(v, b.get(k) || 0);
+  return 1 - same;
+}
 </script>
 </body>
 </html>
