@@ -654,9 +654,10 @@ export const readyIn = (have, need, perSec) => need > have + 1e-9 && perSec > 0 
 export function readyWords(s) {
   if (s == null) return '';
   if (s < 60) return 'under a minute to go';
-  if (s < 3600) { const m = Math.ceil(s / 60); return 'about ' + m + (m === 1 ? ' minute' : ' minutes') + ' to go'; }
+  // to the nearest minute, never up (fix 3j part 2 item 6: 62 s at +48/s read "about 2 minutes" beside a purse a minute short)
+  if (s < 3600) { const m = Math.max(1, Math.round(s / 60)); return 'about ' + m + (m === 1 ? ' minute' : ' minutes') + ' to go'; }
   if (s > READY_MAX) return 'over 10 hours to go';
-  const m = Math.ceil(s / 300) * 5, h = Math.floor(m / 60), r = m % 60;
+  const m = Math.round(s / 300) * 5, h = Math.floor(m / 60), r = m % 60;
   return 'about ' + h + (h === 1 ? ' hour' : ' hours') + (r ? ' ' + r + ' minutes' : '') + ' to go';
 }
 

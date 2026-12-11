@@ -321,6 +321,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation: none !importan
   will-change: transform; white-space: nowrap;
 }
 .tag.can { background: var(--copper); color: #1d120c; }
+.tag.goalnamed { background: #fff8e6; color: #1d120c; border-color: #fff8e6; } /* the goal's lot under an open card: the goal button's own white (fix 3j part 2 item 5) */
 .tag.boss { border-left: 4px solid var(--gold); }
 .tag.goaltag::after { content: ""; position: absolute; left: 50%; top: 100%; width: 2px; height: 18px; margin: 2px 0 0 calc(var(--sx, 0px) - 1px); background: var(--gold); pointer-events: none; }
 .tag.goaltag.offl::after, .tag.goaltag.offr::after { display: none; }
@@ -438,7 +439,11 @@ html.flat .tag { position: static; transform: none !important; }
 .warn { margin: 0; color: var(--bad); font-size: .9rem; }
 .pathnotes { display: grid; gap: 2px; } .pathnotes:empty { display: none; }
 /* a building a short line names, as a button that opens its card (Words theme 2 part 2b1): the line's own words and color, underlined, with a touch target round it */
-.goto { font: inherit; color: inherit; background: none; border: 0; padding: 6px 0; margin: -6px 0; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 2px; cursor: pointer; touch-action: manipulation; }
+/* a building a short line names: a small framed button with an arrow, not a bare underline (fix 3j part 2 item 3: the
+   underlined "Sawmill" in fork-land was not taken for a button); the ::before widens its touch area past the frame */
+.goto { position: relative; font: inherit; color: inherit; background: rgba(22, 15, 11, .35); border: 2px solid currentColor; padding: 0 3px; margin: 0 1px; line-height: 1.15; text-decoration: none; cursor: pointer; touch-action: manipulation; }
+.goto::after { content: " ▸"; }
+.goto::before { content: ""; position: absolute; inset: -8px -4px; }
 .pathnotes > p { margin: 0; font-size: .85rem; line-height: 1.3; } /* why the Choose buttons are gray, under the price (review of 2026.11.24-2) */
 .card > p.uses, .card > p.warn { font-size: .85rem; line-height: 1.3; } /* a tower card's short-of-goods note stays whole over the pinned price (2026.11.21-10: three lines on a Rocket Battery card ran under it) */
 .card .row { justify-content: stretch; }

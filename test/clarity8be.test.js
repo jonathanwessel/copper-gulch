@@ -47,7 +47,8 @@ test('one short line for a buy: the build line only when nothing brings the good
   // no Copper Mine: build it, one line
   t.buildings.mine = 0;
   let L = shortLines(g, t, c);
-  assert.equal(L.length, 1); assert.match(L[0], /^Build a Copper Mine to make copper ore[.]$/);
+  // and the other good short after it, in one clause (fix 3j part 2 item 8: the line named one good of two)
+  assert.equal(L.length, 1); assert.match(L[0], /^Build a Copper Mine to make copper ore[.] Enough timber in about \d+ (second|minute)s?[.]$/);
   // both makers built and slow: one line naming both goods, with the longest wait
   t.buildings.camp = 1; t.buildings.mine = 1;
   const sf = shortfall(t, c);

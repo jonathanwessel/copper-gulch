@@ -942,7 +942,12 @@ export function legacyExample(game, pairId, side) {
   const x = LEGACY_PERK[pairId] && LEGACY_PERK[pairId][side];
   if (!x) return '';
   const f = foundExample(game, pairId, side);
-  if (f) return 'Start ' + f.town + ' after wave ' + f.wave + ' in ' + f.from + ', not wave ' + f.base + '.';
+  // the price after the wave, in the strip's own unit (fix 3j part 2 item 7: the goal "Save coins to open Iron Ridge"
+  // at wave 38 read as the perk doing nothing, since the example named only the wave)
+  if (f) {
+    const price = [f.coins ? fmt(f.coins) + ' coins' : '', f.deeds ? f.deeds + (f.deeds === 1 ? ' deed' : ' deeds') : ''].filter(Boolean).join(' and ');
+    return 'Start ' + f.town + ' after wave ' + f.wave + ' in ' + f.from + ', not wave ' + f.base + '.' + (price ? ' It still costs ' + price + '.' : '');
+  }
   const have = legacyHeld(game), now = legacyPickDeeds(game);
   // in deeds, not shares (Words theme 7: "50% more" beside "from 100% more to 200% more" read as a mismatch twice, since
   // the shares multiply; a count at one best wave needs no sum), from the charter's own count (waveDeedsAt)
@@ -994,6 +999,8 @@ export function deedFromWords(town, p) {
 /* Why Sign the charter is gray, on its row (Words theme 7: below the fold on a phone, the button gray with no reason),
    with the coins this town has earned beside the need (the read of its shots: 85K beside a purse of 53.8M had no have),
    in the need's own words, since "This town has earned 0" beside the purse read as false on the next read. */
+/* The Deeds box's row while no deed is held (fix 3j part 2 item 4). */
+export const DEED_HOW = ['Deeds come from', 'Signing a charter'];
 export const signWhen = (n, earned) => 'You can sign at wave ' + n.wave + ' or at ' + fmt(n.coins) + ' coins earned here (' + fmt(earned) + ' so far).';
 /* The Perks sheet. ctx: { game, town, leave } where leave('charter') saves and reloads into the new charter. */
 export function perksSheet(ctx) {
@@ -1064,6 +1071,9 @@ export function perksSheet(ctx) {
     // the deeds held, and after signing
     const held = el('div', 'explain why'); held.id = 'deedsHeld';
     const have = rowOf(held), after = rowOf(held); after.r.id = 'deedsAfter';
+    // where a deed comes from, beside the count while it is 0 (fix 3j part 2 item 4: on a phone the Charter's sign line
+    // sits a scroll above, and "Needs 1 deed" under 0 deeds said nothing of how one comes, conv-charter)
+    const how = rowOf(held); how.r.id = 'deedsHow'; how.l.textContent = DEED_HOW[0]; how.v.textContent = DEED_HOW[1];
     sec('Deeds', held);
     // the perk pairs
     const pairs = el('div', 'goods perks'); body.append(pairs);
@@ -1085,6 +1095,7 @@ export function perksSheet(ctx) {
       const more = d => plural(d, 'deed') + ' · ' + Math.round(DEEDS.income * 100 * d) + '% more coins'; // review of 2026.11.20-13: "2 deeds, 50% more coins" ran on
       // "0 deeds", so the row reads as one plain line (fix 3j item 4: "You have No deeds yet")
       set(have.l, 'You have'); set(have.v, c.deeds ? more(c.deeds) : '0 deeds');
+      if (how.r.hidden !== !!c.deeds) how.r.hidden = !!c.deeds;
       const t = c.deeds + p.total;
       set(after.l, 'After signing'); set(after.v, p.total ? Math.round(DEEDS.income * 100 * t) + '% more coins' : ''); // the coins only: the deeds signing pays are listed just above (review of 2026.11.20-15: the deed count said twice)
       after.r.hidden = !p.total || !c.deeds; // with no deeds yet it only says the deed line times the deeds above (clarity fix 9)

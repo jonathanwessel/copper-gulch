@@ -1257,10 +1257,19 @@ async function shotNow(pg, f, size) {
     const now = G.goalNow(CG.game), at = now && now.at ? now.at(G.goalContext(CG.game, CG.game.town)) || {} : {}, id = at.plot;
     if (!id || !BUILDINGS[id] || CG.play.current() === id) return '';
     const t = document.querySelector('.tags .tag[data-plot="' + id + '"]'), name = BUILDINGS[id].name;
-    if (t && !t.hidden && t.textContent.replace(/\s+/g, ' ').includes(name)) return '';
+    // shown with its name: under an open card it is the brightest thing near it, filled in the goal's white (fix 3j part
+    // 2 item 5: a dark "Sawmill · Build" beside the card's orange Upgrade and the gold selection ring, foreman)
+    if (t && !t.hidden && t.textContent.replace(/\s+/g, ' ').includes(name)) {
+      const card = document.querySelector('#card:not([hidden])'), mk = document.getElementById('goalMark');
+      if (!card || (mk && !mk.hidden && mk.getBoundingClientRect().width)) return '';
+      const [r, gr, b] = (getComputedStyle(t).backgroundColor.match(/[0-9.]+/g) || []).map(Number);
+      const lum = .3 * r + .59 * gr + .11 * b;
+      return lum >= 200 ? '' : 'the goal names the ' + name + ' under an open card and its tag is not filled (' + Math.round(lum) + ')';
+    }
     const p = CG.town.project(id); if (!p) return '';
-    // drawn over its point: a top bar part, the goods strip, an open card or sheet
-    const over = [...document.querySelectorAll('.hudleft > *, .hudleft .place > *, .hudleft .hudrow > *, .hudright > *, .hudright .side > *, #goodsStrip, #card:not([hidden]), #sheet')]
+    // drawn over its point: the side buttons, the goods strip, an open card or sheet. Never the top left bar: the tag sits
+    // below it, the card open or not (fix 3j part 2's read, foreman-land: the Sawmill lot under the goal strip)
+    const over = [...document.querySelectorAll('.hudright > *, .hudright .side > *, #goodsStrip, #card:not([hidden]), #sheet')]
       .filter(n => !n.hidden && n.offsetParent !== null).some(n => { const b = n.getBoundingClientRect(); return p.x > b.left - 30 && p.x < b.right + 30 && p.y > b.top - 30 && p.y < b.bottom + 30; });
     if (over) return '';
     // beside the selected tower its tag would touch the selection, which stays clear while its card is open (Selection is

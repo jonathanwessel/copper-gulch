@@ -3,6 +3,16 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.11-3',
+    lines: [
+      'When a tower upgrade is short of two goods, the card says how to get both.',
+      'A building named on a card now has a frame and an arrow, so you can see it is a button.',
+      'While a card is open, the lot your goal names keeps a bright white tag.',
+      'Old Trails now says the new town still costs the same coins.',
+      'The goal bar rounds the time left to the nearest minute.',
+    ],
+  },
+  {
     v: '2026.12.11-2',
     lines: [
       'Each tower now shows the upgrade you picked by its color and shape.',

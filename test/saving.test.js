@@ -6,13 +6,18 @@ import { newGame } from '../src/core/setup.js';
 import { earnRate, readyIn, readyWords, EARN_WINDOW } from '../src/core/goals.js';
 import { textIssues } from '../tools/audit.js';
 
-test('the time words count whole minutes, then hours in steps of 5 minutes', () => {
-  assert.equal(readyWords(readyIn(136, 500, 4.55)), 'about 2 minutes to go');
+// to the nearest minute, never up (fix 3j part 2 item 6, changed in the open: 3000 coins at +48/s, 62.5 s, read "about 2
+// minutes" beside a purse a minute short)
+test('the time words count whole minutes, then hours in steps of 5 minutes, to the nearest', () => {
+  assert.equal(readyWords(readyIn(136, 500, 4.55)), 'about 1 minute to go');
+  assert.equal(readyWords(readyIn(12000, 15000, 48)), 'about 1 minute to go');
   assert.equal(readyWords(60), 'about 1 minute to go');
-  assert.equal(readyWords(61), 'about 2 minutes to go');
+  assert.equal(readyWords(61), 'about 1 minute to go');
+  assert.equal(readyWords(90), 'about 2 minutes to go');
   assert.equal(readyWords(30), 'under a minute to go');
   assert.equal(readyWords(3599), 'about 60 minutes to go');
-  assert.equal(readyWords(3601), 'about 1 hour 5 minutes to go');
+  assert.equal(readyWords(3601), 'about 1 hour to go');
+  assert.equal(readyWords(3800), 'about 1 hour 5 minutes to go');
   assert.equal(readyWords(7200), 'about 2 hours to go');
   assert.equal(readyWords(40000), 'over 10 hours to go');
   assert.equal(readyWords(null), '');

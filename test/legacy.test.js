@@ -200,8 +200,9 @@ test('a Legacy side shows a worked example before a pick, from the rule it chang
   // a new life in Dry Creek: the next town not yet founded is Iron Ridge, paid for by Copper Gulch
   const g = life(4, 'lg10');
   const ex = foundExample(g, 'trails', 'a');
-  assert.deepEqual(ex, { town: TOWNS.ridge.name, from: TOWNS.gulch.name, wave: TOWNS.ridge.found.wave - 10, base: TOWNS.ridge.found.wave });
-  assert.equal(legacyExample(g, 'trails', 'a'), 'Start Iron Ridge after wave 10 in Copper Gulch, not wave 20.');
+  assert.deepEqual(ex, { town: TOWNS.ridge.name, from: TOWNS.gulch.name, wave: TOWNS.ridge.found.wave - 10, base: TOWNS.ridge.found.wave, coins: TOWNS.ridge.found.coins, deeds: 0 });
+  // the price stays, in the strip's unit (fix 3j part 2 item 7: the coins goal beside the example read as the perk doing nothing)
+  assert.equal(legacyExample(g, 'trails', 'a'), 'Start Iron Ridge after wave 10 in Copper Gulch, not wave 20. It still costs 15K coins.');
   assert.equal(foundExample(g, 'trails', 'b'), null, 'Land Claims changes no wave');
   assert.equal(foundExample(g, 'statehouse', 'a'), null);
   // Land Claims counts the deeds one best wave pays, without it and with it (Words theme 7: two shares read as a
@@ -236,7 +237,7 @@ test('a Legacy side shows a worked example before a pick, from the rule it chang
   pickLegacy(k, 'trails', 'a');
   assert.equal(foundRule(k, 'falls').wave, e2.wave);
   assert.equal(TOWNS.falls.found.wave, e2.base);
-  assert.equal(legacyExample(k, 'trails', 'a'), 'Start Silver Falls after wave ' + e2.wave + ' in Iron Ridge, not wave ' + e2.base + '.', 'still shown once picked');
+  assert.equal(legacyExample(k, 'trails', 'a'), 'Start Silver Falls after wave ' + e2.wave + ' in Iron Ridge, not wave ' + e2.base + '. It still costs 1M coins and ' + foundRule(k, 'falls').deeds + ' deeds.', 'still shown once picked');
   // every town founded: no example
   const all = newGame('lg13', 'gulch'); all.shared.legacy.held = 4;
   for (const id of Object.keys(TOWNS)) if (!all.towns[id]) all.addTown(id);

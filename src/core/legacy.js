@@ -77,7 +77,9 @@ export function foundRule(game, id, picks = null) {
 /* A worked example of a side that changes a founding wave (Old Trails, Words theme 5: its one line read two ways in four
    wordings, so the pick shows what it does to a real town). The next town in order not yet founded, with the wave it
    needs in the town that pays for it with this side picked and without, both from foundRule (one source):
-   { town, from, wave, base }. null when the side changes no wave or every town is founded. */
+   { town, from, wave, base, coins, deeds } (the price it still needs, so the example says the wave is not the whole gate:
+   fix 3j part 2 item 7, "Save coins to open Iron Ridge" at wave 38 read as the perk doing nothing). null when the side
+   changes no wave or every town is founded. */
 export function foundExample(game, pairId, side) {
   const p = LEGACY_PERK[pairId], x = p && p[side];
   if (!x || !x.found || !x.found.wave) return null;
@@ -85,7 +87,7 @@ export function foundExample(game, pairId, side) {
   for (const id of TOWN_ORDER) {
     if (!TOWNS[id] || !TOWNS[id].found || (game.towns && game.towns[id])) continue;
     const without = foundRule(game, id, { ...mine, [pairId]: null }), withIt = foundRule(game, id, { ...mine, [pairId]: side });
-    return { town: TOWNS[id].name, from: TOWNS[withIt.from].name, wave: withIt.wave, base: without.wave };
+    return { town: TOWNS[id].name, from: TOWNS[withIt.from].name, wave: withIt.wave, base: without.wave, coins: withIt.coins || 0, deeds: withIt.deeds || 0 };
   }
   return null;
 }

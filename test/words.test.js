@@ -104,7 +104,8 @@ test('the sell modes say what each does, and a boom never reads as a drop (revie
 
 test('a coin goal says how long is left if you save (clarity fix 2, reworded by the review of 2026.11.23-3)', async () => {
   const { readyWords } = await import('../src/core/goals.js');
-  assert.equal(readyWords(80), 'about 2 minutes to go');
+  assert.equal(readyWords(80), 'about 1 minute to go');
+  assert.equal(readyWords(100), 'about 2 minutes to go');
   assert.equal(readyWords(30), 'under a minute to go');
   assert.equal(readyWords(4500), 'about 1 hour 15 minutes to go');
 });
@@ -323,4 +324,10 @@ test('the laws words (M7, the top layer part 1)', async () => {
   g.towns.mesa.bestWave = 0;
   assert.equal(nextLawWords(g), 'Beat wave 20 in Thunder Mesa to open the next pair of laws. It has not beaten a wave yet.');
   for (const l of LAWS) for (const s of ['a', 'b']) assert.deepEqual(textIssues(l[s].about), [], l[s].about);
+});
+
+test('the Deeds box says where a deed comes from while none is held (fix 3j part 2 item 4)', async () => {
+  const { DEED_HOW } = await import('../src/ui/sheets.js');
+  assert.deepEqual(DEED_HOW, ['Deeds come from', 'Signing a charter']);
+  for (const w of DEED_HOW) assert.deepEqual(textIssues(w), [], w);
 });

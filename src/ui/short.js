@@ -28,11 +28,19 @@ export function shortLines(game, town, cost) {
   if (!all.length) return [];
   const imports = (town.def && town.def.imports) || [];
   const from = s => !(s.maker && town.level(s.maker)) && imports.includes(s.good) ? GOODS[s.good].town : null;
-  // 1. a good nothing brings here
-  for (const s of all) {
-    if (from(s)) continue;
-    const b = s.maker && BUILDINGS[s.maker];
-    if (!b || !town.level(s.maker)) return ['Build ' + (b ? aName(b.name) : 'more') + ' to make ' + lower(s.good) + '.'];
+  // 1. a good nothing brings here, then one short clause for the other goods short (fix 3j part 2 item 8: "Build a
+  // Sawmill to make planks." over a red copper ore too never said how to get the copper ore, fork and fork-frost)
+  const none = all.filter(s => !from(s) && !(s.maker && BUILDINGS[s.maker] && town.level(s.maker)));
+  if (none.length) {
+    const first = none[0], b = first.maker && BUILDINGS[first.maker];
+    const head = 'Build ' + (b ? aName(b.name) : 'more') + ' to make ' + lower(first.good) + '.';
+    const rest = all.filter(s => s !== first && !from(s)), stuck = rest.find(s => s.seconds === null);
+    if (stuck) {
+      const sb = stuck.maker && BUILDINGS[stuck.maker];
+      return [head + (sb && town.level(stuck.maker) ? ' Upgrade the ' + sb.name + ' to make more ' + lower(stuck.good) + '.' : sb ? ' Build ' + aName(sb.name) + ' to make ' + lower(stuck.good) + '.' : '')];
+    }
+    const slow = rest.filter(s => s.seconds >= SOON), last = slow.reduce((a, s) => (!a || s.seconds > a.seconds ? s : a), null);
+    return [head + (last ? ' Enough ' + list(slow.map(s => lower(s.good))) + ' in about ' + timeWords(last.seconds) + '.' : '')];
   }
   // 2. a good with no end in sight: what brings more
   for (const s of all) {

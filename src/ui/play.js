@@ -1126,7 +1126,9 @@ export function mountPlay(root, game, viewApi, shell = {}) {
       if (p && leftBox) { const [tw, th] = tagSize.get(t) || [56, 26]; for (const c of leftBox) if (px - tw / 2 < c.r && px + tw / 2 > c.l && py > c.b && py - th < c.b + 2) py = c.b + 2 + th; } // (only while its building shows below the bar)
       // the goal's tag never hides under the top bar: it sits just below it, over its building (review of 2026.11.20-2:
       // in landscape the Sawmill's lifted tag went under the goal strip, and the goal named a tag no one could see)
-      if (p && marked) { const [tw, th] = tagSize.get(t) || [56, 26]; for (const c of coverBoxes) if (c.bar && px - tw / 2 < c.r && px + tw / 2 > c.l && py - th < c.b + 2) py = Math.max(py, c.b + 2 + th); markAt = { x: px, y: py }; }
+      // under an open card too, while the goal names it (fix 3j part 2's read: in foreman-land the Sawmill lot lay under
+      // the goal strip with the Lumber Camp card open, and the goal named a tag no one could see)
+      if (p && (marked || named)) { const [tw, th] = tagSize.get(t) || [56, 26]; for (const c of coverBoxes) if (c.bar && px - tw / 2 < c.r && px + tw / 2 > c.l && py - th < c.b + 2) py = Math.max(py, c.b + 2 + th); if (marked) markAt = { x: px, y: py }; }
       if (p) { const [tw, th] = tagSize.get(t) || [56, 26], l = px - tw / 2, r = px + tw / 2, tp = py - th; if (coverBoxes.some(c => !c.n.hidden && l < c.r && r > c.l && tp < c.b && py > c.t)) { if (!t.hidden) t.hidden = true; if (marked) markAt = null; continue; } }
       if (p && selBox && !marked && tagOn(t, px, py, selBox)) { if (!t.hidden) t.hidden = true; continue; }
       if (t.hidden) t.hidden = false;
@@ -1149,6 +1151,9 @@ export function mountPlay(root, game, viewApi, shell = {}) {
       const al = BUILDINGS[id].name + (L ? ', level ' + L : '') + (sh ? ', out of materials' : '');
       if (t.title !== al) { t.title = al; t.setAttribute('aria-label', al); }
       t.classList.toggle('goaltag', !!marked);
+      // under an open card the goal's lot keeps the goal's white fill, the brightest thing near it (fix 3j part 2 item 5:
+      // a dark "Sawmill · Build" lost to the card's orange Upgrade and the gold selection ring, foreman)
+      if (t.classList.contains('goalnamed') !== named) t.classList.toggle('goalnamed', named);
       t.classList.toggle('can', !!L && town.coins >= cost(town, id)); // an up mark only on a building, never on an empty plot's Build
       t.classList.toggle('boss', full && foremanOn(town, id));
     }
