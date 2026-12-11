@@ -3,6 +3,13 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.10-10',
+    lines: [
+      'When a town loses a wave while a card is open on the map, tap the message to see that town.',
+      'On a building card, the Hire foreman button now comes before the line about what a foreman does.',
+    ],
+  },
+  {
     v: '2026.12.10-9',
     lines: [
       'After a lost wave, the town card on the map names the wave lost and the wave it went back to.',

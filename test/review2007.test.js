@@ -80,7 +80,7 @@ test('the charter rows say what earns a deed, the warning is short, and Hire for
   const { keep } = charterWords('Copper Gulch');
   for (const sentence of keep.split('. ')) assert.ok(sentence.length < 75, sentence);
   assert.deepEqual(textIssues(keep), []);
-  assert.match(read('src/ui/play.js'), /'Hire a foreman to upgrade this building for you.'/);
+  assert.match(read('src/ui/play.js'), /'Once hired, a foreman upgrades this building for you.'/);
 });
 
 test('a Mortar\'s dead zone ring is the color of its reach, and an opened breakdown keeps its Total above the cost bar', () => {

@@ -325,7 +325,8 @@ export function textRules(debug) {
    and older cards said "Sell" and "Off" for buttons that read Sell spare and Always). Reads every "Tap X" in the
    explainers, the goals and the quoted strings of src/ui and the strip's code, with each "then Y" or ", Y" after it,
    and fails a name that is not a word on a button or label in src/ui, or the name of a thing in the world. */
-export const TAP_WORLD = ['stone pad', 'pad', 'mortar pit', 'pair of workers', 'raider', 'tower', 'town', 'good', 'goods', 'button', 'boss bar', 'bar', 'it', 'coins', 'Share', 'Add to Home Screen', 'new town', 'Capital', 'Back to', 'building', '◂'];
+export const TAP_WORLD = ['stone pad', 'pad', 'mortar pit', 'pair of workers', 'raider', 'tower', 'town', 'good', 'goods', 'button', 'boss bar', 'bar', 'it', 'coins', 'Share', 'Add to Home Screen', 'new town', 'Capital', 'Back to', 'building', '◂', 'message'];
+// 'message': a toast that opens what it names on a tap says "Tap this message" (src/ui/play.js toast onTap, fix 3g)
 const worldStart = s => TAP_WORLD.find(w => s.toLowerCase().startsWith(w.toLowerCase()) && w.includes(' ') && !/^[a-z]/i.test(s.slice(w.length, w.length + 1)));
 const TAP_STOP = /[.,!?]| (?:to|and|then|when|if|or|so|for|until|on|while|in|at|there|below|here|again|right|with|from)\b/;
 export function tapNames(text) {

@@ -596,6 +596,7 @@ html.flat .tag { position: static; transform: none !important; }
 /* a toast fades in where it is placed: rising 12 px into its place it covered the thing just under its slot for a moment (smoke, 2026.12.08-4: the Perks sheet's top, once the Legacy section grew) */
 }
 .toast.out { opacity: 0; }
+.toast.tap:not(.out):not(.wait) { pointer-events: auto; cursor: pointer; } /* a toast that opens what it names (src/ui/play.js toast onTap) */
 .toast, p { text-wrap: pretty; } /* no lone last word on a line (review of 2026.11.23-9: Kegs. and Influence. alone) */
 /* every line on a card or a sheet too, not only paragraphs (review of 2026.11.23-10: "Influence." alone under the
    Capital's Next row); the style alone, so no nowrap is undone */

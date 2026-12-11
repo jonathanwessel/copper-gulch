@@ -479,20 +479,22 @@ export function mountPlay(root, game, viewApi, shell = {}) {
         const h = el('button', 'btn small', 'Hire foreman'); h.id = 'hireForeman'; // its price as have / need beside it (review of 2026.11.19-13)
         // what a foreman does, in a few words (review of 2026.11.20-7: Hire foreman alone did not say)
         // its own line, never wrapped beside the price; "Hire" first, so it never reads as one already working
-        // (Evaluation 3 fix 3b item 3: "A foreman upgrades this building for you." above Hire foreman)
-        card.append(el('p', 'uses', 'Hire a foreman to upgrade this building for you.'));
+        // (Evaluation 3 fix 3b item 3: "A foreman upgrades this building for you." above Hire foreman). The button's row
+        // comes first and the line after it, so a card cut at its fold never shows the line without the button (fix 3g
+        // item 3: "Hire a foreman..." stood last above a phone's fold, its button under it)
         fr.append(costRow({ coins: hireCost(town, id), goods: {} }));
         h.disabled = town.coins < hireCost(town, id);
         h.addEventListener('click', () => { if (hireForeman(game, town, id)) paintCard(); });
         fr.append(h);
+        card.append(fr, el('p', 'uses', 'Once hired, a foreman upgrades this building for you.'));
       } else {
         const on = foremanOn(town, id);
         fr.append(el('span', 'uses', !on ? '' : wait ? waitText(wait) : 'Upgrades to level ' + (L + 1) + ' when you have ' + fmt(cost(town, id) / SHARE) + ' coins.'));
         const sw = setSwitch(el('button', 'btn small'), 'Foreman upgrades', on ? 'On' : 'Off', on); sw.id = 'foremanSwitch'; // says what it does (review of 2026.11.20-3: "Foreman · On" said nothing)
         sw.addEventListener('click', () => { setForeman(town, id, !on); paintCard(); });
         fr.append(sw);
+        card.append(fr);
       }
-      card.append(fr);
     }
   }
 
@@ -1279,9 +1281,11 @@ export function foeBox(viewApi, id) {
 export const FOE_BOX = { x: 80, up: 60, down: 95 }; // a boss stands about 100 px tall on a phone, below its bar's point
 /* avoid: a function giving a screen box the toast keeps off, read once as it first shows, so the toast never hops after
    it (a raider walks on, but the toast stays where it was placed). */
-export function toast(text, ms = 4000, { first = false, kind = '', avoid = null } = {}) {
+// onTap: a toast that leads somewhere opens it on a tap (fix 3g item 2: a town's loss on the map, under an open card).
+// words: its text again while it shows, read each tick, for a toast whose words follow the screen (a card opened after it)
+export function toast(text, ms = 4000, { first = false, kind = '', avoid = null, onTap = null, words = null } = {}) {
   if ((toasts.up && toasts.up.text === text) || toasts.queue.some(q => q.text === text)) return;
-  if (first) toasts.queue.unshift({ text, ms, kind, avoid }); else toasts.queue.push({ text, ms, kind, avoid });
+  if (first) toasts.queue.unshift({ text, ms, kind, avoid, onTap, words }); else toasts.queue.push({ text, ms, kind, avoid, onTap, words });
   if (toasts.queue.length > 3) { if (first) toasts.queue.pop(); else toasts.queue.shift(); }
   if (!toasts.up) nextToast();
 }
@@ -1339,6 +1343,8 @@ function nextToast() {
   const q = toasts.queue.shift();
   if (!q) { toasts.up = null; toasts.el = null; return; }
   const t = el('div', 'toast', forInput(q.text, padNow())); t.setAttribute('role', 'status');
+  // a toast with a tap takes touches (the rest let them through to the map); the tap opens what it names and ends it
+  if (q.onTap) { t.classList.add('tap'); t.addEventListener('click', () => { if (toasts.el !== t) return; toasts.el = null; t.remove(); unhide(); clearTimeout(toasts.tick); q.onTap(); nextToast(); }); }
   document.body.append(t);
   toasts.up = q; toasts.el = t; toasts.left = toasts.queue.length ? Math.min(q.ms, 2500) : q.ms; toasts.last = performance.now();
   q.box = q.avoid ? q.avoid() : null;
@@ -1347,6 +1353,7 @@ function nextToast() {
   const tick = () => {
     if (toasts.el !== t) return;
     const now = performance.now(), dt = now - toasts.last; toasts.last = now;
+    if (q.words) { const w = q.words(); if (w && w !== q.text) { q.text = w; t.textContent = forInput(w, padNow()); } }
     if (showIfRoom(t)) toasts.left -= dt; // its time only runs while it shows
     if (toasts.left > 0) { toasts.tick = setTimeout(tick, TICK); return; }
     t.classList.add('out'); toasts.tick = setTimeout(() => { t.remove(); unhide(); if (toasts.el === t) nextToast(); }, 220);

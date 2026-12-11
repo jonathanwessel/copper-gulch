@@ -666,6 +666,22 @@ const MESA = [
   // Pick button, as a player picks. Each fails the shot when the tab or a row is missing.
   ['mesa-laws-open', async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); if (CG.coach) CG.coach.dismiss(); const g = CG.game, L = await import(new URL('src/core/laws.js', location.href).href); const b = document.getElementById('capTabLaws'); if (!b) { window.__tipMiss = 'the Laws tab'; return; } b.click(); await wait(400); const n = L.openLaws(g).length; if (!n || document.querySelectorAll('#mapCard [data-law]').length !== 2 * n || document.querySelectorAll('#mapCard [data-law-pick]').length !== 2 * n || !document.getElementById('lawNext') || document.getElementById('lawNext').hidden) window.__tipMiss = 'the Laws rows'; }],
   ['mesa-laws', async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); const g = CG.game, L = await import(new URL('src/core/laws.js', location.href).href); for (let k = 0; k < 2; k++) { const p = document.querySelector('#mapCard [data-law-pick="trade:a"]'); if (!p) break; p.click(); await wait(150); } await wait(400); const n = L.openLaws(g).length; if (L.lawPicked(g, 'trade') !== 'a' || document.querySelectorAll('#mapCard [data-law]').length !== 2 * n || document.querySelectorAll('#mapCard [data-law-pick]').length !== 2 * (n - 1) || !document.querySelector('#mapCard [data-law="trade:a"] .picked')) window.__tipMiss = 'Free Market picked'; }],
+  // the Mesa's loss toast while the Capital's card covers its label (fix 3g item 2): the toast says to tap it, and a tap on
+  // it opens the Mesa's card. The loss came by itself in this run; when its toast has gone, the same breach is told again
+  ['mesa-lost-tap', async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); const g = CG.game;
+    if (!g.towns.mesa || !g.towns.mesa.lost) { window.__tipMiss = 'a Mesa loss'; return; }
+    let t = [...document.querySelectorAll('.toast.tap')].find(x => /Tap\sthis\smessage/.test(x.textContent));
+    if (!t) { g.bus.emit('breach', { town: 'mesa', held: true }); for (let i = 0; i < 30 && !t; i++) { await wait(100); t = [...document.querySelectorAll('.toast.tap')].find(x => /Tap\sthis\smessage/.test(x.textContent) && !x.classList.contains('wait')); } }
+    if (!t) { window.__tipMiss = 'the toast that says Tap this message (' + [...document.querySelectorAll('.toast')].map(x => x.textContent).join(' / ') + ')'; return; }
+    const b = t.getBoundingClientRect(), hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+    if (!(hit === t || t.contains(hit))) { window.__tipMiss = 'a toast on top at its middle (' + (hit ? hit.className : 'none') + ')'; return; }
+    t.click(); await wait(600);
+    const c = document.getElementById('mapCard');
+    if (!c || c.hidden || c.dataset.site !== 'mesa' || !/lost\swave\s20|got\sthrough|fell/.test(c.textContent)) { window.__tipMiss = 'the Mesa card from a tap on the toast (' + (c ? c.dataset.site : 'none') + ')'; return; }
+    // and the line that says what happened shows inside the card, not above its fold (the card kept the Capital card's
+    // scroll in fix 3g's first read, at land)
+    const why = [...c.querySelectorAll('p, div')].find(n => !n.children.length && /got\sthrough|fell/.test(n.textContent)), wb = why && why.getBoundingClientRect(), cb = c.getBoundingClientRect();
+    if (!wb || wb.top < cb.top + 30 || wb.bottom > cb.bottom) window.__tipMiss = 'the loss line inside the Mesa card (' + (wb ? Math.round(wb.top) + ' in ' + Math.round(cb.top) + '-' + Math.round(cb.bottom) : 'none') + ')'; }],
   // the Perks sheet in Silver Falls with three of its shares held: its charter says they sell first
   ['shares-perks', async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); CG.mapui.close(); CG.flyTo('falls'); for (let i = 0; i < 150 && !(CG.town && !CG.map && CG.game.active === 'falls' && CG.town.frames > 3); i++) await wait(100); CG.coach.dismiss(); CG.coach.wake(false); const g = CG.game; g.shared.charter.offered = true; CG.play.openPerks(); await wait(400); const l = document.getElementById('charterShares'); if (!l || l.hidden || !/Signing sells your 3 shares in Silver Falls for/.test(l.textContent)) window.__tipMiss = 'the charter shares line'; }],
 ];
@@ -763,10 +779,15 @@ const CONV = [
   ['conv-legacy-confirm', async () => { const wait = ms => new Promise(r => setTimeout(r, ms));
     const b = document.querySelector('[data-legacy-pick="trails:a"]'), q = b.getBoundingClientRect(), hit = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
     if (!(hit === b || b.contains(hit))) { window.__tipMiss = 'Pick is under something'; return; }
-    b.click(); await wait(200);
+    b.click(); window.__armAt = Date.now(); await wait(200);
     if (b.textContent !== 'Tap again' || (CG.game.shared.legacy.picks || {}).trails) window.__tipMiss = 'the second tap of Pick'; }],
+  // the second tap, as a player gives it: a Pick armed over 4 s ago has gone back to Pick (confirmTap, src/ui/sheets.js),
+  // since the shot and its checks between the two scenes can take that long on a busy machine (fix 3g item 4: one run in
+  // several read "the pick" missed). It then takes two taps, and the run prints how long the arm stood
   ['conv-legacy-picked', async () => { const wait = ms => new Promise(r => setTimeout(r, ms));
-    document.querySelector('[data-legacy-pick="trails:a"]').click(); await wait(500);
+    const pb = document.querySelector('[data-legacy-pick="trails:a"]'), stood = Date.now() - (window.__armAt || 0);
+    if (pb.textContent !== 'Tap again') { window.__shotNote = 'Pick was armed ' + stood + ' ms before, past its 4 s, so it took two taps'; pb.click(); await wait(150); }
+    pb.click(); await wait(500);
     const sec = document.getElementById('legacySec'), pair = sec && sec.querySelector('[data-legacy="trails"]');
     if ((CG.game.shared.legacy.picks || {}).trails !== 'a' || !pair || !/Your\sfirst\sLegacy\sperk\s·\sPicked\s*Old Trails/.test(pair.textContent) || /Land Claims/.test(pair.textContent) || !pair.querySelector('[data-example="trails:a"]') || (sec.textContent.match(/Pick one/g) || []).length !== 1) window.__tipMiss = 'the pick (' + (sec ? sec.textContent.replace(/\s+/g, ' ').slice(0, 160) : 'none') + ')'; }],
   // the Legacy's deeds (M7 part 3b): in the new life the Gulch at wave 38 (its best 38 too, rule 28), its charter
@@ -777,14 +798,23 @@ const CONV = [
     if (!g.towns.gulch) g.addTown('gulch');
     const t = g.towns.gulch; t.bestWave = 38; t.wave = 38; g.shared.charter.offered = true;
     // what a player at wave 38 has built (fix 3c item 2, rule 28: an empty Gulch read "Wave 38 in 0:34", a state no
-    // player can reach), with each tower's spend counted as its levels' list price
-    Object.assign(t.buildings, { camp: 14, mine: 12, pit: 11, saw: 10, smelter: 9, kiln: 8, toolsmith: 6 });
-    { const D = await import('./src/core/defense.js');
-      for (const [i, k, L] of [[2, 'crossbow', 10], [3, 'cannon', 9], [5, 'crossbow', 9], [8, 'frost', 7], [9, 'still', 8], [11, 'cannon', 8], [12, 'mortar', 6]]) {
+    // player can reach), with each tower's spend counted as its levels' list price. Since fix 3g item 1 it is the active
+    // bot's own new life at its first clear of wave 38 (seed 1 from .checks/conv-snap-1.json, Old Trails picked, 83 min
+    // in): its buildings, research, towers and purse, so the meter and the strip read what that player sees
+    Object.assign(t.buildings, { camp: 36, mine: 28, pit: 19, saw: 17, smelter: 11, kiln: 11, toolsmith: 2 });
+    Object.assign(t.research, { saws: 4, walls: 4, shafts: 4, gunsmith: 3, posters: 3, stalls: 3, furnaces: 2, kegs: 2 });
+    { const D = await import('./src/core/defense.js'), R = await import('./src/core/research.js');
+      if (R.applyResearch) R.applyResearch(t);
+      for (const [i, k, L, p] of [[6, 'crossbow', 15, 'b'], [7, 'crossbow', 15, 'b'], [0, 'cannon', 12, 'a'], [1, 'still', 12, 'a'], [18, 'frost', 11, 'a'], [4, 'frost', 11, 'a'], [12, 'mortar', 8, 'a'], [22, 'mortar', 8, 'a'], [16, 'frost', 11, 'a'], [21, 'frost', 11, 'a'], [14, 'mortar', 8, 'a'], [13, 'mortar', 8, 'a'], [15, 'mortar', 8, 'a'], [2, 'frost', 12, 'a'], [3, 'frost', 11, 'a']]) {
         if (D.towerAt(t, i) || !D.fitsSpot(t, i, k)) continue;
         let spent = 0; for (let l = 0; l < L; l++) spent += D.towerCost(t, k, l).coins;
-        t.towers.push({ spot: i, kind: k, level: L, spent, path: L >= 5 ? 'a' : null, fork: null, cd: 0, pulses: 0 });
-      } }
+        t.towers.push({ spot: i, kind: k, level: L, spent, path: p, fork: null, cd: 0, pulses: 0 });
+      }
+      // a minute of play under the top bar's meter (rule 28: the scene lets play fill it), with the waves held so wave 38
+      // stays the one the charter names, then the purse that player held (it spends as it goes) and the waves as they were
+      const held = !!t.waves.hold; D.setHold(g, t, true);
+      for (let i = 0; i < 240; i++) g.step();
+      D.setHold(g, t, held); g.shared.purse.coins = 11981; }
     // to the Gulch through the map, as conv-call goes to Radium Springs (flyTo flies from the map)
     CG.openMap(); for (let i = 0; i < 60 && !(CG.mapui && CG.map && CG.map.frames > 10); i++) await wait(100);
     CG.flyTo('gulch'); for (let i = 0; i < 100 && !(!CG.map && CG.town && CG.game.active === 'gulch' && CG.town.frames > 3); i++) await wait(100);
@@ -1222,11 +1252,41 @@ async function shotNow(pg, f, size) {
     // rockets at land. A tag's half width (about 60 px) beside the box, and up to a tag's height below it
     const sb = CG.play.selBox && CG.play.selBox();
     if (sb && p.x > sb.l - 60 && p.x < sb.r + 60 && p.y > sb.t && p.y < sb.b + 34) return '';
+    // off the screen while the open card names it as a button that opens its lot, whole and on top (fix 3g item 4: the
+    // selected tower's slide out from under its card put the Sawmill lot past the left edge of land in fork-land, read
+    // red in some runs and green in others, the lot standing a few pixels either side of the top bar's reach above)
+    const go = document.querySelector('#card:not([hidden]) .goto[data-plot="' + id + '"]'), gb = go && go.getBoundingClientRect();
+    const gHit = gb && gb.width && document.elementFromPoint(gb.left + gb.width / 2, gb.top + gb.height / 2);
+    if ((p.x < 0 || p.x > innerWidth || p.y < 0 || p.y > innerHeight) && gHit && (gHit === go || go.contains(gHit))) { window.__shotNote = 'the goal lot stands off the screen at ' + Math.round(p.x) + ',' + Math.round(p.y) + ', named on the card'; return ''; }
     // what could have hidden it, printed with the miss: its point, the card's box and the selected tower's box
     const c = document.querySelector('#card:not([hidden])'), cb = c && c.getBoundingClientRect(), r = v => Math.round(v);
     return 'the goal names the ' + name + ' and its tag reads "' + (t && !t.hidden ? t.textContent.trim() : 'nothing') + '" (point ' + r(p.x) + ',' + r(p.y) + (cb ? ' card ' + r(cb.left) + ',' + r(cb.top) + '-' + r(cb.right) + ',' + r(cb.bottom) : '') + (sb ? ' selected ' + JSON.stringify(sb, (k, v) => typeof v === 'number' ? r(v) : v) : '') + (t ? ' tag ' + t.offsetWidth + 'x' + t.offsetHeight : '') + ')';
   });
   if (lotMiss) errs.push(size + ': ' + path.basename(f) + ' ' + lotMiss);
+  // a toast that says to tap a place on the map has that place's label on screen and on top at its middle, not under an
+  // open card (Evaluation 3 fix 3g item 2: "Tap Thunder Mesa to see what happened." while the Laws card covered it)
+  const tapPlace = await pg.evaluate(() => {
+    if (!window.CG || !CG.map) return '';
+    for (const t of document.querySelectorAll('.toast:not(.out)')) {
+      const m = t.textContent.match(/Tap\s(.+?)\sto\ssee\swhat\shappened/); if (!m || /^this\smessage$/.test(m[1])) continue;
+      const name = m[1].replace(/\s+/g, ' '), b = [...document.querySelectorAll('.mapbadge')].find(x => !x.hidden && x.offsetParent !== null && x.textContent.replace(/\s+/g, ' ').includes(name));
+      if (!b) return '"' + name + '" has no label on screen';
+      const r = b.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(r.height / 2, 10));
+      if (r.right < 0 || r.left > innerWidth || r.bottom < 0 || r.top > innerHeight || !(hit === b || b.contains(hit))) return '"' + name + '" label is ' + (getComputedStyle(b).visibility === 'hidden' ? 'hidden' : 'under ' + (hit ? (hit.closest('#mapCard') ? 'the open card' : hit.className || hit.tagName) : 'the screen edge'));
+    }
+    return '';
+  });
+  // a line about hiring a foreman never shows without its Hire foreman button (fix 3g item 3: the line stood last above a
+  // phone card's fold in ridge-stall-card, the button under it): both on top at their middles, or neither
+  const hireMiss = await pg.evaluate(() => {
+    const c = document.querySelector('#card:not([hidden])'), h = c && c.querySelector('#hireForeman');
+    if (!h) return '';
+    const top = n => { const r = n.getBoundingClientRect(); if (!r.width || r.bottom < 0 || r.top > innerHeight) return false; const x = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!x && (x === n || n.contains(x)); };
+    const line = [...c.querySelectorAll('p')].find(p => /foreman/i.test(p.textContent));
+    return line && top(line) && !top(h) ? '"' + line.textContent.trim().slice(0, 40) + '" shows and Hire foreman does not' : '';
+  });
+  if (hireMiss) errs.push(size + ': ' + path.basename(f) + ' ' + hireMiss);
+  if (tapPlace) errs.push(size + ': ' + path.basename(f) + ' a toast says to tap a place but its ' + tapPlace);
   // a goal that saves coins never shows +0/s beside it while the waves are held (fix 3a item 4: "Save coins to open Iron
   // Ridge. 4.00K / 15K" at +0/s in ridge-held, a Gulch built by hand that held every good for towers)
   const saveFlat = await pg.evaluate(() => {
@@ -1333,7 +1393,10 @@ async function shotNow(pg, f, size) {
   // between the Gulch and the Capital in landscape, and the trial leaves it on trouble on this placer and the last
   // release's alike (the captured map-land input replays the same on both); a locked name that reads as the Capital's
   // part is clarity fix 8bc item 1 (hiding it failed smoke's every-place-has-a-label check on the open map, 2026.12.03-3)
-  const NEAR_LEFT = { 'map-land.png': ['mesa'], 'map-states-land.png': ['mesa'], 'map-states2-land.png': ['mesa'] };
+  // Left with a cause, in the open (2026.12.10, fix 3g): mesa-lost-tap opens Thunder Mesa's card on a phone in the late Mesa
+  // run, and the map's frame for an open card takes in Tar Seep beside it, its label nearer the Mesa (89 against 48 px):
+  // the frame a card gets is Words theme 2 part 2c's open fault (mesa-raided-phone, radium-map-phone), this its third shot
+  const NEAR_LEFT = { 'map-land.png': ['mesa'], 'map-states-land.png': ['mesa'], 'map-states2-land.png': ['mesa'], 'mesa-lost-tap-phone.png': ['tarseep'] };
   if (near) {
     const known = NEAR_LEFT[path.basename(f)] || [], left = near.split(', ').filter(x => !known.some(k => x.startsWith(k + ' ')));
     if (left.length) errs.push(size + ': ' + path.basename(f) + ' map labels nearer another place (' + left.join(', ') + ')');
@@ -1342,6 +1405,8 @@ async function shotNow(pg, f, size) {
   // a tip scene that waited for its card and never saw it says so (window.__tipMiss): the Tesla Coil's tip shot showed
   // no card in the Mesa run, whose coach is off until a scene wakes it, and passed (2026.12.03-2)
   const tipMiss = await pg.evaluate(() => { const m = window.__tipMiss || null; window.__tipMiss = null; return m; });
+  const shotNote = await pg.evaluate(() => { const m = window.__shotNote || null; window.__shotNote = null; return m; });
+  if (shotNote) console.log('note: ' + size + ' ' + path.basename(f) + ' ' + shotNote);
   if (tipMiss) errs.push(size + ': ' + path.basename(f) + ' shows no ' + tipMiss + ' card');
   // a tip card whose spotlight names an element on screen shows its spotlight (Juice part 4: the coach took a shown
   // element by offsetParent, which a fixed one never has, so the controller's card lit nothing in its first shot)

@@ -34,8 +34,13 @@ const storeOf = town => town.def.store || 'vault';
 
 /* The toast when it happens. here: the player is in this town now (it lost during time away). game: given, a town with
    Keep trying the boss on says it tries again by itself. */
-export function lostToast(town, here = false, game = null, onMap = false) {
+export function lostToast(town, here = false, game = null, onMap = false, cardOpen = null) {
   const l = town.lost || { why: 'vault', back: town.wave };
+  // on the map, the one tap that shows what happened. A map card open over the map can cover the town's label, so the
+  // toast itself opens the town's card then (src/ui/map.js passes its tap), and with the town's own card open the card
+  // already says it (Evaluation 3 fix 3g item 2: "Tap Thunder Mesa" while the Laws card covered Thunder Mesa)
+  const where = town.def.short || town.def.name;
+  const tapTo = !onMap ? '' : cardOpen === town.id ? '' : cardOpen ? ' Tap this message to see what happened.' : ' Tap ' + where + ' to see what happened.';
   if (game && willRetry(game, town)) return (l.why === 'boss' ? 'The ' + bossName(town) + ' got through in ' + town.def.name + '.' : 'The ' + storeOf(town) + ' in ' + town.def.name + ' fell.') + ' ' + again(game, town);
   if (here) return (l.why === 'boss' ? 'The ' + bossName(town) + ' got through while you were away.' : 'Your ' + storeOf(town) + ' fell while you were away.')
     + ' You dropped back to wave ' + l.back + '. Tap Resume waves when you are ready.';
@@ -43,11 +48,11 @@ export function lostToast(town, here = false, game = null, onMap = false) {
   // at its wall nothing calls the player there (no dot, no strip step), so the toast only says it
   // on the map, the label opens the card, which says what happened, in one step (Words theme 2 part 2b2: "Tap Thunder Mesa to see it" did
   // not say whether it showed the town or the wave)
-  if (atWall(town)) return town.def.name + ' lost ' + (l.wave ? 'wave ' + l.wave : 'a wave') + ' again. Its waves are on hold.' + (onMap ? ' Tap ' + (town.def.short || town.def.name) + ' to see what happened.' : '');
+  if (atWall(town)) return town.def.name + ' lost ' + (l.wave ? 'wave ' + l.wave : 'a wave') + ' again. Its waves are on hold.' + tapTo;
   // the wave it went back to, so the lost wave and the label's lower wave read as one story (fix 3c item 3)
   const back = l.wave && l.back && l.back < l.wave ? ' and went back to wave ' + l.back : '';
   return town.def.name + ' lost ' + (l.wave ? 'wave ' + l.wave : 'a wave') + back + '.'
-    + (onMap ? ' Tap ' + (town.def.short || town.def.name) + ' to see what happened.' : ' Tap Map to go there.'); // one step: the map card says the rest (lostLine). Review of 2026.11.19-9: four steps in one toast
+    + (onMap ? tapTo : ' Tap Map to go there.'); // one step: the map card says the rest (lostLine). Review of 2026.11.19-9: four steps in one toast
 }
 /* The card when the boss gets through in the town in play (boss waves are gates, owner rule 2026-11-17): what
    happened, and what to do. The waves are on hold until the player taps Resume waves or Call now. */

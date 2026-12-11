@@ -695,7 +695,9 @@ export function crowdedBadges(rs) {
 /* shell: { meter, play(id) (fly into a town), back() (fly into the town in play), toast(text) } */
 export function mountMap(root, game, view, shell) {
   // a town that loses while the player is on the map holds its waves: say so here too (owner rule, 2026-11-17)
-  const offLost = game.bus.on('breach', e => { if (e.held && !game.catching && game.towns[e.town] && shell.toast) shell.toast(lostToast(game.towns[e.town], false, game, true), 6000); });
+  // a tap on the toast opens the town's card, which says what happened (fix 3g item 2: an open card can cover its label),
+  // and its words follow the card opened or closed while it shows
+  const offLost = game.bus.on('breach', e => { if (e.held && !game.catching && game.towns[e.town] && shell.toast) shell.toast(lostToast(game.towns[e.town], false, game, true, openId), 6000, { onTap: () => openSite(e.town), words: () => lostToast(game.towns[e.town], false, game, true, openId) }); });
   const offDone = game.bus.on('contract:done', e => { if (!game.catching && shell.toast) shell.toast(contractDone(e), 5000); });
   const offMiss = game.bus.on('contract:miss', e => { if (!game.catching && shell.toast) shell.toast(contractMissed(e), 5000); });
   // news on a town's shares (Market depth part 3b)
@@ -760,6 +762,9 @@ export function mountMap(root, game, view, shell) {
     // a second tap on the same open town flies in
     if (lastTap.id === id && now - lastTap.t < 450 && game.towns[id]) { lastTap.id = null; shell.play(id); return; }
     lastTap = { id, t: now };
+    // another place's card starts at its top, never at the last card's scroll (fix 3g's read: a tap on a loss toast over
+    // the Capital's scrolled Laws card opened Thunder Mesa's card with its loss line above the fold)
+    if (openId !== id) card.scrollTop = 0;
     openId = id; card.hidden = false; card.dataset.site = id; paintCard();
     view.select(id === 'income' ? null : id); acc = 1;
   }
