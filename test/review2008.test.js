@@ -44,9 +44,9 @@ test('the bonus is named, the path price comes first, and the foreman says what 
 
 test('one name for one thing: the town\'s boss on Keep trying, Build and Upgrade at the Capital, no group names', () => {
   const sheets = read('src/ui/sheets.js'), cap = read('src/ui/capital.js'), play = read('src/ui/play.js');
-  assert.ok(sheets.includes("'Fight the ' + bossName(town) + ' again'"));
+  assert.ok(sheets.includes("add('retry', RETRY_NAME,")); // one name for both losses it covers (fix 3i item 4)
   const ex = EXPLAINERS.find(e => e.id === 'retry');
-  assert.equal(ex.say({ boss: 'war wagon' }).startsWith('Tap Auto and turn on Fight the war wagon again.'), true);
+  assert.equal(ex.say({ boss: 'war wagon' }).startsWith('Tap Auto and turn on Try lost waves again.'), true);
   // Build and Upgrade for the Capital's buildings; Buy only for a share (Market depth part 3a), never on a building row
   const inst = cap.slice(cap.indexOf('function institutions('), cap.indexOf('function capitalSheet('));
   assert.doesNotMatch(inst.slice(0, inst.indexOf('function sharesList(')), /'Buy'/);

@@ -135,8 +135,8 @@ test('the words while it plays a wave again', () => {
   run(g, 4 * 60);
   assert.equal(breaches(ev).length, 1);
   // the town dropped below wave 9, so the line never names a wave the bar does not show (review of 2026.11.23-6)
-  assert.match(toastLine, /It tries again after a tower is built or upgraded\.$/); // no wave number (review of 2026.11.23-7)
-  assert.equal(card.lines[1], 'The war wagon comes back after a tower is built or upgraded.');
+  assert.match(toastLine, /It tries again after 1 tower upgrade\.$/); // no wave number (review of 2026.11.23-7)
+  assert.equal(card.lines[1], 'It tries wave 10 again after 1 tower upgrade.'); // the wave lost, as Auto's box names it (fix 3i)
   assert.equal(retryState(g, G), 'again', 'Auto-towers will raise one');
   assert.equal(siteInfo(g, 'gulch').alert, 'retry', 'no call for the player: it is handling it');
 });
@@ -223,7 +223,7 @@ test('On, a vault that fell on a plain wave while away plays the wave before it 
   // clarity fix 8av item 5: no sentence in this state, a stat box with the wave and when
   assert.equal(retryLine(g, G), null);
   const { retryStat } = await import('../src/ui/lost.js');
-  assert.deepEqual(retryStat(g, G), { label: 'Back from wave 14', value: 'Build or upgrade a tower', sub: 'Then it tries wave 14 again' });
+  assert.deepEqual(retryStat(g, G), { label: 'Back from wave 14', value: '0 / 1 tower upgrade', sub: 'Then it tries wave 14 again' });
   G.towers[0].level++;
   assert.equal(retryStat(g, G), null, 'only while it plays back up');
 });
@@ -236,18 +236,18 @@ test('at its wall every line counts the 8 tower upgrades the try waits for (Eval
   setAuto(g, G, 'retry', true); setAuto(g, G, 'towers', true);
   autoOf(g, G).wait = 1e9;
   fall(g, G, 'vault'); g.step(.25);
-  assert.equal(retryWaitWords(g, G), 'a tower is built or upgraded', 'a first loss waits for one level or one new tower');
+  assert.equal(retryWaitWords(g, G), '1 tower upgrade', 'a first loss waits for one level or one new tower');
   G.wave = 14; fall(g, G, 'vault');
   // at the loss itself, before the try is set up
   assert.equal(lostToast(G, false, g), 'The vault in Copper Gulch fell. It tries again after 8 tower upgrades.');
-  assert.equal(lostCard(G, g).lines[1], 'The war wagon comes back after 8 tower upgrades.');
+  assert.equal(lostCard(G, g).lines[1], 'It tries wave 14 again after 8 tower upgrades.'); // a fallen vault on a plain wave brings no boss back (fix 3i)
   g.step(.25);
   assert.equal(retryState(g, G), 'again');
   assert.equal(retryWaitWords(g, G), '8 tower upgrades');
-  assert.deepEqual(retryStat(g, G), { label: 'Back from wave 14', value: '0 / 8 upgrades', sub: 'Then it tries wave 14 again' });
+  assert.deepEqual(retryStat(g, G), { label: 'Back from wave 14', value: '0 / 8 tower upgrades', sub: 'Then it tries wave 14 again' });
   G.towers[0].level += 3;
   assert.equal(retryWaitWords(g, G), '5 more tower upgrades');
-  assert.equal(retryStat(g, G).value, '3 / 8 upgrades');
+  assert.equal(retryStat(g, G).value, '3 / 8 tower upgrades');
   setAuto(g, G, 'towers', false);
   assert.equal(retryLine(g, G), 'Play Copper Gulch and make 5 more tower upgrades. Then it fights wave 14 again.');
 });

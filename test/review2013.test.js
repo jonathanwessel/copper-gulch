@@ -41,12 +41,13 @@ test('the words the review flagged', () => {
   const sheets = read('src/ui/sheets.js'), play = read('src/ui/play.js');
   // the Keep trying the boss line gives its reason (since 2026.11.22-2 the town plays a wave again instead of holding)
   // since fix 3f the wait is counted (a tower goes up a level, or at its wall 8 tower upgrades), from lost.js's waitWords
-  assert.ok(sheets.includes("'Tries again after ' + retryWaitWords(game, town)") && read('src/ui/lost.js').includes("'a tower is built or upgraded'") && sheets.includes("'Tries again once Auto-towers can upgrade'"));
+  // since fix 3i the line is the map card's box, the lost wave and the count in its one form (upsCount)
+  assert.ok(sheets.includes("'Back from wave ' + bw + ' · ' + upsCount(") && sheets.includes("'Tries again once Auto-towers can upgrade'"));
   assert.ok(!sheets.includes("'On hold for now'"));
   assert.ok(sheets.includes("plural(d, 'deed') + ' · '"), '"2 deeds · 50% more coins"');
   assert.ok(!play.includes("'Either path'"));
   assert.ok(play.includes("{ kind: 'tomap' }") && read('src/main.js').includes("dropToasts('tomap')"));
-  for (const s of ['Won last time', '2 upgrades', 'Tries again after a tower is built or upgraded', 'Tries again once Auto-towers can upgrade', '2 deeds · 50% more coins']) assert.deepEqual(textIssues(s), [], s);
+  for (const s of ['Won last time', '2 upgrades', 'Back from wave 20 · 0 / 1 tower upgrade', 'Tries again once Auto-towers can upgrade', '2 deeds · 50% more coins']) assert.deepEqual(textIssues(s), [], s);
 });
 
 test('chips, Best against and landscape cards keep one layout', () => {

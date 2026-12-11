@@ -831,7 +831,9 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     // a boss fight here: no goal that sends you away
     const now = (boss && sendsAway(g0)) || (goCard && sendsAway(g0)) || lostUp || stale ? null : g0;
     if (doneFor > 0) { doneFor -= dt; if (doneFor > 0) return; goal.classList.remove('done'); setText(goalTag, 'Goal'); if (!now) goal.hidden = true; } // nothing next: the finished goal's words go too
-    if ((now && now.id) === goalId) return;
+    // a step that keeps its id but not its words is painted again: RESUME_LOST and RESUME_WALL are both 'resume', and the
+    // strip kept the wall's "0 / 8" after a first loss (the read of Evaluation 3 fix 3i, retry-tip)
+    if ((now && now.id) === goalId) { if (now && goalCur && now !== goalCur && now.text !== goalCur.text) { goalCur = now; setGoal(goalWordsOf(now)); } return; }
     if (goalId && sh.done[goalId]) {
       doneFor = 1.4; goalHold.hidden = true; goal.classList.add('done'); setText(goalTag, 'Done'); if (goalCur) setGoal(doneWords(game, town, goalCur)); goalId = null; goalCur = null;
       // only with no next goal at all (reviews of 2026.11.23-6 and -7: beside "Reach wave 30 in Iron Ridge" and the Capital's first building)

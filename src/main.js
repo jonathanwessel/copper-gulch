@@ -18,6 +18,8 @@ import { startGamepad } from './ui/gamepad.js';
 initInstall();
 // calm motion (src/render/motion.js): the page wears html.calm while it is on
 paintMotion();
+// and again when the device's own setting changes, while no pick is made in the Menu (fix 3i item 6)
+try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', paintMotion); } catch (e) { /* an old browser */ }
 // music and sound (src/audio/): made on the first tap or key, silent while the app is hidden
 const audio = createAudio();
 for (const ev of ['pointerdown', 'keydown', 'touchend']) document.addEventListener(ev, () => audio.start(), { capture: true, passive: true });

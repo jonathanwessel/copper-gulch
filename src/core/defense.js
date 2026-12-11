@@ -151,8 +151,15 @@ export function buildTower(game, town, spot, kind) {
   if (!canPay(town, c)) return false;
   pay(town, c);
   town.towers.push({ spot, kind, level: 1, path: null, fork: null, cd: 0, spent: c.coins, pulses: 0 });
+  countLostUp(town);
   game.bus.emit('tower:build', { town: town.id, spot, kind });
   return true;
+}
+/* A town held after a loss counts the towers built and upgraded since (town.lost.ups): the strip's "0 / 1 tower
+   upgrade" after a first loss and "0 / 8 tower upgrades" at its wall. A new tower counts as one, as it does for Auto's
+   try (towerPower in src/core/automation.js) and the strip's "Build or upgrade a tower" (Evaluation 3 fix 3i). */
+function countLostUp(town) {
+  if (town.lost && town.waves && town.waves.hold && town.waves.autoHold) town.lost.ups = (town.lost.ups || 0) + 1;
 }
 /* Raise a tower one level. Reaching PATH_LEVEL needs a path ('a' or 'b'), and reaching FORK_LEVEL, for a kind with a
    second fork, needs a fork ('a' or 'b', passed the same way). */
@@ -165,8 +172,8 @@ export function upgradeTower(game, town, spot, path) {
   if (!canPay(town, c)) return false;
   const fork = forkNext(t);
   pay(town, c);
-  // the upgrades made at the wall since the town held (RESUME_WALL's count in src/core/goals.js)
-  if (atWall(town)) town.lost.ups = (town.lost.ups || 0) + 1;
+  // the upgrades made since the town held after a loss (RESUME_LOST's and RESUME_WALL's count in src/core/goals.js)
+  countLostUp(town);
   t.level++; t.spent += c.coins;
   if (t.level === PATH_LEVEL) t.path = path;
   if (fork) t.fork = path;

@@ -15,19 +15,19 @@ const town = (lost, extra = {}) => ({ def: { name: 'Copper Gulch', short: 'Coppe
 const wall = lost => town({ n: 2, ...lost }, { waves: { hold: true, autoHold: true } });
 
 test('a first loss says build or upgrade on the strip, the map card and Auto, as both count', () => {
-  assert.equal(RESUME_LOST.text, 'Build or upgrade towers, then tap Resume waves');
+  assert.equal(RESUME_LOST.text, 'Build or upgrade a tower, then tap Resume waves');
   assert.ok(RESUME_LOST.text.length <= 48, 'fits the strip');
-  assert.match(lostLine(town({ why: 'boss', wave: 20, back: 18 })), /build or upgrade towers, then tap Resume waves\.$/);
+  assert.match(lostLine(town({ why: 'boss', wave: 20, back: 18 })), /build or upgrade a tower, then tap Resume waves\.$/);
   // Auto's wait after a first loss, and the strip in the same game
   const g = newGame('fix3h', 'gulch'), t = g.town;
   t.wave = 12; t.bestWave = 12; t.waves.phase = 'wave'; fall(g, t, 'boss');
   assert.equal(goalNow(g).text, RESUME_LOST.text);
-  assert.equal(retryWaitWords(g, t), 'a tower is built or upgraded');
+  assert.equal(retryWaitWords(g, t), '1 tower upgrade');
 });
 
 test('every loss line names the wave lost beside the wave it went back to', () => {
-  assert.equal(lostLine(town({ why: 'boss', wave: 20, back: 18 })), 'The war wagon got through on wave 20. Back to wave 18. Tap Play Copper Gulch, build or upgrade towers, then tap Resume waves.');
-  assert.equal(lostLine(town({ why: 'vault', wave: 20, back: 18 })), 'The vault fell on wave 20 and was rebuilt. Back to wave 18. Tap Play Copper Gulch, build or upgrade towers, then tap Resume waves.');
+  assert.equal(lostLine(town({ why: 'boss', wave: 20, back: 18 })), 'The war wagon got through on wave 20. That loses the wave, even with hits left. Back to wave 18. Tap Play Copper Gulch, build or upgrade a tower, then tap Resume waves.');
+  assert.equal(lostLine(town({ why: 'vault', wave: 20, back: 18 })), 'The vault fell on wave 20 and was rebuilt. Back to wave 18. Tap Play Copper Gulch, build or upgrade a tower, then tap Resume waves.');
 });
 
 test('the wall says the losses in a row that make it ask for 8 upgrades', () => {

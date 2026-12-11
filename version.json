@@ -1,4 +1,4 @@
 {
-  "version": "2026.12.10-12",
-  "notes": "A message that comes while a tap message shows now comes first"
+  "version": "2026.12.11-1",
+  "notes": "After a lost wave the goal bar counts tower upgrades"
 }

@@ -37,13 +37,14 @@ import { legacyState, pickLegacy, legacyDeedsPick, legacyPickDeeds, foundExample
 import { capitalNext, canFoundCapital } from '../core/capital.js';
 import { held, sellPrice } from '../core/stocks.js';
 import { LOCKED_WORD } from './state.js';
-import { autoOpen, autoOf, setAuto, retryState, towerBlock, towerEvery, nextTowerUp, nextResearch, foremenOf, foremenWorking, setForemen } from '../core/automation.js';
+import { autoOpen, autoOf, setAuto, retryState, retryUps, towerBlock, towerEvery, nextTowerUp, nextResearch, foremenOf, foremenWorking, setForemen } from '../core/automation.js';
 import { PATH_LEVEL, TOWERS } from '../data/towers.js';
 import { INSTITUTION, INSTITUTIONS } from '../data/institutions.js';
-import { AUTO } from '../data/automation.js';
+import { AUTO, RETRY_NAME } from '../data/automation.js';
 import { ARMS } from '../data/arms.js';
 import { armsBlock, armsLoss, callToArms, militia, armsWait } from '../core/arms.js';
-import { bossName, retryWaitWords } from './lost.js';
+import { upsCount } from '../core/goals.js';
+import { bossName } from './lost.js';
 const upFirst = s => s[0].toUpperCase() + s.slice(1);
 import { ordersOf, takeOrder, giveUpOrder } from '../core/orders.js';
 import { ORDERS } from '../data/orders.js';
@@ -606,7 +607,8 @@ export function autoSheet(game, town, openResearch = null) {
     };
     add('foremen', 'Foremen', 'Upgrades buildings in this town that have a foreman.').sw.addEventListener('click', () => { setForemen(town, !foremenWorking(town)); paint(); });
     add('towers', 'Auto-towers', 'Upgrades one tower in this town every few minutes.').sw.addEventListener('click', () => { setAuto(game, town, 'towers', !autoOf(game, town).towers); paint(); });
-    add('retry', 'Fight the ' + bossName(town) + ' again', 'After a loss, this town keeps playing and tries again by itself.').sw.addEventListener('click', () => { setAuto(game, town, 'retry', !autoOf(game, town).retry); paint(); });
+    // Evaluation 3 fix 3i item 4: "Fight the war wagon again" also covers a fallen vault, so the name says lost waves
+    add('retry', RETRY_NAME, 'After the ' + bossName(town) + ' gets through or the vault falls, this town keeps playing and tries again by itself.').sw.addEventListener('click', () => { setAuto(game, town, 'retry', !autoOf(game, town).retry); paint(); });
     add('research', 'Auto-research', 'Starts the next research in this town by itself.').sw.addEventListener('click', () => { setAuto(game, town, 'research', !autoOf(game, town).research); paint(); });
     // Call to arms by Auto: only at a boss or a low vault, with its own switch (owner idea, 2026-11-20)
     add('arms', ARMS_NAME, "Calls this town's workers out when the boss is on the road or the vault is low.").sw.addEventListener('click', () => { setAuto(game, town, 'arms', !autoOf(game, town).arms); paint(); });
@@ -635,7 +637,9 @@ export function autoSheet(game, town, openResearch = null) {
       const rs = retryState(game, town), bw = a.boss ? a.boss.wave : 0;
       const yLine = !autoOpen(game, 'retry') ? 'Build the ' + INSTITUTION[AUTO.opens.retry].name + ' at the Capital first.'
         : !a.retry ? ''
-        : rs === 'again' ? 'Tries again after ' + retryWaitWords(game, town) // the reason (review of 2026.11.20-13: "On hold for now" gave none); at its wall the strip's count (fix 3f)
+        // the reason (review of 2026.11.20-13: "On hold for now" gave none), as the map card's box says it, the lost wave
+        // and the strip's count in its one form (Evaluation 3 fix 3i item 1)
+        : rs === 'again' ? 'Back from wave ' + bw + ' · ' + upsCount(...retryUps(game, town))
         : rs === 'stuck' ? (a.towers ? 'Tries again once Auto-towers can upgrade' : 'Turn on Auto-towers, or upgrade a tower yourself')
         : rs === 'climb' ? 'Trying wave ' + bw + ' again' + (a.boss.tries > 1 ? ' · try ' + a.boss.tries : '')
         : 'Ready if a boss gets through';

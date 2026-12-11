@@ -28,7 +28,7 @@ test('one name for each place and one phrase for the boss retry', () => {
   assert.equal(TOWNS.drycreek.name, TOWNS.drycreek.short);
   assert.equal(CAPITAL.name, 'Capital');
   const sheets = read('src/ui/sheets.js'), lost = read('src/ui/lost.js'), map = read('src/ui/map.js');
-  assert.ok(sheets.includes("'Fight the ' + bossName(town) + ' again'"));
+  assert.ok(sheets.includes("add('retry', RETRY_NAME,")); // fix 3i item 4
   assert.ok(!sheets.includes('Keep trying') && !sheets.includes('Starts the waves again'));
   assert.ok(stateWord({ state: 'hold', needs: true }) === 'On hold');
   const ex = EXPLAINERS.find(e => e.id === 'retry' || e.title === 'Try again');

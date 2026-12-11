@@ -52,7 +52,10 @@ export async function leanCheck(page) {
     await until(() => !bar.hidden, 2500); const calmAnim = getComputedStyle(bar).animationName;
     await wait(1500); const still = v.leanState().leans === n1;
     ws.foes = ws.foes.filter(f => !mine.includes(f)); M.setMotion(null); v.rig.reset(); await wait(400);
-    return { early, started, leans: n1 - n0, most: +most.toFixed(2), closer, back: +back.toFixed(1), ended, barIn, second, off, jump: +jump.toFixed(1), held: +held.toFixed(3), stays, calmClass, calmAnim, still, calmAfter: document.documentElement.classList.contains('calm') };
+    // with no pick the page follows the device: calm after only where the device asks for reduced motion (fix 3i item 6:
+    // the test machine began to ask, and the page's own media rule had kept the slide off after Full was picked)
+    const device = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return { early, started, leans: n1 - n0, most: +most.toFixed(2), closer, back: +back.toFixed(1), ended, barIn, second, off, jump: +jump.toFixed(1), held: +held.toFixed(3), stays, calmClass, calmAnim, still, device, calmAfter: document.documentElement.classList.contains('calm') !== device };
   });
   if (lean.early || !lean.started || lean.most < .95 || !lean.closer || !lean.ended || lean.back > 2) out.push('the boss entrance lean (start, reach, closer, end, back where it was): ' + JSON.stringify(lean));
   if (!lean.barIn || !lean.barIn.enter || lean.barIn.anim !== 'bossIn') out.push('the boss bar did not slide in: ' + JSON.stringify(lean.barIn));

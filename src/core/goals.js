@@ -77,7 +77,9 @@ export const RESUME = { id: 'resume', text: 'Tap Resume waves', resume: true, at
 /* After a loss the lost card says to build more towers first (review of 2026.11.19-1), so the strip says the same.
    Fix 3h item 1: "build more towers" here beside Auto's "Upgrade a tower" read as two rules for one loss, and both a new
    tower and an upgrade count for Auto's try (towerPower) and for the newcomer bot here (LOST_BUYS), so both say both. */
-export const RESUME_LOST = { ...RESUME, text: 'Build or upgrade towers, then tap Resume waves' };
+/* Evaluation 3 fix 3i item 1: Auto's "Build or upgrade a tower" counted one while this step had no count, so both now
+   count in one form (upsCount): "0 / 1 tower upgrade" here, "0 / 8 tower upgrades" at the wall. */
+export const RESUME_LOST = { ...RESUME, text: 'Build or upgrade a tower, then tap Resume waves', meter: g2 => [lostUpsDone(g2.town, 1), 1], post: ' tower upgrade' };
 /* A won outpost's button reads Resume raids (holdWords in src/ui/state.js, clarity fix 8an); the same step for the bots. */
 export const RESUME_RAIDS = { ...RESUME, text: 'Tap Resume raids' };
 /* A town at its wall (atWall in src/core/defense.js: it lost twice with no new best wave between) asks for upgrades:
@@ -89,7 +91,12 @@ export const WALL_UPS = 8;
 /* The upgrades made at a town's wall so far, 0 to WALL_UPS: one count for the strip's meter, the map label's word and the
    card's line (theme 3a: the label said On hold while the strip counted 0 / 8). */
 export const wallUpsDone = t => Math.min(WALL_UPS, (t && t.lost && t.lost.ups) || 0);
-export const RESUME_WALL = { ...RESUME, wall: true, text: 'Tap towers and upgrade them, then tap Resume waves', at: c => c.wallUps() < WALL_UPS && c.cheapUp() != null ? { tower: c.cheapUp() } : { el: '#holdWaves' }, meter: g2 => [wallUpsDone(g2.town), WALL_UPS], post: ' upgrades' };
+/* The tower upgrades made since a held loss, up to need (a new tower counts as one, src/core/defense.js), and the one
+   form every count of them takes, on the strip, Auto's card and Auto's line (Evaluation 3 fix 3i items 1 and 2: Auto's
+   "0 / 8 upgrades" named no towers, and its first loss counted in words where the strip had no count). */
+export const lostUpsDone = (t, need) => Math.min(need, (t && t.lost && t.lost.ups) || 0);
+export const upsCount = (done, need) => Math.min(done, need) + ' / ' + need + (need === 1 ? ' tower upgrade' : ' tower upgrades');
+export const RESUME_WALL = { ...RESUME, wall: true, text: 'Tap towers and upgrade them, then tap Resume waves', at: c => c.wallUps() < WALL_UPS && c.cheapUp() != null ? { tower: c.cheapUp() } : { el: '#holdWaves' }, meter: g2 => [wallUpsDone(g2.town), WALL_UPS], post: ' tower upgrades' };
 const goResume = id => {
   const name = (TOWNS[id] && TOWNS[id].name) || id;
   return { id: 'resume-' + id, away: true, text: 'Tap Map, ' + name + ', then tap Resume waves', at: c => ({ el: c.back === id ? '#backBtn' : '#mapBtn', go: id }), done: () => false };

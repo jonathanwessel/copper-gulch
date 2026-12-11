@@ -3,6 +3,15 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.11-1',
+    lines: [
+      'After a lost wave, the goal bar counts the tower upgrades it waits for.',
+      'The Auto menu and the town card on the Map show the same count.',
+      'The Auto switch that tries a lost wave again is now called Try lost waves again.',
+      'If your phone is set to reduce motion, picking Full under Motion in the Menu now turns the moving effects back on.',
+    ],
+  },
+  {
     v: '2026.12.10-12',
     lines: [
       'A tap on a town loss message now opens that town and shows nothing else after it.',

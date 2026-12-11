@@ -107,6 +107,10 @@ export function audit() {
     if (a && frames.has(a[1]) && /transform\s*:/.test(frames.get(a[1])) && !/will-change\s*:[^;}]*transform/.test(m[2])) problems.push('index.html: ' + m[1].replace(/\/\*[\s\S]*?\*\//g, '').trim() + ' runs the endless transform ' + a[1] + ' without will-change: transform');
   }
 
+  // the device's reduce motion reaches the page only through html.calm (src/render/motion.js), so the Menu's Full can
+  // undo it: a media rule of the page's own kept every animation off after Full was picked (Evaluation 3 fix 3i item 6)
+  if (/@media[^{]*prefers-reduced-motion/.test(css)) problems.push('index.html: a prefers-reduced-motion media rule (calm motion goes through html.calm, so the Menu pick can turn it off)');
+
   // 6. release plumbing: one version everywhere, a cache list with no missing files, icons that exist
   const v1 = (read('src/version.js').match(/GAME_VERSION = '([^']+)'/) || [])[1];
   const v2 = (read('sw.js').match(/const VERSION = '([^']+)'/) || [])[1];
@@ -305,7 +309,7 @@ export function textRules(debug) {
   for (const n of NEWS) for (const l of n.lines) seen.push(['news ' + n.v, l]);
   for (const x of GOALS) seen.push(['goal ' + x.id, x.text]);
   seen.push(['goal wait', 'Wait for 5 more coins and 3 more timber, then tap a stone pad']); // goalText's other line
-  seen.push(['goal resume', 'Tap Resume waves'], ['goal resume raids', 'Tap Resume raids'], ['goal resume lost', 'Build or upgrade towers, then tap Resume waves'], ['goal resume away', 'Tap Map, Iron Ridge, then tap Resume waves']); // goalNow's held-waves steps (src/core/goals.js)
+  seen.push(['goal resume', 'Tap Resume waves'], ['goal resume raids', 'Tap Resume raids'], ['goal resume lost', 'Build or upgrade a tower, then tap Resume waves'], ['goal resume away', 'Tap Map, Iron Ridge, then tap Resume waves']); // goalNow's held-waves steps (src/core/goals.js)
   for (const [k, t] of Object.entries(TOWERS)) seen.push(['tower ' + k, t.about], ...Object.values(PATHS[k] || {}).map(q => ['path ' + q.name, q.about]));
   for (const sides of Object.values(FORKS)) seen.push(...Object.values(sides).map(q => ['fork ' + q.name, q.about]));
   for (const [k, r] of Object.entries(RESEARCH)) seen.push(['research ' + k, r.about + (r.worse ? ' ' + r.worse : '')]);

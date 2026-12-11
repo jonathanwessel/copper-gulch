@@ -435,7 +435,7 @@ const RIDGE = [
   ['map-capital', () => { CG.mapui.openSite('capital'); }],
   // fix 3h: a loss card names the wave lost beside the wave it went back to, the first loss's way back says build or
   // upgrade as Auto's does, and Hits left says Full or the most it can take (read from the drawn card, `lossCardMiss`)
-  ['map-lost', async () => { CG.mapui.openSite('gulch'); await new Promise(r => setTimeout(r, 400)); const m = lossCardMiss(/build\sor\supgrade\stowers/); if (m) window.__tipMiss = m; }],
+  ['map-lost', async () => { CG.mapui.openSite('gulch'); await new Promise(r => setTimeout(r, 400)); const m = lossCardMiss(/even\swith\shits\sleft.+build\sor\supgrade\sa\stower/); if (m) window.__tipMiss = m; }],
   // the same Gulch at its wall: it lost twice with no new best wave, so its card asks for upgrades and the label has no red
   // (theme 3a: its label counts the upgrades its waves wait for, as the strip there does; the shot fails without it)
   ['map-wall', async () => { const G = CG.game.towns.gulch; G.lost = { ...(G.lost || { wave: 20, back: 18, coins: 900 }), why: 'vault', n: 2, best: G.bestWave || 0 }; Object.assign(G.waves, { hold: true, autoHold: true }); CG.mapui.openSite('gulch'); await new Promise(r => setTimeout(r, 400)); const w = document.querySelector('#mapBadges [data-site="gulch"] .sword'), m = w && w.parentElement && w.parentElement.querySelector('[data-mark]'); if (!w || w.textContent !== 'On hold' || !m || m.dataset.mark !== 'up') window.__tipMiss = 'the wall label (' + (w ? w.textContent : 'none') + ', mark ' + (m ? m.dataset.mark : 'none') + ')'; else { const c = lossCardMiss(/losses\sin\sa\srow/); if (c) window.__tipMiss = c; } }],
@@ -458,12 +458,26 @@ const RIDGE = [
   // Automation in the Gulch (the War Office and the University stand): Auto-towers on, Auto-research off
   ['auto', async () => { for (let i = 0; i < 60 && !(CG.town && CG.game.active === 'gulch' && CG.play); i++) await new Promise(r => setTimeout(r, 100)); await new Promise(r => setTimeout(r, 1500)); const A = await import('./src/core/automation.js'); const G = CG.game.town; if (!G.towers.length) G.towers.push({ spot: 0, kind: 'crossbow', level: 3, path: null, cd: 0, spent: 0, pulses: 0 }); A.setAuto(CG.game, G, 'towers', true); CG.play.openAuto(); }],
   // Keep trying the boss on, right after the war wagon got through: the sheet says what it waits for, then the map badge
-  ['auto-retry', async () => { const A = await import('./src/core/automation.js'), G = CG.game.town; A.setAuto(CG.game, G, 'retry', true); if (!G.towers.length) G.towers.push({ spot: 0, kind: 'crossbow', level: 1, path: null, cd: 0, spent: 0, pulses: 0 }); for (const k of Object.keys(G.goods)) { G.goods[k] = Math.max(G.goods[k], 5000); G.sell[k] = false; } A.autoOf(CG.game, G).wait = 30; G.wave = 18; Object.assign(G.waves, { hold: true, autoHold: true, phase: 'break', timer: 0, queue: [], foes: [] }); G.lost = { why: 'boss', wave: 20, back: 18, coins: 900, at: G.t }; CG.play.sheets.close(); CG.play.openAuto(); }],
-  ['map-retry', async () => { CG.play.sheets.close(); CG.openMap(); for (let i = 0; i < 40 && !(CG.map && CG.map.frames > 5); i++) await new Promise(r => setTimeout(r, 100)); CG.mapui.openSite('gulch'); await new Promise(r => setTimeout(r, 400)); const m = lossCardMiss(/Build\sor\supgrade/, false); if (m) window.__tipMiss = m; }],
+  // the Try again tip card that opens by itself after a lost boss wave with Auto open (rule 49, Evaluation 3 fix 3i:
+  // its words named the switch "Try the boss again" while the switch said another name, and no shot held the card)
+  ['retry-tip', async () => {
+    const A = await import('./src/core/automation.js'), g = CG.game, G = g.town, wait = ms => new Promise(r => setTimeout(r, ms));
+    A.setAuto(g, G, 'retry', false); G.wave = 18;
+    Object.assign(G.waves, { hold: true, autoHold: true, phase: 'break', timer: 0, queue: [], foes: [] });
+    G.lost = { why: 'boss', wave: 20, back: 18, coins: 900, at: G.t };
+    CG.play.sheets.close(); CG.coach.skipAll(); delete g.shared.seen.retry; g.cardAt = null; CG.coach.wake();
+    for (let i = 0; i < 60 && CG.coach.current !== 'retry'; i++) await wait(100);
+    if (CG.coach.current !== 'retry') window.__tipMiss = 'the Try again card';
+    // a first loss here (lost.n is 1) after the wall scenes: the strip counts 1 tower upgrade, as the card says (the read of
+    // fix 3i: the strip kept the wall's 0 / 8 beside "After 1 tower upgrade", since both steps share the id resume)
+    else { await wait(400); const s = (document.querySelector('.gtext') || {}).textContent || ''; if (!/\/\s1\stower\supgrade(?!s)/.test(s)) window.__tipMiss = 'the first loss count on the strip (' + s + ')'; }
+  }],
+  ['auto-retry', async () => { CG.coach.dismiss(); const A = await import('./src/core/automation.js'), G = CG.game.town; A.setAuto(CG.game, G, 'retry', true); if (!G.towers.length) G.towers.push({ spot: 0, kind: 'crossbow', level: 1, path: null, cd: 0, spent: 0, pulses: 0 }); for (const k of Object.keys(G.goods)) { G.goods[k] = Math.max(G.goods[k], 5000); G.sell[k] = false; } A.autoOf(CG.game, G).wait = 30; G.wave = 18; Object.assign(G.waves, { hold: true, autoHold: true, phase: 'break', timer: 0, queue: [], foes: [] }); G.lost = { why: 'boss', wave: 20, back: 18, coins: 900, at: G.t }; CG.play.sheets.close(); CG.play.openAuto(); await new Promise(r => setTimeout(r, 300)); const txt = (document.querySelector('.sheet') || {}).textContent || ''; if (!/Try lost waves again/.test(txt) || !/After the war wagon gets through or the vault falls/.test(txt)) window.__tipMiss = 'the switch named for the town boss (' + txt.slice(0, 200) + ')'; }],
+  ['map-retry', async () => { CG.play.sheets.close(); CG.openMap(); for (let i = 0; i < 40 && !(CG.map && CG.map.frames > 5); i++) await new Promise(r => setTimeout(r, 100)); CG.mapui.openSite('gulch'); await new Promise(r => setTimeout(r, 400)); const m = lossCardMiss(/\d+\s\/\s1\stower\supgrade/, false); if (m) window.__tipMiss = m; }],
   // Evaluation 3 fix 3f: the same try at the Gulch's wall (its second loss in a row with no new best wave) waits for the
   // 8 tower upgrades the strip asks of a player there. Play sets the try's count from town.wall at the loss, so the
   // scene sets both, and the try's levels from now (the last scene of its run, so nothing after it reads them).
-  ['map-retry-wall', async () => { const A = await import('./src/core/automation.js'), G = CG.game.towns.gulch, a = A.autoOf(CG.game, G); G.wall = { best: G.bestWave || 0, n: 2 }; if (a.boss) Object.assign(a.boss, { tries: 2, need: 8, power: A.towerPower(G) }); CG.mapui.openSite('gulch'); await new Promise(r => setTimeout(r, 400)); const b = document.querySelector('#mapRetry'); if (!b || !/\/\s8\supgrades/.test(b.textContent)) window.__tipMiss = 'the wall count on the map card (' + (b ? b.textContent : 'no retry box') + ')'; }],
+  ['map-retry-wall', async () => { const A = await import('./src/core/automation.js'), G = CG.game.towns.gulch, a = A.autoOf(CG.game, G); G.wall = { best: G.bestWave || 0, n: 2 }; if (a.boss) Object.assign(a.boss, { tries: 2, need: 8, power: A.towerPower(G) }); CG.mapui.openSite('gulch'); await new Promise(r => setTimeout(r, 400)); const b = document.querySelector('#mapRetry'); if (!b || !/\/\s8\stower\supgrades/.test(b.textContent)) window.__tipMiss = 'the wall count on the map card (' + (b ? b.textContent : 'no retry box') + ')'; }],
 ];
 // Silver Falls: in sight on the map with its deeds rule, then founded: both entrances, the river with boats and the
 // bridges, the power card, the ironclad steamer, and Sandy Bend

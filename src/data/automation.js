@@ -5,6 +5,9 @@
    towerEvery: seconds between two Auto-towers upgrades in one town
    faster:     each War Office upgrade bought makes that wait this many times as long
    opens:      the institution that opens each one at the Capital (Keep trying the boss comes with Auto-towers) */
+/* The switch that tries a lost wave again, named for both losses it covers, a boss that got through and a fallen vault
+   (Evaluation 3 fix 3i item 4: "Fight the war wagon again" also ran after a vault fell). Its tip card says the same name. */
+export const RETRY_NAME = 'Try lost waves again';
 export const AUTO = {
   share: .5,
   towerEvery: 180,

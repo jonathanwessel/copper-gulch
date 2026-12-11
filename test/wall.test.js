@@ -182,13 +182,13 @@ test('at its wall the strip counts the upgrades made there', () => {
   lose(g, 31); setHold(g, t, false); lose(g, 31);
   g.go('gulch');
   assert.equal(goalNow(g), RESUME_WALL);
-  assert.equal(meterWords(RESUME_WALL, g), '0 / ' + WALL_UPS + ' upgrades');
+  assert.equal(meterWords(RESUME_WALL, g), '0 / ' + WALL_UPS + ' tower upgrades');
   g.shared.purse.coins = 1e9;
   const spot = t.towers[0].spot;
   for (let i = 0; i < WALL_UPS + 2; i++) assert.ok(upgradeTower(g, t, spot, 'a'));
-  assert.equal(meterWords(RESUME_WALL, g), WALL_UPS + ' / ' + WALL_UPS + ' upgrades', 'the count stops at its mark');
+  assert.equal(meterWords(RESUME_WALL, g), WALL_UPS + ' / ' + WALL_UPS + ' tower upgrades', 'the count stops at its mark');
   setHold(g, t, false); lose(g, 31);
-  assert.equal(meterWords(RESUME_WALL, g), '0 / ' + WALL_UPS + ' upgrades', 'a new loss counts again');
+  assert.equal(meterWords(RESUME_WALL, g), '0 / ' + WALL_UPS + ' tower upgrades', 'a new loss counts again');
 });
 
 test('at its wall the spotlight is on a tower until the upgrades are made, then on Resume waves (fresh-eyes read of 2026.11.25-5)', async () => {
@@ -219,7 +219,7 @@ test('the trip is ready once the purse pays for the 5 cheapest upgrades, and the
   g.shared.purse.coins = five - 1;
   assert.notEqual(goalNow(g).id, 'wall:gulch');
   g.shared.purse.coins = five; g.go('gulch');
-  assert.equal(meterWords(RESUME_WALL, g), '0 / ' + WALL_UPS + ' upgrades');
+  assert.equal(meterWords(RESUME_WALL, g), '0 / ' + WALL_UPS + ' tower upgrades');
 });
 
 // theme 3a (8bc item 6): a town at its wall said On hold in gray, the word a loss says in red; its label now counts the

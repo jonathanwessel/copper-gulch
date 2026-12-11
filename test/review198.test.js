@@ -45,7 +45,7 @@ test('every institution says how much it gives in amounts a player can check', (
 
 test('the map line after a loss says what happened and the wave it went back to', () => {
   const town = { def: { name: 'Copper Gulch', short: 'Copper Gulch', boss: 'wagon' }, lost: { why: 'boss' } };
-  assert.match(lostLine(town), /got through. Tap Play .+, build or upgrade towers, then tap Resume waves./); // the Play button under it names the town (2026.11.20-18)
+  assert.match(lostLine(town), /got through. That loses the wave, even with hits left. Tap Play .+, build or upgrade a tower, then tap Resume waves./); // the Play button under it names the town (2026.11.20-18)
   assert.match(lostLine({ ...town, lost: { why: 'vault' } }), /^The vault fell and was rebuilt\./);
   // fix 3h item 3: the wave lost is named beside the wave it went back to
   assert.match(lostLine({ ...town, lost: { why: 'vault', wave: 20, back: 18 } }), /^The vault fell on wave 20 and was rebuilt\. Back to wave 18\./);
