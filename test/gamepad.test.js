@@ -58,3 +58,14 @@ test('a push picks the nearest thing that way, and a thing far off the push coun
   assert.equal(nearest({ x: 0, y: 0 }, pts).id, 'behind');
   assert.equal(nearest(at, []), null);
 });
+
+test('the A hint by a lit button names what it does, from the button itself (Controller hints part 2 item 3)', async () => {
+  const { keyWord } = await import('../src/ui/gamepad.js');
+  const b = (text, label = '') => ({ textContent: text, getAttribute: k => (k === 'aria-label' ? label : null) });
+  assert.equal(keyWord(b('Menu')), 'Menu');
+  assert.equal(keyWord(b('  Hold\n waves ')), 'Hold waves');
+  assert.equal(keyWord(b('', 'Read aloud')), 'Read aloud');
+  assert.equal(keyWord(b('Pick the Lumber Camp and upgrade it to level 3')), 'Press');
+  assert.equal(keyWord(b('20+0/s')), 'Press');
+  assert.equal(keyWord(null), 'Press');
+});

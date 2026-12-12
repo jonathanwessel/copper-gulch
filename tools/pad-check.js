@@ -47,6 +47,24 @@ export async function padCheck(page) {
       const h = hn.getBoundingClientRect(), b = bx.getBoundingClientRect();
       res.hint = { text: (hn.textContent || '').replace(/\s+/g, ' ').trim(), dx: Math.round((h.left + h.right) / 2 - (b.left + b.right) / 2), gapBelow: Math.round(h.top - b.bottom), gapAbove: Math.round(b.top - h.bottom), whole: h.left >= 0 && h.top >= 0 && h.right <= innerWidth && h.bottom <= innerHeight };
     } else res.hint = null;
+    // 1d. the controller's tip card (Controller hints part 2): its spotlight is the box's own square (item 4: it sat half
+    // a box above the box), its keys are drawn as keys (item 2), the button A presses wears the A key and no hint stands
+    // under the box beside it (item 1), and A closes it. The coach's seen marks and its sleep are put back after.
+    {
+      const seen = CG.game.shared.seen, had = new Set(Object.keys(seen)), slept = CG.coach.asleep;
+      CG.coach.skipAll(); delete seen.gamepad; CG.game.cardAt = null; CG.coach.wake();
+      for (let i = 0; i < 80 && CG.coach.current !== 'gamepad'; i++) await wait(100);
+      await wait(600); await frames(3);
+      const card = document.querySelector('.coachcard'), hole = document.querySelector('#coach .hole'), bx2 = boxEl(), ak = document.querySelector('.akey');
+      const rr = n => { if (!n || n.hidden || !n.getClientRects().length) return null; const b = n.getBoundingClientRect(); return { x: Math.round((b.left + b.right) / 2), y: Math.round((b.top + b.bottom) / 2), w: Math.round(b.width), h: Math.round(b.height) }; };
+      res.tip = { shown: CG.coach.current === 'gamepad', keys: card ? card.querySelectorAll('p .key').length : 0, akey: ak ? ak.id || ak.textContent.trim() : null, akeyIn: !!(ak && card && card.contains(ak)), hint: [...document.querySelectorAll('.padhint')].some(n => !n.hidden), hole: rr(hole), box: rr(bx2) };
+      await press(0); await wait(200);
+      res.tip.closedByA = CG.coach.current !== 'gamepad';
+      if (CG.coach.current) CG.coach.dismiss();
+      for (const k of Object.keys(seen)) if (!had.has(k)) delete seen[k];
+      if (slept) CG.coach.wake(false);
+      await frames(3);
+    }
     // 2. pushes move it the way pushed (right, else left, down or up: a thing at the screen's edge has nothing past it)
     res.moved = null;
     for (const [i, dx, dy] of [[15, 1, 0], [14, -1, 0], [13, 0, 1], [12, 0, -1]]) {
@@ -61,8 +79,18 @@ export async function padCheck(page) {
     await press(13); await wait(100);
     const f = document.activeElement, cs = f && getComputedStyle(f);
     res.focus = { notClose: !!(f && !/^(Close|Got it)$/.test((f.textContent || '').trim())), inCard: !!(f && (card.contains(f) || (document.getElementById('sheet') || document.body).contains(f)) && f !== document.body), tag: f && f.tagName, text: f && (f.textContent || '').trim().slice(0, 30), ring: cs ? cs.outlineStyle + ' ' + cs.outlineWidth : '' };
+    // 4b. the card is drawn again as goods come in (a stone pad's Build buttons show have / need): the focus stays on a
+    // button of the card (Controller hints part 2: it fell to the page one run in three, and nothing was lit)
+    {
+      // goods and the purse both move, since a building's card draws again on what it can pay, not on every count
+      // (smoke's box opens a building, the standalone run a stone pad); the coins go back after
+      const old = card.firstChild, tw = CG.game.town, coins = tw.coins; for (const g of Object.keys(tw.goods)) tw.goods[g] = (tw.goods[g] || 0) + 7;
+      tw.coins = 0; await wait(400); await frames(3);
+      const f2 = document.activeElement; res.focus.redrawn = !!old && !old.isConnected; res.focus.kept = !!(f2 && f2 !== document.body && card.contains(f2));
+      tw.coins = coins; await frames(3);
+    }
     await press(1); await wait(250);
-    res.closed = card.hidden && !CG.play.current() && !CG.play.sheets.current;
+    res.closed =card.hidden && !CG.play.current() && !CG.play.sheets.current;
     // 5. the right stick pans and the right trigger zooms in, while nothing covers the town
     const rig = CG.town.rig, c0 = { x: rig.c.x, z: rig.c.z, dist: rig.c.dist };
     pad.axes[2] = 1; await wait(400); pad.axes[2] = 0; await frames(2);
@@ -88,8 +116,11 @@ export async function padCheck(page) {
         const cs = getComputedStyle(f); ring = cs.outlineStyle + ' ' + cs.outlineWidth; boxOff = !boxAt();
         // the hint moves under (or over) the lit button and says Press (the read of the first build: nothing near Menu said A)
         await frames(2); const hn = [...document.querySelectorAll('.padhint')].find(n => !n.hidden && n.getClientRects().length);
-        if (hn) { const h = hn.getBoundingClientRect(), b = f.getBoundingClientRect(); res.rbHint = { text: (hn.textContent || '').replace(/\s+/g, ' ').trim(), over: h.right > b.left && h.left < b.right, gapBelow: Math.round(h.top - b.bottom), gapAbove: Math.round(b.top - h.bottom), whole: h.left >= 0 && h.top >= 0 && h.right <= innerWidth && h.bottom <= innerHeight, button: f.id || (f.textContent || '').trim().slice(0, 16) }; } else res.rbHint = null;
+        if (hn) { const h = hn.getBoundingClientRect(), b = f.getBoundingClientRect(); res.rbHint = { text: (hn.textContent || '').replace(/\s+/g, ' ').trim(), over: h.right > b.left && h.left < b.right, gapBelow: Math.round(h.top - b.bottom), gapAbove: Math.round(b.top - h.bottom), whole: h.left >= 0 && h.top >= 0 && h.right <= innerWidth && h.bottom <= innerHeight, button: f.id || (f.textContent || '').trim().slice(0, 16), want: (w => (w && w.length <= 12 && !/\d/.test(w) ? w : 'Press'))((f.textContent || '').replace(/\s+/g, ' ').trim()) }; } else res.rbHint = null;
       }
+      // on Menu, a button with a short word of its own, the hint says that word (Controller hints part 2 item 3: "A Press"
+      // under Menu did not name what A does), measured here off the drawn hint
+      if (f.id === 'menuBtn' && !res.menuHint) { await frames(2); const hn = [...document.querySelectorAll('.padhint')].find(n => !n.hidden && n.getClientRects().length); res.menuHint = hn ? (hn.textContent || '').replace(/\s+/g, ' ').trim() : null; }
     }
     const mb = document.getElementById('mapBtn'), mapShows = !!mb && !mb.closest('[hidden]') && mb.getClientRects().length > 0;
     res.rb = { buttons: seen.size, map: seen.has('mapBtn') || !mapShows, menu: seen.has('menuBtn'), ring, boxOff, inLayer };
@@ -113,10 +144,20 @@ export async function padCheck(page) {
   else if (!r.first.goalOn && r.first.ring && r.first.key !== r.first.ring) out.push('the box did not start on the pad the goal ring lies on ' + JSON.stringify(r.first));
   const near = h => h && Math.abs(h.dx) <= 3 && ((h.gapBelow >= 0 && h.gapBelow <= 12) || (h.gapAbove >= 0 && h.gapAbove <= 12));
   if (!r.hint || !/^A Open$/.test(r.hint.text) || !near(r.hint) || !r.hint.whole) out.push('no "A Open" hint right by the box, whole on screen ' + JSON.stringify(r.hint));
+  const t = r.tip;
+  if (!t.shown) out.push('the controller tip card did not show ' + JSON.stringify(t));
+  else {
+    if (!t.hole || !t.box || Math.abs(t.hole.x - t.box.x) > 4 || Math.abs(t.hole.y - t.box.y) > 4 || Math.abs(t.hole.w - t.box.w - 12) > 6) out.push('the tip card\'s spotlight is not the box\'s own square ' + JSON.stringify(t));
+    if (t.keys < 8) out.push('the tip card does not draw its keys as keys ' + JSON.stringify(t));
+    if (t.akey !== 'coachOk' || !t.akeyIn || t.hint) out.push('under the tip card, Got it does not wear the A key, or a hint stayed by the box ' + JSON.stringify(t));
+    if (!t.closedByA) out.push('A did not press the tip card\'s Got it ' + JSON.stringify(t));
+  }
   if (!r.moved || r.moved.along <= 0) out.push('a push did not move the box the way pushed ' + JSON.stringify(r.moved));
   if (!r.opened.shown || (r.opened.want !== 'air' && r.opened.current !== r.opened.want)) out.push('A did not open the card of the thing under the box ' + JSON.stringify(r.opened));
   if (r.opened.hint) out.push('the A Open hint stayed on screen with a card open, where A presses the card\'s button');
   if (!r.focus.inCard || !r.focus.notClose || !/solid/.test(r.focus.ring) || /^0/.test(r.focus.ring.split(' ')[1] || '0')) out.push('a push did not put a ring that shows on a button of the card ' + JSON.stringify(r.focus));
+  if (r.focus.redrawn && !r.focus.kept) out.push('the focus left the card when the card was drawn again ' + JSON.stringify(r.focus));
+  if (!r.focus.redrawn) out.push('the card was not drawn again as goods came in, so the focus keep went unchecked ' + JSON.stringify(r.focus));
   if (!r.closed) out.push('B did not close the card');
   if (!(r.pan > .3)) out.push('the right stick did not pan the town (' + r.pan + ')');
   if (!(r.zoom > .3)) out.push('the right trigger did not zoom in (' + r.zoom + ')');
@@ -127,7 +168,10 @@ export async function padCheck(page) {
   if (r.rb.buttons < 4 || !r.rb.map || !r.rb.menu || r.rb.inLayer) out.push('RB did not go through the buttons on screen ' + JSON.stringify(r.rb));
   if (!/solid/.test(r.rb.ring) || !r.rb.boxOff) out.push('a button RB put the focus on has no ring, or the box stayed beside it ' + JSON.stringify(r.rb));
   const near2 = h => h && h.over && ((h.gapBelow >= 0 && h.gapBelow <= 12) || (h.gapAbove >= 0 && h.gapAbove <= 12));
-  if (!r.rbHint || !/^A Press$/.test(r.rbHint.text) || !near2(r.rbHint) || !r.rbHint.whole) out.push('no "A Press" hint right by the button RB lit, whole on screen ' + JSON.stringify(r.rbHint));
+  // the hint names the lit button's own word when it has a short one ("A Menu"), Press only for a long or empty one
+  // (Controller hints part 2 item 3), read here from the button's text, not through the game's keyWord
+  if (!r.rbHint || r.rbHint.text !== 'A ' + r.rbHint.want || !near2(r.rbHint) || !r.rbHint.whole) out.push('no hint with the lit button\'s word right by the button RB lit, whole on screen ' + JSON.stringify(r.rbHint));
+  if (r.rb.menu && r.menuHint !== 'A Menu') out.push('the hint by the lit Menu button does not say "A Menu": ' + JSON.stringify(r.menuHint));
   if (!r.rb.boxBack) out.push('a push after RB did not take the box back ' + JSON.stringify(r.rb));
   if (r.boxes !== 1) out.push('the box is not one element on the page: ' + r.boxes);
   padCheck.last = r;

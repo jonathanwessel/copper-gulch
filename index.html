@@ -127,11 +127,16 @@ html.no3d body { background: var(--bg); }
 .padcursor[hidden] { display: none; }
 /* what A does where the box stands, under its foot (src/ui/gamepad.js, Controller hints): one fixed size, moved by
    transform only, in the box's cream on a dark chip so it reads as the box's own label */
-.padhint { position: fixed; left: -32px; top: 0; width: 64px; height: 22px; box-sizing: border-box; pointer-events: none; z-index: 22; will-change: transform;
+.padhint { position: fixed; left: 0; top: 0; min-width: 64px; padding: 0 6px; height: 22px; box-sizing: border-box; pointer-events: none; z-index: 22; will-change: transform;
   display: flex; align-items: center; justify-content: center; gap: 4px; font-size: .8rem; line-height: 1; color: #fff8e6; white-space: nowrap;
   background: rgba(29, 19, 11, .88); border: 1px solid rgba(255, 248, 230, .55); }
 .padhint b { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: #fff8e6; color: #1d130b; font-size: .7rem; }
 .padhint[hidden] { display: none; }
+/* the button A presses on a tip card wears the A key, in the hint's look (src/ui/gamepad.js, Controller hints part 2) */
+.padon .coachcard .btn.akey { position: relative; padding-left: 34px; }
+.padon .coachcard .btn.akey::before { content: 'A'; position: absolute; left: 10px; top: 50%; margin-top: -8px; width: 16px; height: 16px; display: grid; place-items: center; border-radius: 50%; background: #fff8e6; color: #1d130b; font-size: .7rem; line-height: 1; font-weight: 700; }
+/* the controller card's keys (explainers.js keys), in the same look, so the card reads as a legend of the pad */
+.coachcard p .key { display: inline-block; min-width: 16px; padding: 0 4px; border-radius: 8px; background: #fff8e6; color: #1d130b; font-size: .78em; font-weight: 700; line-height: 1.3; text-align: center; }
 /* the focus a controller moves between a card's buttons: a white ring with a dark edge, on every button it can reach */
 .padon :is(button, [role="button"], input, select, a):focus { outline: 3px solid #fff8e6; outline-offset: 2px; box-shadow: 0 0 0 5px #1d130b; }
 .flycoin { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; background: var(--gold); border: 2px solid #7a5a12; box-shadow: inset -2px -2px 0 #c99a2a; will-change: transform; }

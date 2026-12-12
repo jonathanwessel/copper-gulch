@@ -472,10 +472,17 @@ export const EXPLAINERS = [
     list: true,
     // its first read: "the pad" read as the controller in the player's hands, "light the next button" as vague, and
     // "Y is Call now" as an order
-    text: 'Move the box with the D-pad or left stick.\nA opens the building or stone pad in the box.\nB closes a card.\nLB and RB pick a button on screen. A presses it.\nThe right stick moves the map.\nLT and RT zoom in and out.\nY presses Call now. Start pauses the game.',
+    // Controller hints part 2 item 2 (the read of 2026.12.12-3): "LB and RB pick a button on screen. A presses it." read
+    // two ways beside the line about A and the box, and no line said how to get back to the box. The third wording of
+    // that line, so the form changes (games/CLAUDE.md): a worked example (Menu, as the A hint by it says "A Menu"), and
+    // every key drawn as a key in the hint's look (keys, src/ui/coach.js), a legend of the pad. Its lines may run past the
+    // 260-character cap of a paragraph card: eight lines of at most 48 (tools/audit.js) take about the same room.
+    keys: ['D-pad', 'left stick', 'Right stick', 'LB', 'RB', 'LT', 'RT', 'A', 'B', 'Y', 'Start'],
+    text: 'Move the box with the D-pad or left stick.\nA opens the building or stone pad in the box.\nB closes a card.\nLB and RB go to a button, like Menu.\nThen A presses it.\nPush the D-pad or stick to go back to the box.\nRight stick moves the map. LT and RT zoom.\nY presses Call now. Start pauses the game.',
     // the thing under the box, so the map slides it clear of the card (as the box, a fixed element, the coach would light
-    // it where it stood: under the card in landscape, 2026.12.09-3's first shots)
-    when: h => h.pad, at: h => h.padAt || { el: '.padcursor' },
+    // it where it stood: under the card in landscape, 2026.12.09-3's first shots); pad: the spotlight is the box's own
+    // square (Controller hints part 2 item 4)
+    when: h => h.pad, at: h => (h.padAt ? { ...h.padAt, pad: true } : { el: '.padcursor' }),
   },
   // Legacy perks (M7, the top layer part 2b): after the Your Legacy card, while a pair waits for a pick
   {

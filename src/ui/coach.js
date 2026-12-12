@@ -32,7 +32,7 @@ import { pioneerHeld } from '../core/pioneer.js';
 import { badgeCount, firstBadgeLine, badgeDones } from '../core/badges.js';
 import { ordersOf } from '../core/orders.js';
 import { cardDue, playTime } from '../core/cards.js';
-import { padUsed, padAt, padNow } from './gamepad.js';
+import { padUsed, padAt, padNow, padBox } from './gamepad.js';
 import { forInput } from './input-words.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -167,7 +167,18 @@ export function startCoach({ game, town, root, locate = () => null, pause = () =
 
   // a two-word name (Cold Snap, Frost Lens, Iron Ridge) never breaks across two lines (review of 2026.11.24-2)
   const keepNames = s => String(s).replace(/\b([A-Z][a-z]+) (?=[A-Z][a-z]+\b)/g, '$1' + String.fromCharCode(160));
-  const words2 = () => { if (!cur) return; const pad = padNow(); title.textContent = forInput(cur.title, pad); text.textContent = keepNames(forInput(cur.text, pad)); };
+  const words2 = () => {
+    if (!cur) return; const pad = padNow(); title.textContent = forInput(cur.title, pad);
+    const s = keepNames(forInput(cur.text, pad));
+    // a card that names a controller's keys (keys: [...]) draws each as a key in the A hint's look, so the card reads as
+    // a legend of the pad (Controller hints part 2 item 2: the lines alone read two ways after three wordings); the
+    // text stays the same, so the voice reads it as before
+    if (!cur.e.keys) { text.textContent = s; return; }
+    const re = new RegExp('\\b(' + cur.e.keys.map(k => k.replace(/[-]/g, '[-]')).join('|') + ')\\b', 'g');
+    text.textContent = ''; let at = 0;
+    for (const m of s.matchAll(re)) { if (m.index > at) text.append(s.slice(at, m.index)); text.append(el('span', 'key', m[0])); at = m.index + m[0].length; }
+    if (at < s.length) text.append(s.slice(at));
+  };
   addEventListener('cginput', words2);
   function show(e) {
     // head: a title that names the thing on screen in this town (clarity fix 8i: "The boss bar" named a word no other screen used)
@@ -228,6 +239,10 @@ export function startCoach({ game, town, root, locate = () => null, pause = () =
       let cx = p ? p.x : 0, cy = p ? p.y : 0;
       if (p && target.worker !== undefined) { const hp = locate({ plot: target.worker }); if (hp) { const dx = p.x - hp.x, dy = p.y - hp.y, d = Math.hypot(dx, dy) || 1; cx += dx / d * 6; cy += dy / d * 6; } }
       if (p) r = air ? { x: air.x - 6, y: air.y - 6, w: air.w + 12, h: air.h + 12 } : { x: cx - half, y: cy - half, w: 2 * half, h: 2 * half };
+      // the controller's box: the spotlight is the box's own square as drawn, a few px out (Controller hints part 2
+      // item 4: set round the building's roof point it sat half a box above the box)
+      const pb = target.pad ? padBox() : null;
+      if (pb) r = { x: pb.x - pb.s / 2 - 6, y: pb.y - pb.s / 2 - 6, w: pb.s + 12, h: pb.s + 12 };
       // the box keeps to the room between the top bar and the goods strip: on a short landscape screen that room is
       // smaller than the box, and the map cannot slide past the board's edge, so the box dipped over the counts
       // (clarity fix 8u: the airship card at 860 by 400 in a real Mesa game)
@@ -296,6 +311,8 @@ export function startCoach({ game, town, root, locate = () => null, pause = () =
     target: () => (cur && cur.e.at ? cur.e.at(helper(town, game)) : null),
     /* Turn the cards on or off for a run started with ?coach=off (for the tools: the Ridge shots open one card). */
     wake(on = true) { off = !on; },
+    /* True while the cards are off (for the tools, which put it back as they found it). */
+    get asleep() { return off; },
     /* What the speaker button reads for the open card (for the tools). */
     words: () => (cur ? words() : null),
   };

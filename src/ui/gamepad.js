@@ -18,6 +18,17 @@ export const padUsed = () => used;
 let under = null; // what the box stands on now ({ spot }, { plot } or { air }), for its tip card's spotlight
 /* The thing under the box, or null. */
 export const padAt = () => under;
+let square = null; // where the box is drawn: { x, y, s } (its middle and its side in px), null while it is hidden
+/* The box's square on screen as it is drawn, for the tip card's spotlight (Controller hints part 2 item 4: the spotlight,
+   set round the building's roof point, sat half a box above the box, two frames on one building). */
+export const padBox = () => square;
+/* What a button says it does, for the A hint beside it: its own word when short and with no number ("Menu", "Hold
+   waves"), else its label, else Press (Controller hints part 2 item 3: "A Press" under Menu did not name what A does
+   there; a count such as the coins' "20+0/s" names no act). */
+export function keyWord(n) {
+  const t = n ? String(n.textContent || '').replace(/\s+/g, ' ').trim() : '', l = n && n.getAttribute ? String(n.getAttribute('aria-label') || '').trim() : '';
+  return t && t.length <= 12 && !/\d/.test(t) ? t : l && l.length <= 12 ? l : 'Press';
+}
 /* True while the pad is the last input used (the padon class): words that name a tap follow it (src/ui/input-words.js). */
 export const padNow = () => document.documentElement.classList.contains('padon');
 /* The input in use changed: the goal strip, a tip card and the toasts set their words again (event cginput). */
@@ -67,8 +78,19 @@ export function startGamepad(cg = window.CG) {
   // cheap: by the hidden marks alone, for the frame (no layout there); a press measures (shows)
   const layer = (cheap = false) => { for (const s of TOP) { const n = document.querySelector(s); if (cheap ? n && !n.hidden && !n.closest('[hidden]') : shows(n)) return n; } return null; };
   const focusIn = root => { const a = document.activeElement; return a && root.contains(a) && a !== root ? a : null; };
+  /* The button A presses in a layer: the one in focus, else on a tip card its lit button (Got it, or the card's Go),
+     which wears the A key (Controller hints part 2 item 1: under the tip card nothing said what A does, and its first
+     press lit the speaker). By the hidden marks alone, so the frame can ask it. */
+  const aim = root => focusIn(root) || (root.matches('.coachcard') ? [...root.querySelectorAll('.coachbtns button.primary')].find(n => !n.hidden && !n.disabled) || null : null);
   // a tap target that is not a button (a row or a word with role button) takes the focus once it has a tabindex
-  const focus = n => { if (!n) return; if (!n.matches('button, input, select, a[href]') && !n.hasAttribute('tabindex')) n.tabIndex = -1; n.focus({ preventScroll: true }); n.scrollIntoView({ block: 'nearest', inline: 'nearest' }); };
+  const focus = n => { if (!n) return; if (!n.matches('button, input, select, a[href]') && !n.hasAttribute('tabindex')) n.tabIndex = -1; n.focus({ preventScroll: true }); n.scrollIntoView({ block: 'nearest', inline: 'nearest' }); held = hold(n); };
+  /* The button in focus, kept by a key that outlives its card being drawn again: a card is rebuilt when its counts
+     change (timber coming in redraws a stone pad's Build buttons, play.js paintSpot), which took the focus off it and
+     left a controller player with nothing lit (Controller hints part 2, found by pad-check one run in three). */
+  const BTN = 'button, [role="button"], input, select, a[href]';
+  const keyOf = (n, root) => (n.id ? '#' + n.id : n.dataset && n.dataset.kind ? 'k' + n.dataset.kind : 'i' + [...root.querySelectorAll(BTN)].indexOf(n));
+  const hold = n => { const root = n.closest(TOP.join(',')); return root ? { n, root, key: keyOf(n, root) } : null; };
+  let held = null;
   const back = root => {
     const own = pressable(root).find(n => n.classList.contains('close') || CLOSE.test((n.textContent || '').trim()));
     if (own) { own.click(); return; }
@@ -99,7 +121,7 @@ export function startGamepad(cg = window.CG) {
       if (b === 'start') { click('#pauseBtn'); continue; }
       if (b === 'back') { click('#menuBtn'); continue; }
       if (top) {
-        if (b === 'a') { const f = focusIn(top); if (f) f.click(); else focus(pressable(top)[0]); }
+        if (b === 'a') { const f = aim(top); if (f) f.click(); else focus(pressable(top)[0]); }
         else if (b === 'b') back(top);
         continue;
       }
@@ -144,6 +166,12 @@ export function startGamepad(cg = window.CG) {
     }
     // the box: on its thing while the pad is in use and no card covers the town (a tip card's spotlight may be on it)
     const padOn = html.classList.contains('padon');
+    // a card drawn again under the focus: the focus goes back to the same button in the new one (only then is the card
+    // searched, so a still card costs nothing)
+    if (held && !held.n.isConnected && padOn && top === held.root && document.activeElement === document.body) {
+      const m = [...held.root.querySelectorAll(BTN)].find(x => keyOf(x, held.root) === held.key);
+      if (m) focus(m); else held = null;
+    }
     if (padOn && !cur && cg.town) place();
     under = cur ? cur.hit : null;
     const onButton = !!lit && document.activeElement === lit && !top; // a button LB or RB lit, until the focus leaves it
@@ -151,25 +179,31 @@ export function startGamepad(cg = window.CG) {
     // its corners a few pixels out from the thing's edge: the box is 54 px, scaled to the thing
     const k = p ? Math.max(.55, Math.min(2, (2 * p.r + 14) / 54)).toFixed(2) : '';
     const want = p ? Math.round(p.x) + ',' + Math.round(p.y) + ',' + k : '';
-    if (want !== shown) { shown = want; box.hidden = !p; if (p) box.style.transform = 'translate(' + Math.round(p.x) + 'px,' + Math.round(p.y) + 'px) scale(' + k + ')'; }
-    // the A hint: "Open" under the box while nothing covers the town, "Press" under the button LB or RB lit, and none
-    // while a card is on top, where A presses the card's own button (the fresh-eyes read of the first build: "A Open"
-    // under the box beside the tip's lit Got it, and nothing near Menu once RB lit it). Measured only when it moves.
+    if (want !== shown) { shown = want; box.hidden = !p; square = p ? { x: Math.round(p.x), y: Math.round(p.y), s: Math.round(54 * +k) } : null; if (p) box.style.transform = 'translate(' + Math.round(p.x) + 'px,' + Math.round(p.y) + 'px) scale(' + k + ')'; }
+    // on a tip card the button A presses wears the A key (.akey in index.html), as the box wears "A Open"
+    const ak = padOn && top && top.matches('.coachcard') ? aim(top) : null;
+    if (ak !== keyed) { if (keyed) keyed.classList.remove('akey'); keyed = ak; if (ak) ak.classList.add('akey'); }
+    // the A hint: "Open" under the box while nothing covers the town, the lit button's own word under a button LB or RB
+    // lit ("A Menu"), and none while a card is on top, where the card's button wears the key (the fresh-eyes read of the
+    // first build: "A Open" under the box beside the tip's lit Got it, and nothing near Menu once RB lit it).
+    // Measured only when it moves.
     const hk = onButton ? 'lit' : p && !top ? want : '';
     if (hk !== hintAt || (onButton && lit !== hintLit)) {
       hintAt = hk; hintLit = onButton ? lit : null; hint.hidden = !hk;
-      if (onButton) { const r = lit.getBoundingClientRect(); putHint((r.left + r.right) / 2, r.top, r.bottom, 'Press'); }
+      if (onButton) { const r = lit.getBoundingClientRect(); putHint((r.left + r.right) / 2, r.top, r.bottom, keyWord(lit)); }
       else if (hk) { const half = 27 * +k; putHint(p.x, p.y - half, p.y + half, 'Open'); }
     }
   }
-  let hintAt = '', hintLit = null;
-  /* The hint under a thing's foot, or over its head when the foot is near the screen's bottom, kept inside the screen. */
+  let hintAt = '', hintLit = null, keyed = null;
+  /* The hint under a thing's foot, or over its head when the foot is near the screen's bottom, kept inside the screen.
+     Its width follows its word (at least 64 px), read once when the word changes. */
+  let hintW = 64;
   function putHint(x, top, bottom, verb) {
-    if (word.data !== ' ' + verb) word.data = ' ' + verb;
-    const y = bottom + 4 + HINT_H + 6 > innerHeight ? top - 4 - HINT_H : bottom + 4, cx = Math.max(36, Math.min(innerWidth - 36, x));
-    hint.style.transform = 'translate(' + Math.round(cx) + 'px,' + Math.round(y) + 'px)';
+    if (word.data !== ' ' + verb) { word.data = ' ' + verb; hint.hidden = false; hintW = Math.max(64, hint.offsetWidth || 64); }
+    const half = hintW / 2 + 4, y = bottom + 4 + HINT_H + 6 > innerHeight ? top - 4 - HINT_H : bottom + 4, cx = Math.max(half, Math.min(innerWidth - half, x));
+    hint.style.transform = 'translate(' + Math.round(cx - hintW / 2) + 'px,' + Math.round(y) + 'px)';
   }
-  const hide = () => { box.hidden = true; hint.hidden = true; shown = ''; hintAt = ''; hintLit = null; };
+  const hide = () => { box.hidden = true; hint.hidden = true; shown = ''; square = null; hintAt = ''; hintLit = null; if (keyed) { keyed.classList.remove('akey'); keyed = null; } };
   const on = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } };
   const off = () => { if (!pads() && raf) { cancelAnimationFrame(raf); raf = 0; hide(); setPad(false); } };
   addEventListener('gamepadconnected', on);

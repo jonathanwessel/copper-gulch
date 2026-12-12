@@ -247,7 +247,11 @@ export function explainerRules() {
   for (const e of EXPLAINERS) {
     if (ids.has(e.id)) p.push('two explainers named ' + e.id); ids.add(e.id);
     if (!e.title || !e.text || typeof e.when !== 'function') p.push('explainer ' + e.id + ' needs a title, a text and a when()');
-    if (e.text && e.text.length > 260) p.push('explainer ' + e.id + ' is too long for a phone card (' + e.text.length + ' characters)');
+    // a list card (one control a line) is held by its lines instead: at most 8, each at most 48 characters, about the
+    // room of a 260-character paragraph on a phone card (Controller hints part 2)
+    const rows = e.list && e.text ? e.text.split(String.fromCharCode(10)) : null;
+    if (rows && (rows.length > 8 || rows.some(l => l.length > 48))) p.push('explainer ' + e.id + ' has a list too long for a phone card (' + rows.length + ' lines, the longest ' + Math.max(...rows.map(l => l.length)) + ')');
+    if (!rows && e.text && e.text.length > 260) p.push('explainer ' + e.id + ' is too long for a phone card (' + e.text.length + ' characters)');
     for (const x of [e.title, e.text]) if (/[:;]/.test(x || '')) p.push('explainer ' + e.id + ' uses a colon or semicolon (writing rule)');
     // the speaker button reads every card aloud (src/audio/speech.js): no emoji or symbol the voice cannot say, no
     // name left as {boss}, and no "x3" (write "3 times")

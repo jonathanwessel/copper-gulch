@@ -3,6 +3,15 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.12-4',
+    lines: [
+      'With a controller, a button you light with LB or RB shows the A button and its own name under it.',
+      'On the tip card for a controller, the A button sits on Got it, and pressing A closes the card.',
+      'That tip card shows each controller button as a small badge.',
+      'With a controller, a card keeps its lit button when its numbers change.',
+    ],
+  },
+  {
     v: '2026.12.12-3',
     lines: [
       'With a controller, a small A Open label sits under the white box.',
