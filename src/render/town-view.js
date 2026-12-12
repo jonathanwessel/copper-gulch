@@ -17,8 +17,9 @@ import { Planes } from './air.js';
 import { airBuilt, planesOver } from '../core/air.js';
 import { calmMotion } from './motion.js';
 import { nearNow } from './detail-plan.js';
+import { shadowBox, sameBox } from './shadow-plan.js';
 
-const _a = new THREE.Vector3(), _wl = new THREE.Vector3();
+const _a = new THREE.Vector3(), _wl = new THREE.Vector3(), _d = new THREE.Vector3();
 /* onZoomOut: the player zoomed out past the farthest view (opens the empire map); flyIn: dive in from above. */
 export function startTownView(canvas, game, { onTap = () => {}, onFrame = () => {}, onZoomOut = null, flyIn = false } = {}) {
   const q = startQuality(), v = createScene(canvas, { tier: q.tier, ratio: q.ratio });
@@ -36,6 +37,27 @@ export function startTownView(canvas, game, { onTap = () => {}, onFrame = () => 
   board.setAir(airBuilt(game));
   v.sun.position.set(board.center.x - 8, 12, board.center.z + 7); v.sun.target.position.copy(board.center);
   const sc = v.sun.shadow.camera; sc.left = -12; sc.right = 12; sc.top = 12; sc.bottom = -12; sc.updateProjectionMatrix();
+  // the sun's own frame, for the shadow box round the ground the camera sees (src/render/shadow-plan.js); the sun never
+  // moves in a town, so it is worked out once
+  v.sun.updateMatrixWorld(); v.sun.target.updateMatrixWorld(); v.sun.shadow.updateMatrices(v.sun);
+  let box = { x: 0, y: 0, half: 12 }, want = box;
+  const camWas = new Float32Array(8);
+  /* The box the camera's view wants now: the four corners of the screen on the ground (the far ones at most 40 units
+     out), in the sun's frame. Kept while the camera stands still (it only reads the camera's place and lens). */
+  const wantBox = () => {
+    const cam = v.cam; cam.updateMatrixWorld();
+    const e = cam.matrixWorld.elements, pm = cam.projectionMatrix.elements, now = [e[8], e[9], e[10], e[12], e[13], e[14], pm[0], pm[5]];
+    if (now.every((n, i) => Math.abs(n - camWas[i]) < 1e-5)) return want;
+    camWas.set(now);
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let k = 0; k < 4; k++) {
+      _d.set(k & 1 ? 1 : -1, k & 2 ? 1 : -1, .5).unproject(cam).sub(cam.position).normalize();
+      const t = _d.y < -1e-3 ? Math.min(40, -cam.position.y / _d.y) : 40;
+      _a.copy(cam.position).addScaledVector(_d, t); _a.y = 0; _a.applyMatrix4(sc.matrixWorldInverse);
+      x0 = Math.min(x0, _a.x); x1 = Math.max(x1, _a.x); y0 = Math.min(y0, _a.y); y1 = Math.max(y1, _a.y);
+    }
+    return (want = shadowBox(x0, y0, x1, y1));
+  };
   // each lane's road from where its raiders come into view, for the home view to keep on screen (the phone home view box)
   const rig = new CameraRig(v.cam, canvas, { center: board.center, size: Math.max(town.def.board.cols, town.def.board.rows), pads: town.def.board.spots, roads: roadPoints(town), onZoomOut, flyIn, onTap: (x, y) => {
     // a raider when the finger is nearer its middle than the middle of the pad or building the tap would open (smoke,
@@ -94,6 +116,8 @@ export function startTownView(canvas, game, { onTap = () => {}, onFrame = () => 
     get frames() { return frames; },
     /* How many times the sun's shadow map was drawn (smoke checks it is not every frame). */
     get shadowDraws() { return shadowDraws; },
+    /* The sun's shadow box now, in its own frame (Sharper part 3d): smoke and the tests read it. */
+    get shadowBox() { return { ...box }; },
     /* The Graphics setting: 'auto' (the device's tier, stepping down when slow) or a tier kept as picked. */
     get quality() { return q.auto ? 'auto' : q.tier; },
     setQuality(choice) {
@@ -171,7 +195,11 @@ export function startTownView(canvas, game, { onTap = () => {}, onFrame = () => 
     selection.update(t);
     let gates = ''; for (const e of board.entrances) gates += e.obj.scale.y + ',';
     const key = v.tier + '|' + lastLevels + '|' + lastTowers + '|' + gates, since = frames - shadowAt;
-    if (key !== shadowKey || since >= 60 || ((battle.shadowMoved || board.rise.rising) && since >= 3)) { shadows.needsUpdate = true; shadowAt = frames; shadowKey = key; shadowDraws++; }
+    // a new shadow box is taken only as the map is drawn again, at most every third frame, so the box and the map
+    // always agree (Sharper part 3d)
+    const boxMoved = shadows.enabled && !sameBox(wantBox(), box) && since >= 3;
+    if (boxMoved) { box = want; sc.left = box.x - box.half; sc.right = box.x + box.half; sc.bottom = box.y - box.half; sc.top = box.y + box.half; sc.updateProjectionMatrix(); }
+    if (boxMoved || key !== shadowKey || since >= 60 || ((battle.shadowMoved || board.rise.rising) && since >= 3)) { shadows.needsUpdate = true; shadowAt = frames; shadowKey = key; shadowDraws++; }
     v.render(); frames++;
     onFrame(dt);
   }

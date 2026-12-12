@@ -36,7 +36,10 @@ export function makeGround({ cx = 0, cz = 0, w = 64, d = 64, seg = 96, height, c
   }
   g.setAttribute('color', new THREE.BufferAttribute(cols, 3)); g.computeVertexNormals();
   if (rip) { const r = new Float32Array(pos.count); for (let i = 0; i < pos.count; i++) r[i] = rip(pos.getX(i), pos.getZ(i)); g.setAttribute('rip', new THREE.BufferAttribute(r, 1)); }
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  // smooth normals: one normal a triangle lit each square of the grid on its own over gentle rises, and the squares
+  // read as patches of another shade in towns and round Silver Falls and Sandy Bend on the map (Sharper part 3d, the
+  // probe of 2026-12-12 with tools/ground-look.js: the patches were the light, not the colors)
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: false });
   if (rip && detail) detail(mat);
   mat.userData.own = true;
   const m = new THREE.Mesh(g, mat);

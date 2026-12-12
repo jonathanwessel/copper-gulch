@@ -55,7 +55,11 @@ const GradeShader = {
    of the smoothing kept and the same look at four times zoom; the edges it skips run exactly corner to corner the
    other way). The reads that find an edge land on whole pixels, so they are texelFetch reads: a filtered read costs
    four fetches on a software GPU even at a pixel's middle. uEdge is the contrast an edge needs (least, and share of
-   the brightest), as uniforms so a tool can try others without building the shader again. */
+   the brightest), as uniforms so a tool can try others without building the shader again.
+   Only the narrow blend (two reads a sixth of the way along the edge), never the wide one (two more reads half the
+   way): the wide one softened every edge, and ratio 1.5 read soft beside 1.75 (Sharper part 3d, tools/ground-look.js
+   on 2026-12-12: the narrow blend alone drew 3.5% more edge contrast, two thirds of the way to 1.75, with every
+   slanted plank still smooth, and two reads fewer on each edge pixel). */
 const FxaaShader = {
   uniforms: { tDiffuse: { value: null }, uPx: { value: new THREE.Vector2(1, 1) }, uEdge: { value: new THREE.Vector2(.0833, .166) } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }',
@@ -69,14 +73,10 @@ const FxaaShader = {
       float lo = min(lm, min(lnw, lse)), hi = max(lm, max(lnw, lse));
       if (hi - lo < max(uEdge.x, hi * uEdge.y)) { gl_FragColor = vec4(m, 1.); return; }
       float lne = at(p + ivec2(1, -1), edge), lsw = at(p + ivec2(-1, 1), edge);
-      lo = min(lo, min(lne, lsw)); hi = max(hi, max(lne, lsw));
       vec2 dir = vec2(-((lnw + lne) - (lsw + lse)), (lnw + lsw) - (lne + lse));
       float red = max((lnw + lne + lsw + lse) * .03125, 1. / 128.), rcp = 1. / (min(abs(dir.x), abs(dir.y)) + red);
       dir = clamp(dir * rcp, -8., 8.) * uPx;
-      vec3 a = .5 * (texture2D(tDiffuse, vUv - dir / 6.).rgb + texture2D(tDiffuse, vUv + dir / 6.).rgb);
-      vec3 b = a * .5 + .25 * (texture2D(tDiffuse, vUv - dir * .5).rgb + texture2D(tDiffuse, vUv + dir * .5).rgb);
-      float lb = dot(b, L);
-      gl_FragColor = vec4(lb < lo || lb > hi ? a : b, 1.);
+      gl_FragColor = vec4(.5 * (texture2D(tDiffuse, vUv - dir / 6.).rgb + texture2D(tDiffuse, vUv + dir / 6.).rgb), 1.);
     }`,
 };
 

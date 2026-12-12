@@ -493,6 +493,28 @@ async function run() {
       else if (!workers.open || !/ workers$/.test(workers.name) || !/^\d{1,2}s$/.test(workers.back) || workers.sel !== workers.id || workers.said !== 'Back to work!' || !workers.closed || workers.wide) bad.push('the workers card: ' + JSON.stringify(workers));
       if (!bossBar.hiddenFirst || !bossBar.shown || bossBar.name !== bossBar.want || bossBar.widths.length !== 1 || bossBar.stage !== bossBar.wantStage || !bossBar.same || !bossBar.opened || bossBar.cardName !== bossBar.want || bossBar.down !== bossBar.want + ' down!' || !bossBar.gone) bad.push('the boss bar: ' + JSON.stringify(bossBar));
       if (shade.cast || shade.auto || shade.rate > .5 || !shade.redrawn) bad.push('raiders cast a sun shadow, the shadow map is drawn every frame, or not after a level up: ' + JSON.stringify(shade));
+      // the sun's shadow box (Sharper part 3d): closer than home it shrinks round what the camera sees and holds every
+      // corner of the screen's ground, it stays put while the camera stands still, and it is the full box at home again.
+      // Read off the sun's own shadow camera, the box three draws with, every frame of a second
+      const fit = await page.evaluate(async () => {
+        const v = CG.town, wait = ms => new Promise(r => setTimeout(r, ms)), r = v.rig, cam = v.view.cam, sc = v.view.sun.shadow.camera, V = cam.position.constructor;
+        const box = () => +(sc.right - sc.left).toFixed(3) + ',' + +(sc.top - sc.bottom).toFixed(3) + ',' + +sc.left.toFixed(3) + ',' + +sc.bottom.toFixed(3);
+        CG.play.close(); r.reset(); await wait(1800); const home = box();
+        r.settle(); r.t.dist = r.min; r.atHome = false; await wait(2200);
+        const near = box(), seen = new Set();
+        await new Promise(res => { const t0 = performance.now(), f = () => { seen.add(box()); if (performance.now() - t0 < 1000) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); });
+        let out = 0; cam.updateMatrixWorld();
+        for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+          const d = new V(x, y, .5).unproject(cam).sub(cam.position).normalize(), t = d.y < -1e-3 ? Math.min(40, -cam.position.y / d.y) : 40;
+          const p = cam.position.clone().addScaledVector(d, t); p.y = 0; p.applyMatrix4(sc.matrixWorldInverse);
+          if (p.x < sc.left || p.x > sc.right || p.y < sc.bottom || p.y > sc.top) out++;
+        }
+        r.reset(); await wait(2200);
+        return { home, near, still: seen.size, out, back: box() };
+      });
+      // closest in, a phone's box is 14 to 17 units across, landscape's 20 (its view is wider: the first run of this check
+      // asked every size for under 19.2 and read landscape's 20, which holds its view at about a pixel and a half a texel)
+      if (!fit.home.startsWith('24,24,') || !fit.back.startsWith('24,24,') || !(+fit.near.split(',')[0] < 24 * (name === 'land' ? .9 : .8)) || fit.out || fit.still !== 1) bad.push('the shadow box: ' + JSON.stringify(fit));
       // a tower card with its damage opened up keeps Upgrade in view and clears Pause, Hold waves and the coins
       await page.evaluate(async () => { const t = CG.game.town, tw = t.towers.find(x => x.spot === 3); tw.level = 3; for (const g of ['timber', 'ore', 'copper', 'bricks', 'tools', 'planks', 'clay']) t.goods[g] = Math.max(t.goods[g] || 0, 4321); CG.play.close(); CG.play.openSpot(3); await new Promise(r => setTimeout(r, 150)); const b = document.querySelector('#card [data-why="dmg"]'); if (b) b.click(); await new Promise(r => setTimeout(r, 400)); });
       bad.push(...(await uncovered(page)).map(b => 'tower card: ' + b));

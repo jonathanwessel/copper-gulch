@@ -3,6 +3,14 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.12-1',
+    lines: [
+      'The ground no longer has odd-colored squares in towns or on the map.',
+      'Shadows are sharper when you zoom in on a town.',
+      'The edges of buildings and towers look a little crisper.',
+    ],
+  },
+  {
     v: '2026.12.11-6',
     lines: [
       'When the lot your goal names sits beside an open card, its tag moves next to the card instead of hiding.',
