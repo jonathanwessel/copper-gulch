@@ -345,10 +345,17 @@ export class CameraRig {
     const ringAt = (x, y) => !fitsAny || ((!lw || x + e.r < lw.l || x - e.l > lw.r || y + e.d < lw.t - 4 || y - e.u > lw.b) && x - e.l > r.left + 8 && x + e.r < W - 8 && y - e.u > top + 8 && y + e.d < H - 8 && (x + e.r < cv.l || x - e.l > cv.r || y + e.d < cv.t || y - e.u > cv.b));
     const roomy = parts.filter(a => !(a.w < 120 || a.h < (a === parts[0] ? (H - r.top < W - r.left ? 120 : ABOVE_SHORT) : 80)) && !(rad > 0 && !a.o && parts.some(b => b.o && b.w >= 120 && b.h >= 120)));
     const settled = (x, y) => room ? Math.hypot(x - room.x, y - room.y) < 40 : (clearAt(x, y) && ringAt(x, y) && gaps(x, y)) || roomy.some(a => x >= a.l && x <= a.r && y >= a.t && y <= a.b);
+    // a slide the pan limit stops (the stale cover fix, 2026-12-12): the keep asked for the same 20 px each frame, the clamp
+    // put the view back, and the selection never settled, so the goal lot's slide never ran (fork-crossbow-desk, a
+    // Crossbow near the town's east edge after the controller tip's spotlight moved the view there). Where the clamp
+    // leaves the view as it stands, the selection is as settled as it can be, and the lot's slide runs from there
+    const held = (g1, g2) => { const s = { ...this.t, x: this.t.x + g1.x - g2.x, z: this.t.z + g1.z - g2.z }; this.clamp(s); return Math.hypot(s.x - this.t.x, s.z - this.t.z) < .02; };
+    const here = (x, y) => settled(x, y) || Math.hypot(x - q.x, y - q.y) < 4;
     if (room) {
       if (Math.hypot(q.x - room.x, q.y - room.y) < 40) { this.alsoFit(key, p, q, raw, settled); return; }
       const g1 = this.ground(q.x, q.y, this.t), g2 = this.ground(room.x, room.y, this.t);
       if (!g1 || !g2) return;
+      if (held(g1, g2)) { this.alsoFit(key, p, q, raw, here); return; }
       if (!this.slid || this.slid.g !== this.gestures) this.slid = { x: this.t.x, z: this.t.z, dist: this.t.dist, g: this.gestures };
       this.t.x += g1.x - g2.x; this.t.z += g1.z - g2.z;
       return;
@@ -376,6 +383,7 @@ export class CameraRig {
     if (!best) return;
     const g1 = this.ground(q.x, q.y, this.t), g2 = this.ground(best.x, best.y, this.t);
     if (!g1 || !g2) return;
+    if (held(g1, g2)) { this.alsoFit(key, p, q, raw, here); return; }
     if (!this.slid || this.slid.g !== this.gestures) this.slid = { x: this.t.x, z: this.t.z, dist: this.t.dist, g: this.gestures };
     this.t.x += g1.x - g2.x; this.t.z += g1.z - g2.z;
   }
@@ -408,12 +416,17 @@ export class CameraRig {
       const d = Math.hypot(dx, dy); if (d >= bd || !free(m, dx, dy) || !settled(q.x + dx, q.y + dy)) continue;
       bd = d; best = [dx, dy];
     }
+    // a slide the pan limit would stop short is no slide (the stale cover fix: the keep itself stood at that limit)
+    const reach = s => { const c = { ...s }; this.clamp(c); return Math.hypot(c.x - s.x, c.z - s.z) < .02; };
     if (best) {
       const g1 = this.ground(q.x, q.y, this.t), g2 = this.ground(q.x + best[0], q.y + best[1], this.t);
       if (!g1 || !g2) return;
-      keepSlid(); this.t.x += g1.x - g2.x; this.t.z += g1.z - g2.z;
-      this.alsoMoved = { key: k, dx: best[0], dy: best[1] }; // read by the probe
-      return;
+      const s = { ...this.t, x: this.t.x + g1.x - g2.x, z: this.t.z + g1.z - g2.z };
+      if (reach(s)) {
+        keepSlid(); this.t.x = s.x; this.t.z = s.z;
+        this.alsoMoved = { key: k, dx: best[0], dy: best[1] }; // read by the probe
+        return;
+      }
     }
     // no slide keeps the selection settled (in landscape the keep stands a tower at its band's edge, fork-land 2 px from
     // the goods strip's line): a small step back with the selection held on its point on screen, so it stays settled
@@ -421,7 +434,7 @@ export class CameraRig {
       const dist = Math.min(this.max, this.t.dist * f); if (dist <= this.t.dist) break;
       const s = { ...this.t, dist };
       for (let i = 0; i < 2; i++) { const q2 = this.proj(s, p.x, p.y, p.z), a = this.ground(q2.x, q2.y, s), b = this.ground(q.x, q.y, s); if (!a || !b) return; s.x += a.x - b.x; s.z += a.z - b.z; }
-      if (!free(lot(s))) continue;
+      if (!reach(s) || !free(lot(s))) continue;
       keepSlid(); this.t.x = s.x; this.t.z = s.z; this.t.dist = dist;
       this.alsoMoved = { key: k, back: f };
       return;

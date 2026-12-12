@@ -485,8 +485,8 @@ export const EXPLAINERS = [
     // Map button shows only once a second place is in sight, src/core/map.js mapOpen), and "the map" for the right
     // stick beside the Map button read as one name with two meanings. X is named only once Map shows (say), and the
     // right stick moves the view.
-    text: 'Move the box with the D-pad or left stick.\nA opens the building or stone pad in the box.\nB closes a card.\nLB and RB go to a button, like Menu.\nA presses it. The D-pad brings back the box.\nRight stick moves the view. LT and RT zoom.\nY presses Call now. X presses Map.\nStart pauses the game.',
-    say: h => (h.map ? null : 'Move the box with the D-pad or left stick.\nA opens the building or stone pad in the box.\nB closes a card.\nLB and RB go to a button, like Menu.\nA presses it. The D-pad brings back the box.\nRight stick moves the view. LT and RT zoom.\nY presses Call now. Start pauses the game.'),
+    text: 'Move the box with the D-pad or left stick.\nA opens the building, lot or stone pad.\nB closes a card.\nLB and RB jump between buttons, such as Menu.\nA presses it. The D-pad brings back the box.\nRight stick moves the view. LT and RT zoom.\nY presses Call now. X presses Map.\nStart pauses the game.',
+    say: h => (h.map ? null : 'Move the box with the D-pad or left stick.\nA opens the building, lot or stone pad.\nB closes a card.\nLB and RB jump between buttons, such as Menu.\nA presses it. The D-pad brings back the box.\nRight stick moves the view. LT and RT zoom.\nY presses Call now. Start pauses the game.'),
     // the thing under the box, so the map slides it clear of the card (as the box, a fixed element, the coach would light
     // it where it stood: under the card in landscape, 2026.12.09-3's first shots); pad: the spotlight is the box's own
     // square (Controller hints part 2 item 4)

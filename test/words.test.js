@@ -335,7 +335,7 @@ test('the Deeds box says where a deed comes from while none is held (fix 3j part
 test('the controller card names one control a line, in plain words (Controller hints item 3)', () => {
   const e = EXPLAINERS.find(x => x.id === 'gamepad'), lines = e.text.split(String.fromCharCode(10));
   assert.equal(e.list, true);
-  assert.deepEqual(lines, ['Move the box with the D-pad or left stick.', 'A opens the building or stone pad in the box.', 'B closes a card.', 'LB and RB go to a button, like Menu.', 'A presses it. The D-pad brings back the box.', 'Right stick moves the view. LT and RT zoom.', 'Y presses Call now. X presses Map.', 'Start pauses the game.']);
+  assert.deepEqual(lines, ['Move the box with the D-pad or left stick.', 'A opens the building, lot or stone pad.', 'B closes a card.', 'LB and RB jump between buttons, such as Menu.', 'A presses it. The D-pad brings back the box.', 'Right stick moves the view. LT and RT zoom.', 'Y presses Call now. X presses Map.', 'Start pauses the game.']);
   // before the Map button shows, the card does not name it (the first read of part 3: "X presses Map" with no Map on
   // screen), and it keeps the list form; with Map there, its own text
   const before = e.say({ map: false }).split(String.fromCharCode(10));

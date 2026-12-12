@@ -47,7 +47,7 @@ test('8f (3): at its wall the map line says back once and leaves Play to its but
   // 2026.12.04-1 (theme 3a): "Play it" read as unclear twice, and the read of 2026.12.04-1 found the wall line said "then tap
   // Resume waves" with no step into the town while the plain loss's line names its button, so both take one form
   // fix 3h item 2: the wall says the losses in a row that make it ask for 8
-  assert.match(line, /After two losses in a row, tap Play Copper Gulch, make 8 tower upgrades, then tap Resume waves\.$/);
+  assert.match(line, /You lost twice in a row. Tap Play Copper Gulch, make 8 tower upgrades, then tap Resume waves\.$/);
   assert.doesNotMatch(line, /Play it/);
 });
 

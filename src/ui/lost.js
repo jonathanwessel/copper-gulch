@@ -125,8 +125,9 @@ function whatHappened(town) {
   return l.why === 'boss' ? 'The ' + bossName(town) + ' got through' + on + '. ' + LOSES : 'The ' + storeOf(town) + ' fell' + on + ' and was rebuilt.';
 }
 /* At its wall the line says why it asks for more than a first loss: the losses in a row, in the tip card's words
-   ("After two losses in a row", fix 3h item 2: the jump from more towers to 8 upgrades read as random). */
-const inARow = l => 'After ' + ((l.n || 2) === 2 ? 'two' : l.n) + ' losses in a row, tap';
+   ("After two losses in a row", fix 3h item 2: the jump from more towers to 8 upgrades read as random). Said as what
+   happened, not as a rule: "After two losses in a row, tap Play" read as wait for two losses (the read of 2026.12.12-6). */
+const inARow = l => 'You lost ' + ((l.n || 2) === 2 ? 'twice' : l.n + ' times') + ' in a row. Tap';
 export function lostLine(town) {
   const l = town.lost || { why: 'vault' };
   // at its wall (lost twice with no new best wave between) it asks for upgrades first, as the strip there does

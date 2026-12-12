@@ -32,7 +32,7 @@ test('the receiving town names its source once, and an outpost with nothing made
   assert.equal(ridge.filter(l => /^Gets /.test(l)).length, 1, ridge.join(' | '));
   assert.match(ridge.find(l => /^Gets /.test(l)), /^Gets bricks from Copper\sGulch/);
   const r = newGame('2c3', 'gulch'); r.addTown('radium'); r.addTown('glowrock');
-  assert.deepEqual(tradeLines(r, 'radium'), ['Glowrock sends pitchblende once you build its Glowrock Shaft.']);
+  assert.deepEqual(tradeLines(r, 'radium'), ['Glowrock sends pitchblende once you build the Glowrock Shaft in Glowrock.']);
   r.towns.glowrock.buildings.glowshaft = 1;
   assert.deepEqual(tradeLines(r, 'radium'), ['Gets more pitchblende from Glowrock.'], 'Radium Springs mines pitchblende too');
 });

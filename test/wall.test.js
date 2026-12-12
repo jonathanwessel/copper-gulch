@@ -51,7 +51,7 @@ test('a town that loses twice with no new best wave between is at its wall, and 
   assert.notEqual(goalNow(g).id, 'resume-gulch', 'the strip no longer sends you there');
   // theme 3a: no "Play it", which read as unclear twice (8f, then the read of 2026.12.03-6)
   // fix 3h items 2 and 3: the lost wave, the wave it went back to, and the losses in a row that ask for 8
-  assert.match(lostLine(t), /fell on wave \d+ and was rebuilt\. Back to wave \d+\. After two losses in a row, tap Play Copper Gulch, make 8 tower upgrades, then tap Resume waves\.$/);
+  assert.match(lostLine(t), /fell on wave \d+ and was rebuilt\. Back to wave \d+\. You lost twice in a row. Tap Play Copper Gulch, make 8 tower upgrades, then tap Resume waves\.$/);
   g.go('gulch');
   assert.equal(goalNow(g), RESUME_WALL, 'there it asks for upgrades');
 });

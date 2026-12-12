@@ -31,8 +31,8 @@ test('every loss line names the wave lost beside the wave it went back to', () =
 });
 
 test('the wall says the losses in a row that make it ask for 8 upgrades', () => {
-  assert.equal(lostLine(wall({ why: 'vault', wave: 20, back: 18 })), 'The vault fell on wave 20 and was rebuilt. Back to wave 18. After two losses in a row, tap Play Copper Gulch, make 8 tower upgrades, then tap Resume waves.');
-  assert.match(lostLine(wall({ why: 'boss', wave: 20, back: 18, n: 3 })), /After 3 losses in a row, tap Play Copper Gulch, make 8 tower upgrades/);
+  assert.equal(lostLine(wall({ why: 'vault', wave: 20, back: 18 })), 'The vault fell on wave 20 and was rebuilt. Back to wave 18. You lost twice in a row. Tap Play Copper Gulch, make 8 tower upgrades, then tap Resume waves.');
+  assert.match(lostLine(wall({ why: 'boss', wave: 20, back: 18, n: 3 })), /You lost 3 times in a row. Tap Play Copper Gulch, make 8 tower upgrades/);
   // the upgrades made, the line is the plain way back
   assert.match(lostLine(wall({ why: 'vault', wave: 20, back: 18, ups: 8 })), /Back to wave 18\. Tap Play Copper Gulch, then tap Resume waves\.$/);
   // in play the boss's card at the wall says again, as the vault's does

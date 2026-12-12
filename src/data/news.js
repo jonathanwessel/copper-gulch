@@ -3,6 +3,15 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.12-6',
+    lines: [
+      'With a tower card open near the edge of town, the view moves to show the lot your goal names, if there is room.',
+      'When a town loses twice in a row, its map card now says so plainly.',
+      'The map card for Radium Springs says the Glowrock Shaft is built in Glowrock.',
+      'The controller tip card says LB and RB jump between buttons, and that A opens lots too.',
+    ],
+  },
+  {
     v: '2026.12.12-5',
     lines: [
       'With a controller, the label under a lit button also shows the D-pad and Box. Push the D-pad to get the white box back.',

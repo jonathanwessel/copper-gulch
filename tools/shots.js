@@ -118,7 +118,7 @@ const SCREENS = [
     if (document.activeElement !== document.getElementById('menuBtn')) window.__tipMiss = 'RB on the Menu button';
     else if (b && !b.hidden) window.__tipMiss = 'the box stepping aside for a lit button';
   }],
-  ['strip', () => { if (window.__pad) { if (document.activeElement) document.activeElement.blur(); CG.coach.dismiss(); CG.coach.wake(false); navigator.getGamepads = window.__pad.real || (() => []); dispatchEvent(new Event('gamepaddisconnected')); window.__pad = null; if (window.__padView) { const r = CG.town.rig; Object.assign(r.t, window.__padView.t); Object.assign(r.c, window.__padView.c); r.slid = null; r.keepKey = null; r.alsoKey = null; window.__padView = null; } } /* the pad scenes' stub and card go first, and the view goes back where the pad scene found it: since the box starts on the goal's Lumber Camp (Controller hints), the tip's spotlight slid the view there, and fork-crossbow-desk then judged its goal lot's slide on a stale card cover (the box below Controller hints) */ const t = CG.game.town; CG.play.close(); t.goods.timber = 124; t.goods.planks = 18; t.goods.ore = 6; t.goods.clay = 40; }],
+  ['strip', () => { if (window.__pad) { if (document.activeElement) document.activeElement.blur(); CG.coach.dismiss(); CG.coach.wake(false); navigator.getGamepads = window.__pad.real || (() => []); dispatchEvent(new Event('gamepaddisconnected')); window.__pad = null; window.__padView = null; } /* the pad scenes' stub and card go first. The view stays where the tip's spotlight slid it (the box starts on the goal's Lumber Camp), a start the later scenes must handle: fork-crossbow-desk judged its goal lot's slide on a stale card cover from it (the stale cover fix, 2026-12-12) */ const t = CG.game.town; CG.play.close(); t.goods.timber = 124; t.goods.planks = 18; t.goods.ore = 6; t.goods.clay = 40; }],
   ['short', () => { const t = CG.game.town; t.goods.ore = 2; t.buildings.mine = Math.max(5, t.level('mine')); CG.play.close(); CG.play.openSpot(3); }],
   ['foreman', () => { const t = CG.game.town; t.buildings.camp = Math.max(10, t.level('camp')); t.coins = 600; CG.play.close(); CG.play.open('camp'); }],
   ['foreman-wait', () => { const t = CG.game.town; delete t.sell.timber; t.coins = 1e6; t.foremen.camp = true; CG.game.shared.market.rate.timber = 1e5; t.goods.timber = 1e6; CG.play.close(); CG.play.open('camp'); }],
@@ -440,7 +440,7 @@ const RIDGE = [
   ['map-lost', async () => { CG.mapui.openSite('gulch'); await new Promise(r => setTimeout(r, 400)); const m = lossCardMiss(/even\swith\shits\sleft.+build\sor\supgrade\sa\stower/); if (m) window.__tipMiss = m; }],
   // the same Gulch at its wall: it lost twice with no new best wave, so its card asks for upgrades and the label has no red
   // (theme 3a: its label counts the upgrades its waves wait for, as the strip there does; the shot fails without it)
-  ['map-wall', async () => { const G = CG.game.towns.gulch; G.lost = { ...(G.lost || { wave: 20, back: 18, coins: 900 }), why: 'vault', n: 2, best: G.bestWave || 0 }; Object.assign(G.waves, { hold: true, autoHold: true }); CG.mapui.openSite('gulch'); await new Promise(r => setTimeout(r, 400)); const w = document.querySelector('#mapBadges [data-site="gulch"] .sword'), m = w && w.parentElement && w.parentElement.querySelector('[data-mark]'); if (!w || w.textContent !== 'On hold' || !m || m.dataset.mark !== 'up') window.__tipMiss = 'the wall label (' + (w ? w.textContent : 'none') + ', mark ' + (m ? m.dataset.mark : 'none') + ')'; else { const c = lossCardMiss(/losses\sin\sa\srow/); if (c) window.__tipMiss = c; } }],
+  ['map-wall', async () => { const G = CG.game.towns.gulch; G.lost = { ...(G.lost || { wave: 20, back: 18, coins: 900 }), why: 'vault', n: 2, best: G.bestWave || 0 }; Object.assign(G.waves, { hold: true, autoHold: true }); CG.mapui.openSite('gulch'); await new Promise(r => setTimeout(r, 400)); const w = document.querySelector('#mapBadges [data-site="gulch"] .sword'), m = w && w.parentElement && w.parentElement.querySelector('[data-mark]'); if (!w || w.textContent !== 'On hold' || !m || m.dataset.mark !== 'up') window.__tipMiss = 'the wall label (' + (w ? w.textContent : 'none') + ', mark ' + (m ? m.dataset.mark : 'none') + ')'; else { const c = lossCardMiss(/You\slost\s(twice|\d+\stimes)\sin\sa\srow/); if (c) window.__tipMiss = c; } }],
   // the Capital: ready to build, then its contracts with one running
   // the Ridge plays the wave after its best, as a beaten wave leaves it (8bj item 5: Done beside Wave 14 read as wrong),
   // and goes back to its own wave in the next scene, so the Ridge's later shots keep their state
@@ -1495,9 +1495,13 @@ async function shotNow(pg, f, size) {
   if (sold) errs.push(size + ': ' + path.basename(f) + ' a tower set by hand without its spend (' + sold + ')');
   // the selected tower shows beside its open card, never under it (clarity fix 8ab: the Frost Lens and the Crossbow under
   // their pick cards on a phone, where the camera's room round them ended short of the band above the card)
-  const under = await pg.evaluate(() => {
+  // read at rest (rule 52): the keep's glide after a card grows ran on past the screenshot, and why-tower-phone read its
+  // tower on the card's top edge (212,343, card top 343) where the shot drew it 90 px clear (2026.12.12-2 and -6)
+  const under = await pg.evaluate(async () => {
     const id = CG.play && CG.play.current && CG.play.current(), m = /^spot:([0-9]+)$/.exec(id || ''), c = document.getElementById('card');
     if (!m || !c || c.hidden || !CG.town || !CG.town.projectSpot || CG.town.rig.gestures) return '';
+    const rig = CG.town.rig, still = () => Math.hypot(rig.t.x - rig.c.x, rig.t.z - rig.c.z) < .01 && Math.abs(rig.t.dist - rig.c.dist) < .01;
+    for (let i = 0; i < 40 && !still(); i++) await new Promise(res => setTimeout(res, 50));
     const p = CG.town.projectSpot(+m[1]), r = c.getBoundingClientRect();
     return p && p.x > r.left && p.x < r.right && p.y > r.top && p.y < r.bottom ? 'spot ' + m[1] + ' at ' + Math.round(p.x) + ',' + Math.round(p.y) : '';
   });

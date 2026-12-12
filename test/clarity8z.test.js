@@ -27,7 +27,7 @@ test('a good an outpost does not make yet names the building that would make it 
   const g = newGame('3c1', 'gulch'); g.addTown('radium'); g.addTown('glowrock');
   const f = outpostFeeds(g, 'radium').find(x => x.from === 'glowrock');
   assert.deepEqual(f.goods, [], 'Glowrock has only its Bauxite Quarry, and Radium Springs uses no bauxite');
-  assert.equal(feedLine(f, 'radium'), 'Glowrock sends pitchblende once you build its Glowrock Shaft.');
+  assert.equal(feedLine(f, 'radium'), 'Glowrock sends pitchblende once you build the Glowrock Shaft in Glowrock.');
   g.towns.glowrock.buildings.glowshaft = 1;
   assert.equal(feedLine(outpostFeeds(g, 'radium').find(x => x.from === 'glowrock'), 'radium'), 'Glowrock sends pitchblende when Radium Springs runs low.');
 });

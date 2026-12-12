@@ -2396,7 +2396,9 @@ async function run() {
       const page = await bS.newPage({ viewport: { width: vp[0], height: vp[1] } }), errs = [];
       page.on('pageerror', e => errs.push(e.message));
       await page.goto(srvS.url + '?coach=off&start=' + town); await waitFor(page, () => window.CG && CG.ready);
-      await page.evaluate(() => { const ok = document.getElementById('newsOk'); if (ok) ok.click(); localStorage.clear(); document.getElementById('play').click(); });
+      // a missing Play button says what the page was (2026.12.12-6: one run stopped here on a null, with nothing printed)
+      const noPlay = await page.evaluate(() => { const ok = document.getElementById('newsOk'); if (ok) ok.click(); localStorage.clear(); const p = document.getElementById('play'); if (p) { p.click(); return ''; } return location.href + ' title ' + !!document.getElementById('title') + ' game ' + !!CG.game + ' body ' + document.body.className + ' sw ' + !!(navigator.serviceWorker && navigator.serviceWorker.controller); });
+      if (noPlay) { bad.push(name + ' ' + town + ': no Play button on the title (' + noPlay + ')'); await page.close(); continue; }
       await waitFor(page, () => window.CG && CG.town && CG.town.frames > 5);
       const r = await page.evaluate(async () => {
         const wait = ms => new Promise(res => setTimeout(res, ms)), v = CG.town, t = CG.game.town, cv = document.getElementById('view'), out = {};

@@ -66,13 +66,17 @@ export const lossAlert = a => a === 'lost' || a === 'retry' || a === 'retrying';
 /* "a, b and c" */
 const list = xs => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
 const goodsLower = gs => list(gs.map(g => GOODS[g].name.toLowerCase()));
+// a wave's number stays on its word's line, as the goal strip keeps it (`keepNames` in play.js): the map card broke
+// "Back to wave / 18." (Polish list 5 item 1, kept for 1.0 by Polish judgment part 1)
+const NB = String.fromCharCode(160);
+export const keepWaves = s => s.replace(/(wave|Wave) (?=[0-9])/g, '$1' + NB);
 /* A town card's line for an outpost that tops it up (outpostFeeds). */
 // It names the town (fresh-eyes read of 2026.11.27-9: "this town" read as the outpost), and only goods the outpost makes
 // now. With none yet, it names the building there that would make the first (fix 3c item 1); one line either way, so
 // the card keeps its height (rule 18).
 export const feedLine = (f, id) => f.goods.length
   ? shortOf(f.from) + ' sends ' + goodsLower(f.goods) + ' when ' + shortOf(id) + ' runs low.'
-  : shortOf(f.from) + ' sends ' + goodsLower([f.later[0].good]) + ' once you build its ' + BUILDINGS[f.later[0].plot].name + '.';
+  : shortOf(f.from) + ' sends ' + goodsLower([f.later[0].good]) + ' once you build the ' + BUILDINGS[f.later[0].plot].name + ' in ' + shortOf(f.from) + '.';
 /* A town card's trade in two lines at most: what it sends and where, then what it gets and from where, the outposts that
    top it up among them (Words theme 2 part 2c: a line a route and a line an outpost, each saying "when Copper Gulch runs
    low", read as a rule book). An outpost that makes none of its goods for this town yet keeps its own line, which names
@@ -811,7 +815,7 @@ export function mountMap(root, game, view, shell) {
       for (const line of stateLines(ss, { lost: info.alert === 'lost' || info.alert === 'retry' })) kids.push(el('p', 'note state', line)); // the waves now, in words, as its label shows them
       // a loss is the town's state: its line leads the card where the others say Fighting or Wave in (clarity fix 8c: at
       // the foot under the routes, a lost town's card read as one with no state)
-      if (info.alert === 'lost') kids.push(el('p', (atWall(t) ? 'note' : 'warn') + ' state', retryState(game, t) === 'stuck' ? retryLine(game, t) : lostLine(t)));
+      if (info.alert === 'lost') kids.push(el('p', (atWall(t) ? 'note' : 'warn') + ' state', keepWaves(retryState(game, t) === 'stuck' ? retryLine(game, t) : lostLine(t))));
       else if (info.alert === 'retry' || info.alert === 'retrying') { const rl = retryLine(game, t); if (rl) kids.push(el('p', 'uses state', rl)); }
       // raiders that got through while away lead the card too, under the waves' line: the label's red dot says only that
       // something is wrong (clarity fix 8ab: the dot beside "Wave in 0:20" with its cause at the card's foot)
