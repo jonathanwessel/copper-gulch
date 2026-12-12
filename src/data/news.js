@@ -3,6 +3,14 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.11-5',
+    lines: [
+      'A building at level 100 now stands taller and wider than at level 50, with a taller gold flag.',
+      'In Iron Ridge the Steel Mill, Rolling Mill, Boiler Shop and Locomotive Works each have their own roof.',
+      'The Copper Mine has an ore house with a green roof, and the Capital market has a striped roof.',
+    ],
+  },
+  {
     v: '2026.12.11-4',
     lines: [
       'A town card on the map lists what it sends in one line and what it gets in one line.',

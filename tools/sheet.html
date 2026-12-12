@@ -27,6 +27,7 @@ import '../src/assets/models/mesa.js';
 import '../src/assets/models/radium.js';
 import { makeTower, makeFoe } from '../src/assets/models/units.js';
 import { makeInstitution } from '../src/assets/models/capital.js';
+import { plotFit } from '../src/render/board.js';
 import { BUILDINGS } from '../src/data/buildings.js';
 import { FOES } from '../src/data/foes.js';
 import { TOWERS, FORKS } from '../src/data/towers.js';
@@ -34,10 +35,21 @@ import { TOWERS, FORKS } from '../src/data/towers.js';
 const q = new URLSearchParams(location.search), SET = q.get('set') || 'buildings', CELL = +(q.get('cell') || 120);
 const items = [];   // [label, () => Object3D]
 const obj = r => r.obj || r;
-if (SET === 'buildings' || SET === 'tall') {
+// Sharper part 3c: the building sets draw every model at the size its plot gives it (plotFit, as the board does) and
+// from one camera frame shared by both sets, so a level-100 building is judged against its first model by size as play
+// shows them. Fitting each model to its own cell drew the level-100 one smaller (its foundation and lanterns widen it).
+const PLOT = SET === 'buildings' || SET === 'tall';
+const plotted = o => { o.scale.setScalar(plotFit(o).fit); return o; };
+let frame = null;
+if (PLOT) {
   const tier = SET === 'tall' ? 4 : 0;
-  for (const [id, b] of Object.entries(BUILDINGS)) items.push([b.name + (tier ? ' t' + tier : ''), () => obj(makeBuilding(b.model, tier))]);
-  items.push(['Vault', () => makeVault(1)], ['Stockpile', () => makeStockpile()], ['Empty lot', () => obj(makeBuilding('_lot'))]);
+  for (const [id, b] of Object.entries(BUILDINGS)) items.push([b.name + (tier ? ' t' + tier : ''), () => plotted(obj(makeBuilding(b.model, tier))), b.model]);
+  items.push(['Vault', () => makeVault(1)], ['Stockpile', () => makeStockpile()], ['Empty lot', () => plotted(obj(makeBuilding('_lot')))]);
+  const all = new THREE.Box3();
+  for (const b of Object.values(BUILDINGS)) { const o = plotted(obj(makeBuilding(b.model, 4))); o.updateMatrixWorld(true); all.union(new THREE.Box3().setFromObject(o)); }
+  const size = all.getSize(new THREE.Vector3());
+  // the plot's width and the tallest level-100 building, framed like the town view's pitch
+  frame = { mid: new THREE.Vector3(0, size.y * .42, 0), rad: Math.hypot(size.x, size.y) / 2 * .8 };
 } else if (SET === 'towers') {
   for (const kind of Object.keys(TOWERS)) {
     const forks = !!FORKS[kind];
@@ -71,21 +83,49 @@ const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshLam
 const cam = new THREE.PerspectiveCamera(30, 1, .05, 200);
 const PITCH = .78;   // the town view's home pitch (src/render/camera.js)
 const out = [], hist = {};
-items.forEach(([label, make], i) => {
+// Sharper part 3c: a level-100 building draws bigger on screen than its level-50 look (the two drew the same until 3c,
+// a gold band and flag apart), by the rows it draws on or the pixels it draws, whichever grew more, each in the shared
+// plot frame. Rows alone missed a farm whose tallest part stands in its yard (trees, a crane) and never grows; pixels
+// alone missed a pit whose level-50 foundation already filled its plot. The line: every building drew 1.00 before 3c;
+// after it 1.06 to 1.32, and the two flat workings with almost no main mass (Bauxite Pit, Quartz Diggings) 1.035 to 1.06.
+const GROWN = 1.03;
+items.forEach(([label, make, model], i) => {
   const x = (i % cols) * CELL, y = Math.floor(i / cols) * CELL;
   const div = document.createElement('div'); div.className = 'cell'; div.style.cssText = `left:${x}px;top:${y}px;width:${CELL}px;height:${CELL}px`;
   const b = document.createElement('b'); b.textContent = label; div.appendChild(b); grid.appendChild(div);
-  let o; try { o = make(); } catch (e) { b.textContent = label + ' (error)'; out.push([label, 'error ' + e.message]); return; }
-  scene.add(o); o.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(o), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
-  const rad = Math.max(.3, size.length() / 2), dist = rad / Math.sin(cam.fov * Math.PI / 360) * 1.05;
-  cam.position.set(mid.x, mid.y + Math.sin(PITCH) * dist, mid.z + Math.cos(PITCH) * dist); cam.lookAt(mid); cam.updateProjectionMatrix();
   const yy = (rows * CELL) - y - CELL;
-  r.setViewport(x, yy, CELL, CELL); r.setScissor(x, yy, CELL, CELL); r.render(scene, cam);
+  const shoot = o => {
+    scene.add(o); o.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(o), size = box.getSize(new THREE.Vector3());
+    const mid = frame ? frame.mid : box.getCenter(new THREE.Vector3());
+    const rad = frame ? frame.rad : Math.max(.3, size.length() / 2), dist = rad / Math.sin(cam.fov * Math.PI / 360) * 1.05;
+    cam.position.set(mid.x, mid.y + Math.sin(PITCH) * dist, mid.z + Math.cos(PITCH) * dist); cam.lookAt(mid); cam.updateProjectionMatrix();
+    r.setViewport(x, yy, CELL, CELL); r.setScissor(x, yy, CELL, CELL); r.render(scene, cam);
+    scene.remove(o);
+    return size;
+  };
+  let o; try { o = make(); } catch (e) { b.textContent = label + ' (error)'; out.push([label, 'error ' + e.message]); return; }
+  let before = null;
+  if (SET === 'tall' && model) { shoot(plotted(obj(makeBuilding(model, 3)))); before = drawnPixels(x, yy); }
+  const size = shoot(o);
   hist[label] = cellColors(x, yy);
-  scene.remove(o);
   out.push([label, size.toArray().map(v => +v.toFixed(2)).join('x')]);
+  if (before) {
+    const now = drawnPixels(x, yy), gr = now.rows / Math.max(1, before.rows), gn = now.n / Math.max(1, before.n), g = Math.max(gr, gn);
+    const say = `${g.toFixed(2)} times the level-50 drawing (rows ${gr.toFixed(2)}, pixels ${gn.toFixed(2)})`;
+    out.push([label.replace(/ t4$/, '') + ' t3 / t4', g < GROWN ? `error the top level does not grow: ${say}, under ${GROWN}` : 'grows ' + say]);
+  }
 });
+// { n, rows }: how many pixels of the cell the model draws, and how many rows from its top drawn row to its lowest,
+// leaving out the ground (the color at the cell's corner)
+function drawnPixels(x, y) {
+  const gl = r.getContext(), w = Math.round(CELL * r.getPixelRatio()), px = new Uint8Array(w * w * 4);
+  gl.readPixels(Math.round(x * r.getPixelRatio()), Math.round(y * r.getPixelRatio()), w, w, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  const key = i => (px[i] >> 4) << 8 | (px[i + 1] >> 4) << 4 | (px[i + 2] >> 4), bg = key(0);
+  let n = 0, lo = w, hi = -1;
+  for (let i = 0; i < px.length; i += 4) if (key(i) !== bg) { n++; const row = Math.floor(i / 4 / w); if (row < lo) lo = row; if (row > hi) hi = row; }
+  return { n, rows: hi < lo ? 0 : hi - lo + 1 };
+}
 // Sharper part 3b: a tower's two level-5 paths look apart at level 10 and still at level 20 under each fork, judged by
 // the colors the cell draws (what a player sees, not the parts list): the share of the model's drawn pixels whose color
 // one side has and the other has not. Before 3b a level-20 Cannon or Crossbow drew the same base on both paths.

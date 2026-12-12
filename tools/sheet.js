@@ -2,7 +2,9 @@
 // game draws, one cell each, from the town view's camera angle under the game's lights (tools/sheet.html), one PNG per
 // set: buildings (tier 0), tall (tier 4, the top level mark), towers (each kind at level 1, each path at 10, each fork
 // at 20, and fails when a tower's two paths draw under 0.25 of their colors apart at 10 or under either fork at 20),
-// foes (every raider and boss) and capital (the six institutions). The cell is 120 px by default (about twice
+// foes (every raider and boss) and capital (the six institutions). The buildings and tall sets draw each model at its
+// plot's size from one shared frame, so they compare cell by cell, and tall fails a building whose level-100 drawing
+// is under 1.03 times its level-50 one (Sharper part 3c). The cell is 120 px by default (about twice
 // a building's size in a phone's home view); pass 60 to see them near the size play draws them.
 import fs from 'node:fs';
 import path from 'node:path';

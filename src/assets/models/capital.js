@@ -53,7 +53,8 @@ const INSTITUTION = {
     k.box(0, 0, 0, .86, .05, .66, 'stoneL');
     k.box(0, .05, -.27, .8, .42, .07, 'plank');
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.box(sx * .37, .05, sz * .27, .06, .42, .06, 'wood');
-    k.gable(0, .47, 0, .96, .78, .26, 'roofR');
+    // (Sharper part 3c: a plain red roof read as the Sawmill) a roof striped red and white like a market awning
+    for (let i = 0; i < 6; i++) k.gable(-.4 + i * .16, .47, 0, .16, .78, .26, i % 2 ? 'white' : 'roofR');
     k.box(0, .16, -.23, .6, .24, .02, 'black');
     for (let r = 0; r < 3; r++) for (let i = 0; i < 3; i++) k.box(-.18 + i * .18, .2 + r * .065, -.218, .12, .018, .01, i === 1 ? 'paintY' : 'white', { ao: false });
     k.box(0, .62, .33, .3, .1, .02, 'paintY');

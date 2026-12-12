@@ -27,6 +27,12 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _sc = new THREE.Vec
 export const tierOf = level => level >= 100 ? 4 : level >= 50 ? 3 : level >= 25 ? 2 : level >= 10 ? 1 : 0;
 const MAXPUFF = 80;
 const FIT = .96; // how far a building may reach from its plot's middle (a plot is 2 across, pads stand 1.5 away)
+/* The scale a building model takes on its plot (1, or less when it reaches past FIT), and its box before that scale.
+   The contact sheet (tools/sheet.html) draws buildings through this too, so it judges their size as play does. */
+export function plotFit(obj) {
+  const bx = new THREE.Box3().setFromObject(obj), reach = Math.max(-bx.min.x, bx.max.x, -bx.min.z, bx.max.z);
+  return { fit: reach > FIT ? FIT / reach : 1, bx };
+}
 /* Whether a ground point lies on a board's Airfield site (B.airfield, Thunder Mesa), with a margin m: the runway and the
    hangar on its west side. */
 export const onAirfield = (B, x, z, m = 0) => !!B.airfield && Math.abs(x - (B.airfield.at[0] - .2)) <= .95 + m && Math.abs(z - B.airfield.at[1]) <= AIRFIELD.len / 2 + m;
@@ -199,9 +205,8 @@ export class Board {
     const b = level > 0 ? makeBuilding(BUILDINGS[id].model, tierOf(level)) : makeBuilding('_lot');
     const [x, z] = this.def.plots[id];
     // every model stays on its plot, clear of the pads beside it (review of 2026.11.21-2: the Logging Camp reached 1.09)
-    const bx = new THREE.Box3().setFromObject(b.obj), reach = Math.max(-bx.min.x, bx.max.x, -bx.min.z, bx.max.z);
-    const fit = reach > FIT ? FIT / reach : 1;
-    if (reach > FIT) { b.obj.scale.setScalar(fit); b.top *= fit; }
+    const { fit, bx } = plotFit(b.obj);
+    if (fit < 1) { b.obj.scale.setScalar(fit); b.top *= fit; }
     // the model's reach from the plot's middle, for the close look's props (src/render/detail.js)
     const box = { x0: bx.min.x * fit, x1: bx.max.x * fit, z0: bx.min.z * fit, z1: bx.max.z * fit };
     b.obj.position.set(x, 0, z);

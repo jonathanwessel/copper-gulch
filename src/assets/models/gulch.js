@@ -42,7 +42,7 @@ export function ingots(k, x, z, c = 'steel') { for (let row = 0; row < 3; row++)
 export function rocks(k, x, z, c1, c2, n, r, seed) { const R = rng(seed); for (let i = 0; i < n; i++) { const a = R() * 6.28, d = R() * r; k.dode(x + Math.cos(a) * d, .05 + R() * .1, z + Math.sin(a) * d * .7, .14 + R() * .18, R() < .5 ? c1 : c2, { ry: R() * 3, sy: .7 + R() * .4 }); } }
 let LAMPS = null; // filled while a building is made, so it knows where its lamps are
 export function lantern(k, x, z, h = .62, y = 0) { if (LAMPS) LAMPS.push(new THREE.Vector3(x + .12, y + h - .11, z)); k.box(x, y, z, .04, h, .04, 'woodD'); k.box(x + .06, y + h - .02, z, .14, .03, .03, 'woodD'); k.box(x + .12, y + h - .16, z, .07, .1, .07, 'glowW', { mat: 'glow' }); k.box(x + .12, y + h - .065, z, .1, .015, .1, 'woodD'); }
-export function flag(k, x, y, z, c = 'paintR') { k.box(x, y, z, .025, .5, .025, 'woodD'); k.box(x + .13, y + .34, z, .24, .14, .015, c); }
+export function flag(k, x, y, z, c = 'paintR', h = .5) { k.box(x, y, z, .025, h, .025, 'woodD'); k.box(x + .13, y + h - .16, z, .24, .14, .015, c); }
 export function rails(k, x, z, len, ry = 0) { const c = Math.cos(ry), s = Math.sin(ry); for (const o of [-.07, .07]) k.box(x + c * o, 0, z - s * o, .025, .025, len, 'steel', { ry, mat: 'metal' }); for (let i = -len / 2 + .05; i < len / 2; i += .12) k.box(x + s * i, 0, z + c * i, .22, .015, .04, 'woodD', { ry }); }
 export function cart(k, y = 0, load = 'rock', x = 0, z = 0) { k.box(x, y + .05, z, .2, .12, .26, 'iron', { mat: 'metal' }); for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.cyl(x + sx * .1, y + .04, z + sz * .08, .04, .02, 'black', { rz: Math.PI / 2, seg: 8 }); k.dode(x, y + .17, z, .09, load, { sy: .6 }); }
 
@@ -66,10 +66,17 @@ const R = {
     k.box(0, 0, -.02, .42, .42, .2, 'black'); for (const sx of [-1, 1]) k.box(sx * .22, 0, .08, .07, .48, .07, 'wood'); k.box(0, .46, .08, .55, .08, .09, 'wood');
     rails(k, 0, .45, .8);
     const ct = part(k2 => cart(k2, 0, c.ore)); add('cart', ct, new THREE.Vector3(0, .02, .45));
-    k.cone(.55, 0, .45, .2, .2, c.ore, { seg: 6 }); k.box(-.55, 0, .45, .04, .5, .04, 'woodD'); k.box(-.55, .42, .45, .2, .14, .03, 'cream');
+    k.cone(.55, 0, .45, .2, .2, c.ore, { seg: 6 }); if (!c.bin) { k.box(-.55, 0, .45, .04, .5, .04, 'woodD'); k.box(-.55, .42, .45, .2, .14, .03, 'cream'); }
     return .85;
   },
-  cumine(k, add) { return R.mine(k, add, { r1: 'verd', r2: 'rock', ore: 'copper' }); },
+  cumine(k, add) {
+    // (Sharper part 3c: the mines were one rock and one tunnel) an ore house on stilts under a green copper roof
+    const top = R.mine(k, add, { r1: 'verd', r2: 'rock', ore: 'copper', bin: true });
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.box(.6 + sx * .14, 0, -.05 + sz * .14, .05, .55, .05, 'woodD');
+    k.box(.6, .55, -.05, .4, .3, .38, 'woodL', { jit: .06 }); k.gable(.6, .85, -.05, .48, .46, .2, 'verd');
+    k.box(.47, .45, .2, .1, .04, .34, 'woodD', { rx: .5 });
+    return Math.max(top, 1.05);
+  },
   pit(k, add) {
     k.cyl(-.15, 0, -.1, .52, .05, 'stoneD', { seg: 10 }); k.cyl(-.15, 0, -.1, .42, .055, 'black', { seg: 10 });
     // the headframe: two A-legs and the winding wheel on top
@@ -150,7 +157,8 @@ const R = {
   },
   toolsmith(k, add) {
     // a smithy: stone forge with a hood, an open front, an anvil, and a rack of tools
-    const top = shed(k, 0, -.25, 1.3, .7, .6, 'wood', 'roofS', { trim: 'woodD' });
+    // (Sharper part 3c: the Smelter beside it wore the same gray roof) a blue roof
+    const top = shed(k, 0, -.25, 1.3, .7, .6, 'wood', 'roofB', { trim: 'woodD' });
     k.box(-.35, 0, .2, .5, .36, .4, 'stone', { jit: .1 }); k.box(-.35, .36, .2, .54, .04, .44, 'stoneD');
     const hot = part(k2 => k2.box(0, 0, 0, .3, .05, .26, 'glowO', { mat: 'fire' })); add('hot', hot, new THREE.Vector3(-.35, .37, .2));
     k.cyl(-.35, .45, .2, .22, .3, 'iron', { r2: .06, seg: 4, mat: 'metal', ry: Math.PI / 4 }); const sm = stack(k, -.35, .75, .2, .55, .06); add('smoke', null, sm);
@@ -197,14 +205,15 @@ const R = {
   },
   dmine(k, add) {
     // a mining camp: a timbered adit in a rocky bank, a cart on short rails, an ore heap, a rocker box and a tent
-    rocks(k, -.1, -.45, 'rockR', 'rock', 8, .6, 7); k.dode(-.1, .25, -.55, .45, 'rockR', { sy: .8, ry: .6 }); k.dode(.4, .12, -.4, .3, 'rock', { ry: 1.4 });
+    // (Sharper part 3c: its rust rock read as the Iron Mine) plain brown rock and a big white crew tent
+    rocks(k, -.1, -.45, 'rock', 'rockD', 8, .6, 7); k.dode(-.1, .25, -.55, .45, 'rock', { sy: .8, ry: .6 }); k.dode(.4, .12, -.4, .3, 'rockD', { ry: 1.4 });
     k.box(-.1, 0, -.12, .36, .36, .2, 'black'); for (const sx of [-1, 1]) k.box(-.1 + sx * .19, 0, -.02, .06, .42, .06, 'wood'); k.box(-.1, .4, -.02, .48, .07, .08, 'wood');
     rails(k, -.1, .35, .7);
     const ct = part(k2 => cart(k2, 0, 'copper')); add('cart', ct, new THREE.Vector3(-.1, .02, .35));
     k.cone(.45, 0, .3, .24, .22, 'copper', { seg: 6 }); k.cone(.6, 0, .5, .13, .12, 'rockR', { seg: 5 });
     // the rocker box by a water barrel
     k.box(.5, .05, -.05, .36, .1, .16, 'woodL', { rz: -.15 }); k.box(.5, 0, -.05, .05, .08, .2, 'woodD'); barrel(k, .78, -.2);
-    k.gable(-.62, 0, .55, .44, .5, .32, 'cream', { jit: .04 }); k.box(-.62, 0, .8, .12, .22, .02, 'cloth');
+    k.gable(-.58, 0, .5, .6, .66, .46, 'white', { jit: .04 }); k.box(-.58, 0, .84, .16, .3, .02, 'cloth');
     k.box(.2, 0, .7, .03, .32, .03, 'woodD', { rz: .5 }); k.box(.27, .26, .7, .14, .03, .03, 'steel', { mat: 'metal', rz: .5 });
     return .95;
   },
@@ -218,7 +227,11 @@ const R = {
    - level 100 (tier 4): a wide gold band round the top of the foundation and a gold flag.
    Decision (review of 2026.11.21-4 before release): a shop sign on its own post read as a gallows or a road barrier,
    and no recipe says where its wall is, so level 10 has no sign. */
-export const GROW = { found: .14, tall: 1.16 };
+export const GROW = { found: .14, tall: 1.16, top: 1.42, wide: 1.12, reach: .94 };
+/* Sharper part 3c (Evaluation 3: "tier 4 is the first model on a slab"): at level 100 the main mass grows past level
+   50's, over two fifths taller than the first model and a tenth wider, as far as the plot allows (GROW.reach, under the board's
+   FIT, which would shrink the whole model). */
+const growOf = tier => tier >= 4 ? { tall: GROW.top, wide: GROW.wide } : { tall: GROW.tall, wide: 1 };
 function milestones(k, tier, top, id, base) {
   const at = (x, z) => base && base.has(x, z) ? GROW.found : 0; // on the foundation
   if (tier >= 1) { crate(k, .78, .78, .16, at(.78, .78)); barrel(k, -.8, .8, at(-.8, .8)); }
@@ -226,7 +239,8 @@ function milestones(k, tier, top, id, base) {
   if (tier >= 2) for (const [x, z] of [[-.92, .92], [.56, .92]]) lantern(k, x, z, .62, at(x, z));
   // the flag stands on the foundation's front corner, so it belongs to its own building (it stood at the back of the
   // plot, by a pad or a neighbor, in the same review)
-  if (tier >= 3 && !['hall'].includes(id)) { const c = tier >= 4 ? 'gold' : 'paintR'; if (base) flag(k, base.x0 + .07, GROW.found, base.z1 - .07, c); else flag(k, -.7, top - .25, -.6, c); }
+  // level 100's gold flag flies from a pole half again as tall, so even a flat pit or farm grows (Sharper part 3c)
+  if (tier >= 3 && !['hall'].includes(id)) { const c = tier >= 4 ? 'gold' : 'paintR', h = tier >= 4 ? .8 : .5; if (base) flag(k, base.x0 + .07, GROW.found, base.z1 - .07, c, h); else flag(k, -.7, top - .25, -.6, c, h); }
   if (tier >= 4 && base) { // a wide gold band round the foundation's top course
     const { x0, x1, z0, z1 } = base, y = GROW.found * .5 - .045, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, t = .035; // over the line between the courses
     for (const [x, z, w, d] of [[cx, z1, x1 - x0 + 2 * t, t], [cx, z0, x1 - x0 + 2 * t, t], [x0, cz, t, z1 - z0], [x1, cz, t, z1 - z0]]) k.box(x, y, z, w, .09, d, 'gold', { mat: 'metal' });
@@ -235,8 +249,8 @@ function milestones(k, tier, top, id, base) {
 /* Level 50 and up: the building's main mass (every part taller than a prop, standing on the ground) goes up onto a
    stone foundation and grows a course taller; yard props outside the foundation stay on the ground. Returns the
    foundation's box with has(x, z) (for what stands on it), or null when nothing is tall enough. */
-const _grow = new THREE.Matrix4(), _lift = new THREE.Matrix4();
-function foundation(k) {
+const _grow = new THREE.Matrix4(), _lift = new THREE.Matrix4(), _back = new THREE.Matrix4();
+function foundation(k, grow = growOf(3)) {
   const all = Object.values(k.parts).flat(), bb = new THREE.Box3();
   for (const g of all) g.computeBoundingBox();
   // the main mass: parts standing on the ground taller than a prop, or (a low building such as the Clay Bank's cut
@@ -244,10 +258,27 @@ function foundation(k) {
   for (const h of [.3, .15]) { for (const g of all) { const b = g.boundingBox; if (b.max.y - b.min.y > h && b.min.y < .06) bb.union(b); } if (!bb.isEmpty()) break; }
   if (bb.isEmpty()) return null;
   const c = v => Math.max(-.9, Math.min(.9, v)), m = .05;
-  const base = { x0: c(bb.min.x - m), x1: c(bb.max.x + m), z0: c(bb.min.z - m), z1: c(bb.max.z + m) };
+  // which parts go up: those whose middle stands inside the main mass's box (before it widens)
+  const sel = { x0: c(bb.min.x - m), x1: c(bb.max.x + m), z0: c(bb.min.z - m), z1: c(bb.max.z + m) };
+  const inSel = (x, z, e = 0) => x >= sel.x0 - e && x <= sel.x1 + e && z >= sel.z0 - e && z <= sel.z1 + e;
+  const up = all.filter(g => { const b = g.boundingBox; return inSel((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2, .02); });
+  // how much wider it may grow about its middle: every part that goes up (roofs and eaves too) stays within GROW.reach
+  const cx0 = (bb.min.x + bb.max.x) / 2, cz0 = (bb.min.z + bb.max.z) / 2, ub = new THREE.Box3();
+  for (const g of up) ub.union(g.boundingBox);
+  let wd = grow.wide;
+  for (const [v, mid] of [[ub.min.x, cx0], [ub.max.x, cx0], [ub.min.z, cz0], [ub.max.z, cz0]]) {
+    const d = v - mid, room = (d > 0 ? GROW.reach - mid : -GROW.reach - mid) / (d || 1e-9);
+    if (Math.abs(d) > 1e-6 && room > 0) wd = Math.min(wd, room);
+  }
+  wd = Math.max(1, wd);
+  _grow.makeTranslation(-cx0, 0, -cz0).premultiply(_back.makeScale(wd, grow.tall, wd)).premultiply(_lift.makeTranslation(cx0, GROW.found, cz0));
+  for (const g of up) g.applyMatrix4(_grow);
+  const sx = x => cx0 + (x - cx0) * wd, sz = z => cz0 + (z - cz0) * wd;
+  const base = { x0: c(sx(bb.min.x) - m), x1: c(sx(bb.max.x) + m), z0: c(sz(bb.min.z) - m), z1: c(sz(bb.max.z) + m) };
   base.has = (x, z, e = 0) => x >= base.x0 - e && x <= base.x1 + e && z >= base.z0 - e && z <= base.z1 + e;
-  _grow.makeScale(1, GROW.tall, 1).premultiply(_lift.makeTranslation(0, GROW.found, 0));
-  for (const g of all) { const b = g.boundingBox; if (base.has((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2, .02)) g.applyMatrix4(_grow); }
+  // moves a point that stood on the main mass (a moving part, a chimney's smoke, a lamp) the way its parts moved
+  base.lift = v => { if (inSel(v.x, v.z, .02)) { v.x = sx(v.x); v.z = sz(v.z); v.y = v.y * grow.tall + GROW.found; } };
+  base.tall = grow.tall;
   const w = base.x1 - base.x0, d = base.z1 - base.z0, cx = (base.x0 + base.x1) / 2, cz = (base.z0 + base.z1) / 2, F = GROW.found;
   // two courses of dressed stone, the top one set back a little, and joints on every side so it reads as laid stone
   k.box(cx, 0, cz, w, F * .5, d, 'stoneD', { jit: .14, ao: false });
@@ -335,11 +366,11 @@ export function makeBuilding(id, tier = 0) {
     top = (R[id] || MORE[id])(k, add) || 1;
     let base = null;
     if (tier >= 3) { // the recipe's parts, moving parts, chimneys and lamps all go up onto the foundation
-      base = foundation(k);
-      const up = v => { if (base && base.has(v.x, v.z, .02)) v.y = v.y * GROW.tall + GROW.found; };
+      base = foundation(k, growOf(tier));
+      const up = v => { if (base) base.lift(v); };
       for (const m of movers) { up(m.node.position); m.y0 = m.node.position.y; }
       smoke.forEach(up); lights.forEach(up);
-      if (base) top = top * GROW.tall + GROW.found;
+      if (base) top = top * base.tall + GROW.found;
     }
     milestones(k, tier, top, id, base);
   } else { shed(k, 0, 0, 1.2, .9, .6, 'wood', 'roofR'); }
