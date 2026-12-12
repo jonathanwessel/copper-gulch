@@ -956,6 +956,9 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     goalAim = !tipUp && doneFor <= 0 && goalCur && goalCur.at ? goalCur.at(goalContext(game, town)) : null;
     // the spotlight lies on the strip's own Hold waves, the button its step carries (clarity fix 8x)
     if (goalAim && goalAim.el === '#holdWaves' && goalCur.hold && !goalHold.hidden) goalAim = { el: goalHold };
+    // the lot or building the goal names, marked on its ground in the goal's cream, a card open or not (the fix "the
+    // goal's lot is plain to find with a card open": with a tower's card open the Sawmill lot looked like every other lot)
+    viewApi.setGoalLot(goalAim && goalAim.plot || null);
     markTg = busy ? null : goalAim;
     markBox = null;
     // the card of the spotlit pad or building is open: point at its Build, Upgrade or path button instead
@@ -1100,6 +1103,9 @@ export function mountPlay(root, game, viewApi, shell = {}) {
       // Sawmill lot" names a lot on screen and not one of many Build pills (fix 3a item 1: path, pit, foreman)
       const marked = markTg && markTg.plot === id && markW, named = !marked && !!goalAim && goalAim.plot === id;
       if ((!p && !flat) || (!L && !un) || (!L && !named && openId && openId.startsWith('spot:'))) { if (!t.hidden) t.hidden = true; continue; }
+      // while the goal names a lot, the other empty lots' quiet Build pills step aside: beside "then tap Build" a Build
+      // pill on the next lot read as the one to tap (the goal lot fix's read, foreman-phone and path-phone)
+      if (!L && !named && !marked && !flat && goalAim && goalAim.plot && goalAim.plot !== id) { if (!t.hidden) t.hidden = true; continue; }
       // a tag stays whole on screen while its building shows (review of 2026.11.19-11: "Lv 1" cut at the right edge)
       // the open card names it and says its level, and the glow marks it (review of 2026.11.20-10: "Level 10" over "Level 10")
       if (p && !marked && openId === id) { if (!t.hidden) t.hidden = true; continue; }
@@ -1133,6 +1139,18 @@ export function mountPlay(root, game, viewApi, shell = {}) {
       // under an open card too, while the goal names it (fix 3j part 2's read: in foreman-land the Sawmill lot lay under
       // the goal strip with the Lumber Camp card open, and the goal named a tag no one could see)
       if (p && (marked || named)) { const [tw, th] = tagSize.get(t) || [56, 26]; for (const c of coverBoxes) if (c.bar && px - tw / 2 < c.r && px + tw / 2 > c.l && py - th < c.b + 2) py = Math.max(py, c.b + 2 + th); if (marked) markAt = { x: px, y: py }; }
+      // the goal's named tag pushed below the top bar onto its own lot sits just under the lot instead, clear of every
+      // cover, so the lot's cream frame shows (the goal lot fix, 2026-12-12: in fork-land the tag hid the whole lot)
+      if (p && named && py > p.y + 1) {
+        const lb = viewApi.lotBox(id), [tw, th] = tagSize.get(t) || [56, 26];
+        if (lb && py - th < lb.b && py > lb.t + (lb.b - lb.t) * .4) {
+          const y2 = lb.b + 4 + th, x2 = Math.min(Math.max((lb.l + lb.r) / 2, half), viewW - half);
+          // never onto the selected tower, where it would hide (the fork shots on a phone: a lot just above the tower)
+          // nor onto the building whose card is open, where it read as that building's label (foreman-land, the Lumber Camp)
+          const ob = openId && !openId.startsWith('spot:') ? viewApi.lotBox(openId) : null, obx = ob && { l: ob.l - 8, r: ob.r + 8, t: ob.t - 50, b: ob.b + 8 };
+          if (y2 < innerHeight - 4 && !coverBoxes.some(c => !c.n.hidden && x2 - tw / 2 < c.r && x2 + tw / 2 > c.l && y2 - th < c.b && y2 > c.t) && !(selBox && tagOn(t, x2, y2, selBox)) && !(obx && tagOn(t, x2, y2, obx))) { py = y2; px = x2; }
+        }
+      }
       if (p) { const [tw, th] = tagSize.get(t) || [56, 26], l = px - tw / 2, r = px + tw / 2, tp = py - th; if (coverBoxes.some(c => !c.n.hidden && l < c.r && r > c.l && tp < c.b && py > c.t)) { if (!t.hidden) t.hidden = true; if (marked) markAt = null; continue; } }
       if (p && selBox && !marked && tagOn(t, px, py, selBox)) { if (!t.hidden) t.hidden = true; continue; }
       if (t.hidden) t.hidden = false;

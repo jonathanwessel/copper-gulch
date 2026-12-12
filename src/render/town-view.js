@@ -11,7 +11,7 @@ import { FOES, JAM } from '../data/foes.js';
 import { laneHides } from '../data/towns/index.js';
 import { pointAt } from '../core/path.js';
 import { Battle } from './battle.js';
-import { Selection } from './select.js';
+import { Selection, GoalLot } from './select.js';
 import { pickTarget, pickFoe, pickWorker, hitPx, project } from './pick.js';
 import { Planes } from './air.js';
 import { airBuilt, planesOver } from '../core/air.js';
@@ -29,7 +29,7 @@ export function startTownView(canvas, game, { onTap = () => {}, onFrame = () => 
   // builds rise in scaffolding (Juice part 1): the board hears this town's builds before it places their models
   const offBuild = game.bus.on('build', e => { if (e.town === town.id) board.rise.mark(e.id, e.level, e.by); });
   v.scene.add(board.group);
-  const battle = new Battle(board, game), selection = new Selection(board, battle);
+  const battle = new Battle(board, game), selection = new Selection(board, battle), goalLot = new GoalLot(board);
   // the Airfield's planes, drawn while they patrol this place (src/render/air.js); its model shows built or surveyed
   // drawn half again as big as the model, so a plane reads at a phone's home view (fresh-eyes read of 2026.11.28-3);
   // 2.2 since clarity fix 8ap: at 1.5 it was about 25 px wide there and read as a sign by a building
@@ -86,6 +86,21 @@ export function startTownView(canvas, game, { onTap = () => {}, onFrame = () => 
     view: v, board, battle, rig, game, selection, holds: new Set(),
     /* Highlight what a card is open for: { plot }, { spot } or null. */
     select: target => { selection.set(target); if (!target) rig.keep(null); },
+    /* The plot the goal names (or null): a dashed cream square on its ground, unless its own card is open (the fix "the
+       goal's lot is plain to find with a card open"). Smoke and the shots read goalLot.plot to see it is connected. */
+    setGoalLot: id => {
+      goalLot.set(id || null, selection.target && selection.target.plot || null);
+      const at = goalLot.plot && town.def.board.plots[goalLot.plot]; // the camera's keep slides it clear of an open card once
+      rig.also = at ? { id: goalLot.plot, x: at[0], z: at[1] } : null;
+    },
+    get goalLot() { return goalLot.plot; },
+    /* A plot's ground on screen { l, t, r, b } from its four corners (client pixels), or null when one is behind the camera. */
+    lotBox: id => {
+      const at = town.def.board.plots[id]; if (!at) return null;
+      const b = { l: Infinity, t: Infinity, r: -Infinity, b: -Infinity };
+      for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const p = project(v.cam, canvas, _a.set(at[0] + dx, 0, at[1] + dz), size); if (!p) return null; b.l = Math.min(b.l, p.x); b.r = Math.max(b.r, p.x); b.t = Math.min(b.t, p.y); b.b = Math.max(b.b, p.y); }
+      return b;
+    },
     /* What covers the board (client pixels): the top bar's lower edge, and the open card's box or null. Read by the
        interface five times a second; the camera refits its home view and keeps the selected thing clear of the card. */
     setView(top, cover, low = null, beside = null) {
@@ -161,7 +176,7 @@ export function startTownView(canvas, game, { onTap = () => {}, onFrame = () => 
     /* The boss's entrance (smoke): how far the camera leans now, how many leans have started, and the camera's own
        state against the one drawn. */
     leanState: () => ({ k: rig.leanNow(), on: !!rig.leaning, leans: rig.leans, own: { ...rig.c }, drawn: rig.leaning ? { ...rig.drawn } : { ...rig.c } }),
-    stop(lose = false) { offBuild(); cancelAnimationFrame(raf); planes.dispose(); selection.dispose(); battle.dispose(); board.dispose(); v.dispose(); if (lose) v.renderer.forceContextLoss(); },
+    stop(lose = false) { offBuild(); cancelAnimationFrame(raf); planes.dispose(); selection.dispose(); goalLot.dispose(); battle.dispose(); board.dispose(); v.dispose(); if (lose) v.renderer.forceContextLoss(); },
   };
   function frame(now) {
     raf = requestAnimationFrame(frame);
@@ -193,6 +208,7 @@ export function startTownView(canvas, game, { onTap = () => {}, onFrame = () => 
     rig.update(dt);
     battle.update(dt, t, v.cam, game.clock.alpha, game.stats.steps);
     selection.update(t);
+    goalLot.update(t);
     let gates = ''; for (const e of board.entrances) gates += e.obj.scale.y + ',';
     const key = v.tier + '|' + lastLevels + '|' + lastTowers + '|' + gates, since = frames - shadowAt;
     // a new shadow box is taken only as the map is drawn again, at most every third frame, so the box and the map

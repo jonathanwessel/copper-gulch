@@ -1290,6 +1290,31 @@ async function shotNow(pg, f, size) {
     return 'the goal names the ' + name + ' and its tag reads "' + (t && !t.hidden ? t.textContent.trim() : 'nothing') + '" (point ' + r(p.x) + ',' + r(p.y) + (cb ? ' card ' + r(cb.left) + ',' + r(cb.top) + '-' + r(cb.right) + ',' + r(cb.bottom) : '') + (sb ? ' selected ' + JSON.stringify(sb, (k, v) => typeof v === 'number' ? r(v) : v) : '') + (t ? ' tag ' + t.offsetWidth + 'x' + t.offsetHeight : '') + ')';
   });
   if (lotMiss) errs.push(size + ': ' + path.basename(f) + ' ' + lotMiss);
+  // with a card open, the lot the goal names wears the goal's cream square on its ground, and its plot is seen: at least 9
+  // of 25 points over it clear of every bar, card and strip and on screen (the goal lot fix, 2026-12-12: path-land's lot
+  // under the goal strip and the card's edge, fork-land's off the screen's left edge, every lot alike on a phone). A lot
+  // the view could not bring clear while the selection stays clear of its card is allowed, by the camera's own word
+  // (`rig.alsoMoved.none`), and printed as a note
+  const lotSeen = await pg.evaluate(async () => {
+    const g = document.getElementById('goal'), coach = document.getElementById('coach'), card = document.querySelector('#card:not([hidden])');
+    if (!card || !g || g.hidden || g.classList.contains('done') || (coach && !coach.hidden) || !CG.game || !CG.play || !CG.town || !CG.town.projectPoint || document.documentElement.classList.contains('flat')) return '';
+    const G = await import('./src/core/goals.js');
+    const now = G.goalNow(CG.game), at = now && now.at ? now.at(G.goalContext(CG.game, CG.game.town)) || {} : {}, id = at.plot;
+    if (!id || CG.play.current() === id) return '';
+    if (CG.town.goalLot !== id) return 'the goal names the ' + id + ' lot and its ground has no goal square (' + CG.town.goalLot + ')';
+    const [x, z] = CG.game.town.def.board.plots[id];
+    const covers = [...document.querySelectorAll('.hudleft > *, .hudright > *, .hudright .side > *, #goal, #goodsStrip, #card:not([hidden]), #sheet')].filter(n => !n.hidden && n.offsetParent !== null).map(n => n.getBoundingClientRect());
+    let clear = 0;
+    for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) {
+      const q = CG.town.projectPoint(x - 1 + i / 2, 0, z - 1 + j / 2);
+      if (q && q.x > 0 && q.y > 0 && q.x < innerWidth && q.y < innerHeight && !covers.some(b => q.x > b.left && q.x < b.right && q.y > b.top && q.y < b.bottom)) clear++;
+    }
+    if (clear >= 9) return '';
+    const m = CG.town.rig && CG.town.rig.alsoMoved;
+    if (m && m.none && String(m.key).endsWith('|' + id)) { window.__shotNote = 'the goal lot ' + id + ' shows ' + clear + ' of 25 points, and the view found no slide that keeps the selection clear'; return ''; }
+    return 'the goal names the ' + id + ' lot and ' + clear + ' of 25 points of its plot are seen (slide ' + JSON.stringify(m || null) + ')';
+  });
+  if (lotSeen) errs.push(size + ': ' + path.basename(f) + ' ' + lotSeen);
   // a toast that says to tap a place on the map has that place's label on screen and on top at its middle, not under an
   // open card (Evaluation 3 fix 3g item 2: "Tap Thunder Mesa to see what happened." while the Laws card covered it)
   const tapPlace = await pg.evaluate(() => {

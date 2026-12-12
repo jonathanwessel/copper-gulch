@@ -2080,8 +2080,16 @@ async function run() {
       await page.goto(srvBd.url + '?coach=off&start=gulch'); await waitFor(page, () => window.CG && CG.ready);
       await page.evaluate(() => { localStorage.clear(); const n = document.getElementById('newsOk'); if (n) n.click(); document.getElementById('play').click(); });
       await waitFor(page, () => window.CG && CG.town && CG.town.frames > 3 && CG.play);
-      const none = await page.evaluate(async () => { CG.play.openMenu(); await new Promise(r => setTimeout(r, 300)); const x = !!document.getElementById('badgeList'); CG.play.sheets.close(); return x; });
-      if (none) bad.push(width + ': a Badges part with no badge earned');
+      // the part and the badge count read at one moment: the test start (?start=gulch) earns Copper Gulch and the bandit
+      // boss on its first steps, so a part read as "no badge yet" raced that step and read red once in 2026.12.12-2's
+      // smoke (tools/badge-start-probe.js: the Menu opened before the step in 8 of 8 runs there)
+      const none = await page.evaluate(async () => {
+        const B = await import(new URL('src/core/badges.js', location.href).href);
+        const n = B.badgeCount(CG.game); CG.play.openMenu(); const x = !!document.getElementById('badgeList'); // one tick: the sheet is built as it opens
+        await new Promise(r => setTimeout(r, 300)); CG.play.sheets.close();
+        return x !== n > 0 ? (x ? 'a Badges part with no badge earned' : 'no Badges part with ' + n + ' badges earned') : '';
+      });
+      if (none) bad.push(width + ': ' + none);
       const r = await page.evaluate(async () => {
         const wait = ms => new Promise(r => setTimeout(r, ms)), B = await import(new URL('src/core/badges.js', location.href).href), Data = await import(new URL('src/data/badges.js', location.href).href);
         const g = CG.game; for (const b of Data.BADGES) B.earnBadge(g, b.id, true);

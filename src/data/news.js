@@ -3,6 +3,13 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.12-2',
+    lines: [
+      'The lot your goal names has a white dashed square on the ground, so you can find it with a card open.',
+      'With a card open, the map moves a little to show that lot when it would sit under a bar or off the screen.',
+    ],
+  },
+  {
     v: '2026.12.12-1',
     lines: [
       'The ground no longer has odd-colored squares in towns or on the map.',

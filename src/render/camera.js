@@ -284,7 +284,7 @@ export class CameraRig {
     const cv = this.view.cover;
     if (!p || !cv) {
       if (!p && this.slid && this.slid.g === this.gestures) { this.t.x = this.slid.x; this.t.z = this.slid.z; this.t.dist = this.slid.dist ?? this.t.dist; } // back where it was
-      if (!p) { this.slid = null; this.keepKey = null; this.zoomKey = null; this.keepAt = null; }
+      if (!p) { this.slid = null; this.keepKey = null; this.zoomKey = null; this.keepAt = null; this.alsoKey = null; }
       return;
     }
     if (key !== this.keepKey) { this.keepKey = key; this.keepG = this.gestures; this.keepAt = { x: p.x, z: p.z }; }
@@ -330,7 +330,8 @@ export class CameraRig {
     // 2026.11.20-13: in landscape a selected Glassworks sat half under the card's edge, just above the strip)
     // with a reach (a site's own size on the map), clear by the whole of it: an outpost's middle just above the card left
     // half of it under the card (the ring, part 1c, Pine Hollow on a phone)
-    const clear = (q.x < cv.l - CLEAR - e.r || q.x > cv.r + CLEAR + e.l || q.y < cv.t - CLEAR - e.d || q.y > cv.b + CLEAR + e.u) && !(lw && q.x > lw.l - 20 && q.x < lw.r + 20 && q.y > lw.t - 40 && q.y < lw.b + 20);
+    const clearAt = (x, y) => (x < cv.l - CLEAR - e.r || x > cv.r + CLEAR + e.l || y < cv.t - CLEAR - e.d || y > cv.b + CLEAR + e.u) && !(lw && x > lw.l - 20 && x < lw.r + 20 && y > lw.t - 40 && y < lw.b + 20);
+    const clear = clearAt(q.x, q.y);
     // a circle that fits in no part even after the step back: its middle goes to the middle of the roomiest part, so it
     // runs off both sides alike (review of 2026.11.20-7: an empty pit's Mortar circle on a desktop ran off the left edge
     // only, with the map at its farthest)
@@ -338,8 +339,14 @@ export class CameraRig {
     // the middle from the part's own top: the part beside the side column starts above the top bar's foot, and its middle
     // read from that foot put a tall card's tower on the card's edge, under it (clarity fix 8af, why-old on a phone)
     if (rad > 0 && !raw.some(fits)) for (const a of raw) if (a.r - a.l >= 120 && a.b - a.t >= 120 && (!room || (a.r - a.l) * (a.b - a.t) > room.area)) room = { x: (a.l + a.r) / 2, y: (a.t + TOP_GAP + a.b) / 2, area: (a.r - a.l) * (a.b - a.t) };
+    // where the selection may stand and the keep leaves it (every return below without a move), for the goal's lot's
+    // slide (alsoFit): it moves the view only as far as the selection stays settled, so the keep never undoes it
+    const fitsAny = raw.some(fits), gaps = (x, y) => y > top + TOP_GAP && y < H - 20 && x > r.left + SIDE_GAP && x < W - SIDE_GAP;
+    const ringAt = (x, y) => !fitsAny || ((!lw || x + e.r < lw.l || x - e.l > lw.r || y + e.d < lw.t - 4 || y - e.u > lw.b) && x - e.l > r.left + 8 && x + e.r < W - 8 && y - e.u > top + 8 && y + e.d < H - 8 && (x + e.r < cv.l || x - e.l > cv.r || y + e.d < cv.t || y - e.u > cv.b));
+    const roomy = parts.filter(a => !(a.w < 120 || a.h < (a === parts[0] ? (H - r.top < W - r.left ? 120 : ABOVE_SHORT) : 80)) && !(rad > 0 && !a.o && parts.some(b => b.o && b.w >= 120 && b.h >= 120)));
+    const settled = (x, y) => room ? Math.hypot(x - room.x, y - room.y) < 40 : (clearAt(x, y) && ringAt(x, y) && gaps(x, y)) || roomy.some(a => x >= a.l && x <= a.r && y >= a.t && y <= a.b);
     if (room) {
-      if (Math.hypot(q.x - room.x, q.y - room.y) < 40) return;
+      if (Math.hypot(q.x - room.x, q.y - room.y) < 40) { this.alsoFit(key, p, q, raw, settled); return; }
       const g1 = this.ground(q.x, q.y, this.t), g2 = this.ground(room.x, room.y, this.t);
       if (!g1 || !g2) return;
       if (!this.slid || this.slid.g !== this.gestures) this.slid = { x: this.t.x, z: this.t.z, dist: this.t.dist, g: this.gestures };
@@ -350,7 +357,7 @@ export class CameraRig {
     // short-land and pit-land the ring ran under the strip)
     const offStrip = !lw || q.x + e.r < lw.l || q.x - e.l > lw.r || q.y + e.d < lw.t - 4 || q.y - e.u > lw.b;
     const ring = !raw.some(fits) || (offStrip && q.x - e.l > r.left + 8 && q.x + e.r < W - 8 && q.y - e.u > top + 8 && q.y + e.d < H - 8 && (q.x + e.r < cv.l || q.x - e.l > cv.r || q.y + e.d < cv.t || q.y - e.u > cv.b));
-    if (clear && ring && q.y > top + TOP_GAP && q.y < H - 20 && q.x > r.left + SIDE_GAP && q.x < W - SIDE_GAP) return; // well on screen and not under the card
+    if (clear && ring && q.y > top + TOP_GAP && q.y < H - 20 && q.x > r.left + SIDE_GAP && q.x < W - SIDE_GAP) { this.alsoFit(key, p, q, raw, settled); return; } // well on screen and not under the card
     let best = null, bd = Infinity;
     for (const a of parts) {
       // too small to show the thing and its label in (review of 2026.11.20-6: on the landscape map the town slid into the
@@ -361,7 +368,7 @@ export class CameraRig {
       // above takes ABOVE_SHORT there
       if (a.w < 120 || a.h < (a === parts[0] ? (H - r.top < W - r.left ? 120 : ABOVE_SHORT) : 80)) continue;
       if (rad > 0 && !a.o && parts.some(b => b.o && b.w >= 120 && b.h >= 120)) continue; // a part its circle fits in comes first (review of 2026.11.20-7: a pit inside the thin part left of a desktop card stayed with its circle off the edge)
-      if (inside(a)) return;
+      if (inside(a)) { this.alsoFit(key, p, q, raw, settled); return; }
       const x = a.r < a.l ? (a.l + a.r) / 2 : Math.min(a.r, Math.max(a.l, q.x)), y = a.b < a.t ? (a.t + a.b) / 2 : Math.min(a.b, Math.max(a.t, q.y));
       const d = Math.hypot(x - q.x, y - q.y);
       if (d < bd) { bd = d; best = { x, y }; }
@@ -371,6 +378,55 @@ export class CameraRig {
     if (!g1 || !g2) return;
     if (!this.slid || this.slid.g !== this.gestures) this.slid = { x: this.t.x, z: this.t.z, dist: this.t.dist, g: this.gestures };
     this.t.x += g1.x - g2.x; this.t.z += g1.z - g2.z;
+  }
+  /* The goal's lot (fix "the goal's lot is plain to find with a card open", 2026-12-12): with a card open, the lot the
+     goal names lay under the goal strip and the card's edge (path-land) or off the screen's edge (fork-land). Once the
+     selection is settled, once per selection and goal, the view slides the least that brings the lot's middle part clear
+     of the bars, the card and the goods strip and on screen, as long as the selection stays where the keep leaves it
+     (settled); when no such slide exists the view stays, and the lot's tag points its way. A player's own move ends it,
+     as for the keep. `also` is { id, x, z } or null, set by the town view from the goal's plot. */
+  alsoFit(key, p, q, raw, settled) {
+    const g = this.also; if (!g) return;
+    const k = key + '|' + g.id; if (this.alsoKey === k) return; this.alsoKey = k;
+    // its middle 70% across and most of its depth for rig state s: a lot whose edge touches a bar still reads as that lot.
+    // No room above it for its tag: beside a landscape card the band is too short for the selection, the lot and a tag
+    // over it (the probe found no slide or step back for fork-land with 24 px), so a tag that would cover its own lot
+    // sits just below it instead (src/ui/play.js)
+    const lot = s => {
+      const b = { l: Infinity, r: -Infinity, t: Infinity, b: -Infinity };
+      for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const c = this.proj(s, g.x + dx, 0, g.z + dz); b.l = Math.min(b.l, c.x); b.r = Math.max(b.r, c.x); b.t = Math.min(b.t, c.y); b.b = Math.max(b.b, c.y); }
+      const w = b.r - b.l, h = b.b - b.t;
+      return { l: b.l + w * .15 - 4, r: b.r - w * .15 + 4, t: b.t + h * .15 - 4, b: b.b - h * .15 + 4 };
+    };
+    const free = (m, dx = 0, dy = 0) => raw.some(a => m.l + dx >= a.l && m.r + dx <= a.r && m.t + dy >= a.t && m.b + dy <= a.b);
+    const m = lot(this.t);
+    if (free(m)) { this.alsoMoved = { key: k, clear: true }; return; }
+    const keepSlid = () => { if (!this.slid || this.slid.g !== this.gestures) this.slid = { x: this.t.x, z: this.t.z, dist: this.t.dist, g: this.gestures }; };
+    // a slide, as far as the selection stays settled
+    let best = null, bd = Infinity;
+    for (let dx = -240; dx <= 240; dx += 8) for (let dy = -200; dy <= 200; dy += 8) {
+      const d = Math.hypot(dx, dy); if (d >= bd || !free(m, dx, dy) || !settled(q.x + dx, q.y + dy)) continue;
+      bd = d; best = [dx, dy];
+    }
+    if (best) {
+      const g1 = this.ground(q.x, q.y, this.t), g2 = this.ground(q.x + best[0], q.y + best[1], this.t);
+      if (!g1 || !g2) return;
+      keepSlid(); this.t.x += g1.x - g2.x; this.t.z += g1.z - g2.z;
+      this.alsoMoved = { key: k, dx: best[0], dy: best[1] }; // read by the probe
+      return;
+    }
+    // no slide keeps the selection settled (in landscape the keep stands a tower at its band's edge, fork-land 2 px from
+    // the goods strip's line): a small step back with the selection held on its point on screen, so it stays settled
+    for (const f of [1.1, 1.2, 1.3, 1.4, 1.5]) {
+      const dist = Math.min(this.max, this.t.dist * f); if (dist <= this.t.dist) break;
+      const s = { ...this.t, dist };
+      for (let i = 0; i < 2; i++) { const q2 = this.proj(s, p.x, p.y, p.z), a = this.ground(q2.x, q2.y, s), b = this.ground(q.x, q.y, s); if (!a || !b) return; s.x += a.x - b.x; s.z += a.z - b.z; }
+      if (!free(lot(s))) continue;
+      keepSlid(); this.t.x = s.x; this.t.z = s.z; this.t.dist = dist;
+      this.alsoMoved = { key: k, back: f };
+      return;
+    }
+    this.alsoMoved = { key: k, none: true };
   }
   /* Slide the map so world point p lands on screen point (x, y) (client pixels): a tip card's spotlight whose pad sat
      under the top bar (clarity fix 10, review 10: the Mortar card's box lay on Hold waves, its pit hidden under it). */

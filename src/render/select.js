@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { towerAt, towerStats, isPit } from '../core/defense.js';
 import { TOWERS } from '../data/towers.js';
 import { FOES, JAM } from '../data/foes.js';
+import { dashSquare, goalLotShown } from './goal-lot-plan.js';
 
 const mat = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, fog: false });
 
@@ -116,4 +117,27 @@ export class Selection {
     this.glow.scale.set(.5, 1, .5); this.glowMat.uniforms.uOp.value = .32 + .28 * pulse;
   }
   dispose() { this.group.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
+}
+
+/* The lot the goal names, marked on the ground: a dashed square in the goal's cream round its plot, gently breathing,
+   shown whether a card is open or not (src/render/goal-lot-plan.js says why). One mesh, one material; set(id) each time
+   the goal's aim is read (src/ui/play.js measure), hidden while that plot's own card is open. */
+export class GoalLot {
+  constructor(board) {
+    this.board = board; this.plot = null;
+    const q = dashSquare(), pos = new Float32Array(q.length * 18);
+    q.forEach(([x0, z0, x1, z1], i) => pos.set([x0, 0, z0, x0, 0, z1, x1, 0, z0, x1, 0, z0, x0, 0, z1, x1, 0, z1], i * 18));
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    this.mesh = new THREE.Mesh(g, mat('#fff8e6', .9)); this.mesh.material.side = THREE.DoubleSide;
+    this.mesh.name = 'goalLot'; this.mesh.visible = false; this.mesh.renderOrder = 3;
+    board.group.add(this.mesh);
+  }
+  /* The goal's plot id (or null) and the plot whose card is open (or null). */
+  set(goalPlot, selectedPlot) {
+    const id = goalLotShown(goalPlot, selectedPlot), at = id && this.board.def.plots[id];
+    this.plot = at ? id : null; this.mesh.visible = !!at;
+    if (at) this.mesh.position.set(at[0], .04, at[1]);
+  }
+  update(t) { if (this.mesh.visible) this.mesh.material.opacity = .72 + .23 * (.5 + .5 * Math.sin(t * 3)); }
+  dispose() { this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
 }
