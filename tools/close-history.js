@@ -32,15 +32,12 @@ export const DECIDED = [
   { line: "balance: close seed 3: Blizzard is the best pick on 2 pads in ridge", why: "PLAN.md M7, the balance close lines: the guess is narrow, the wave runs give the side real pads" },
   { line: "balance: close seed 3: Barrage is the best pick on 1 pad in ridge", why: "PLAN.md M7, the balance close lines: the guess is narrow, the wave runs give the side real pads" },
   { line: "balance: close seed 4: Barrage is the best pick on 1 pad in ridge", why: "PLAN.md M7, the balance close lines: the guess is narrow, the wave runs give the side real pads" },
-  { line: "balance: close seed 4: Cold Snap is the best pick on 2 pads in falls", why: "PLAN.md M7, the balance close lines: the guess is narrow, the wave runs give the side real pads" },
   { line: "balance: close seed 4: Shockwave is the best pick on 1 pad in falls", why: "PLAN.md M7, the balance close lines: the guess is narrow, the wave runs give the side real pads" },
   { line: "balance: close seed 5: Barrage is the best pick on 1 pad in ridge", why: "PLAN.md M7, the balance close lines: the guess is narrow, the wave runs give the side real pads" },
-  { line: "balance: close seed 5: Cold Snap is the best pick on 2 pads in falls", why: "PLAN.md M7, the balance close lines: the guess is narrow, the wave runs give the side real pads" },
   { line: "balance: close seed 5: Shockwave is the best pick on 1 pad in falls", why: "PLAN.md M7, the balance close lines: the guess is narrow, the wave runs give the side real pads" },
   { line: "balance: close seed 6: Barrage is the best pick on 1 pad in ridge", why: "PLAN.md M7, the balance close lines: the guess is narrow, the wave runs give the side real pads" },
-  { line: "balance: close seed 6: Cold Snap is the best pick on 2 pads in falls", why: "PLAN.md M7, the balance close lines: the guess is narrow, the wave runs give the side real pads" },
   { line: "balance: close seed 6: Shockwave is the best pick on 1 pad in falls", why: "PLAN.md M7, the balance close lines: the guess is narrow, the wave runs give the side real pads" },
-  { line: "balance: close Iron Ridge after its first hour: frost does 35.1% of the damage (limit 36%)", why: "PLAN.md M7, the balance close lines: steady, the bots favor Blizzard, the Frost guess box" },
+  { line: "balance: close Iron Ridge after its first hour: frost does 35.1% of the damage (limit 36%)", why: "PLAN.md M7, the Frost guess box (2026-12-12): no Ridge Frost number agreed with the runs on more pads on more than one seed of four, so the Ridge guess and this share stay" },
 ];
 /* The box lines of this run split into those still owed a box and those decided: raws maps a numberless line to the
    raw lines it came from in this run. */

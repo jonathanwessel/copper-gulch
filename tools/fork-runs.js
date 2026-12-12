@@ -15,7 +15,7 @@
 // from a late Mesa saved when the bots' first Tesla Coil reached level 19).
 import fs from 'node:fs';
 import * as BAL from './balance.js';
-const { empire, options } = BAL;
+const { empire, options, standFor, STRATEGIES } = BAL;
 import { Town } from '../src/core/town.js';
 import { fight, startWave, fitsSpot, roadOf, towerOpen, lanesOf } from '../src/core/defense.js';
 import { STEP } from '../src/core/clock.js';
@@ -25,9 +25,13 @@ import { loadGame } from '../src/core/setup.js';
 import { decode } from '../src/core/save.js';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
-/* The side the runs favored on each pad, from an earlier run's printed rows (its first set only). */
-const readRuns = file => { const out = {}; let sets = 0; for (const l of fs.readFileSync(file, 'utf8').split('\n')) { if (l.startsWith('set ') && ++sets > 1) break; const m = l.match(/\| (\w+) pad (\d+) (\w) at [\d.]+ \|.*\| runs ([\w ]+?) \| guess/); if (m) out[m[1] + ' ' + m[2] + ' ' + m[3]] = m[4]; } return out; };
-const AGAINST = process.argv.includes('--against') ? readRuns(process.argv[process.argv.indexOf('--against') + 1]) : null;
+/* A support fork's runs decide a pad only when its sides' leaks differ by DECIDE or more (2026-12-12, the Frost guess
+   box: in a town at its wall most raiders get through on both sides, and the side "with the raiders falling sooner" was
+   then a thousandth's coin flip on half the Falls' pads). Other kinds are judged by their own damage, every pad counted. */
+export const DECIDE = 2;
+const decisive = leaks => !SUPPORT.has(KIND) || Math.max(...leaks) - Math.min(...leaks) >= DECIDE;
+/* The side the runs favored on each pad, from an earlier run's printed rows (its first set only), and whether they decided it. */
+const readRuns = file => { const out = {}; let sets = 0; for (const l of fs.readFileSync(file, 'utf8').split('\n')) { if (l.startsWith('set ') && ++sets > 1) break; const m = l.match(/\| (\w+) pad (\d+) (\w) at [\d.]+ \|.*\| runs ([\w ]+?) \| guess/); if (m) out[m[1] + ' ' + m[2] + ' ' + m[3]] = { side: m[4], decisive: decisive(l.split(' | ').slice(3, -2).map(s => +(s.match(/ [\d.]+M (\d+)/) || [0, 0])[1])) }; } return out; };
 const NORUNS = process.argv.includes('--noruns'), KIND = arg('kind', 'cannon'), SEED = +arg('seed', 1), WAVES = +arg('waves', 5), PATH = arg('path', null), FROM = arg('from', null);
 const TOWNS = arg('towns', KIND === 'tesla' ? 'mesa,radium' : 'ridge,falls').split(',');
 
@@ -55,6 +59,8 @@ export function runs(town, spot, kind, path, fork, waves = WAVES) {
 
 /* Kinds whose fork trades the tower's own hits for help to the others: judged by the whole defense, not its own damage. */
 export const SUPPORT = new Set(['frost', 'mortar']); // the Mortar too since its fork (2026.12.02-7): Shockwave's worth is in the raiders it throws back past the others
+// read here, below SUPPORT and KIND, which its pads' decisive mark needs
+const AGAINST = process.argv.includes('--against') ? readRuns(process.argv[process.argv.indexOf('--against') + 1]) : null;
 export function forkRuns(e, kind = KIND) {
   const rows = [];
   for (const id of TOWNS) {
@@ -67,7 +73,9 @@ export function forkRuns(e, kind = KIND) {
         for (const f of [null, ...Object.keys(FORKS[kind])]) out[f || 'none'] = NORUNS ? { own: 0, all: 0, leaks: 0, fell: 0 } : runs(t, i, kind, path, f);
         const keep = t.towers;
         t.towers = keep.filter(x => x.spot !== i).concat([{ spot: i, kind, level: FORK_LEVEL - 1, path, fork: null, cd: 0, spent: 0, pulses: 0 }]);
-        const o = options(t).filter(o => o.up && o.spot === i).sort((a, b) => b.value - a.value)[0];
+        // the active player's own guess in that town, as forkJudge in tools/balance.js (standFor: from the Falls on it counts
+        // only the raiders still standing; until 2026-12-12 this tool asked without it, so its Falls guess was not the bots')
+        const o = options(t, standFor(STRATEGIES.active, t)).filter(o => o.up && o.spot === i).sort((a, b) => b.value - a.value)[0];
         t.towers = keep;
         out.guess = o ? o.path : '-';
         // a support fork (SUPPORT) wins by the fewest raiders through, then by raiders falling nearest the entrance
@@ -91,10 +99,17 @@ if (process.argv[1].endsWith('fork-runs.js')) {
   for (const id of TOWNS) {
     const rs = rows.filter(r => r.town === id);
     if (!rs.length) continue;
-    if (AGAINST) { const ok = rs.filter(r => AGAINST[id + ' ' + r.spot + ' ' + r.path] === (FORKS[KIND][r.guess] || {}).name).length, n = rs.filter(r => AGAINST[id + ' ' + r.spot + ' ' + r.path]).length; console.log(`seed ${SEED} | ${id} | guess agrees with the earlier runs on ${ok} of ${n} | guess: ${F.map(k => N(k) + ' ' + rs.filter(r => r.guess === k).length).join(', ')}`); continue; }
+    if (AGAINST) {
+      const was = r => AGAINST[id + ' ' + r.spot + ' ' + r.path], hit = r => was(r) && was(r).side === (FORKS[KIND][r.guess] || {}).name;
+      const ok = rs.filter(hit).length, n = rs.filter(was).length, dn = rs.filter(r => was(r) && was(r).decisive), dok = dn.filter(hit).length;
+      console.log(`seed ${SEED} | ${id} | guess agrees with the earlier runs on ${ok} of ${n}${SUPPORT.has(KIND) ? `, on ${dok} of the ${dn.length} they decided` : ''} | guess: ${F.map(k => N(k) + ' ' + rs.filter(r => r.guess === k).length).join(', ')}${set ? ' | set ' + set : ''}`);
+      continue;
+    }
     const won = k => rs.filter(r => r.best === k).length, guessed = k => rs.filter(r => r.guess === k).length, agree = rs.filter(r => r.guess === r.best).length;
     const sum = k => rs.reduce((a, r) => a + r[k].own, 0) / rs.length;
-    console.log(`seed ${SEED} | ${id} | runs: ${F.map(k => N(k) + ' ' + won(k)).join(', ')} | guess: ${F.map(k => N(k) + ' ' + guessed(k)).join(', ')} | agree ${agree} of ${rs.length} | mean ${['none', ...F].map(k => (k === 'none' ? 'none' : N(k)) + ' ' + M(sum(k))).join(', ')}${set ? ' | set ' + set : ''}`);
+    // a support fork's pads the runs decided (DECIDE), and the guess on those alone
+    const dec = rs.filter(r => decisive(F.map(k => r[k].leaks))), decided = SUPPORT.has(KIND) && !NORUNS ? ` | decided ${dec.length}: ${F.map(k => N(k) + ' ' + dec.filter(r => r.best === k).length).join(', ')}, guess agrees ${dec.filter(r => r.guess === r.best).length}` : '';
+    console.log(`seed ${SEED} | ${id} | runs: ${F.map(k => N(k) + ' ' + won(k)).join(', ')} | guess: ${F.map(k => N(k) + ' ' + guessed(k)).join(', ')} | agree ${agree} of ${rs.length}${decided} | mean ${['none', ...F].map(k => (k === 'none' ? 'none' : N(k)) + ' ' + M(sum(k))).join(', ')}${set ? ' | set ' + set : ''}`);
   }
   }
 }

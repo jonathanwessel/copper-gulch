@@ -12,6 +12,7 @@
 import { readPad, PadState, pickToward, nearest, PAD } from './pad-plan.js';
 
 let used = false; // a pad has been used on this device since the page opened (the coach's card waits for it)
+const HINT_H = 22; // the A hint's height in px (.padhint in index.html)
 /* True once a controller has been plugged in and used here. */
 export const padUsed = () => used;
 let under = null; // what the box stands on now ({ spot }, { plot } or { air }), for its tip card's spotlight
@@ -32,6 +33,11 @@ const pressable = root => [...root.querySelectorAll('button, [role="button"], in
 export function startGamepad(cg = window.CG) {
   const state = new PadState(), html = document.documentElement;
   const box = document.createElement('div'); box.className = 'padcursor'; box.hidden = true; document.body.append(box);
+  // what A does where the box stands, under the box (Controller hints item 1: once the tip card closed, nothing on screen
+  // said it). On the box A opens the card of the thing in it, never builds or upgrades by itself, so "Open" fits every
+  // thing; on a button LB or RB lit it says "Press".
+  const hint = document.createElement('div'); hint.className = 'padhint'; hint.hidden = true; hint.setAttribute('aria-hidden', 'true');
+  const key = document.createElement('b'), word = document.createTextNode(' Open'); key.textContent = 'A'; hint.append(key, word); document.body.append(hint);
   let raf = 0, last = performance.now(), cur = null, shown = '';
   const pads = () => { const list = (navigator.getGamepads && navigator.getGamepads()) || []; for (const p of list) if (p && p.connected !== false) return p; return null; };
   /* The things the box can stand on in the town in play: every pad, every plot and the Airfield, where they are on
@@ -70,8 +76,14 @@ export function startGamepad(cg = window.CG) {
     else if (root.id === 'card' && cg.play) cg.play.close();
   };
   const click = sel => { const n = document.querySelector(sel); if (n && shows(n) && !n.disabled) n.click(); };
-  /* The box goes to the thing nearest the screen's middle when it has none, or none is left on screen. */
-  const place = () => { const list = things(); if (!list.length) { cur = null; return; } if (!cur || !list.some(p => p.key === cur.key)) cur = nearest({ x: innerWidth / 2, y: innerHeight / 2 }, list); };
+  /* The box goes to the lot or pad the goal names when it has none, or its own is gone from the screen (the strip's own
+     target, play.js goalHit), else to the thing nearest the screen's middle. */
+  const goalKey = () => { const g = cg.play && cg.play.goalHit(); return g ? (g.plot ? 'p' + g.plot : 's' + g.spot) : null; };
+  const place = () => {
+    const list = things(); if (!list.length) { cur = null; return; }
+    if (cur && list.some(p => p.key === cur.key)) return;
+    const k = goalKey(); cur = (k && list.find(p => p.key === k)) || nearest({ x: innerWidth / 2, y: innerHeight / 2 }, list);
+  };
   /* The buttons on screen in reading order (rows from the top, then left to right), and the focus one step along them
      from the button in focus, round at the ends; the first (or last) when none has it. */
   const hud = () => pressable(document.body).filter(n => !n.closest(TOP.join(','))).map(mid).sort((a, b) => (Math.abs(a.y - b.y) > 16 ? a.y - b.y : a.x - b.x));
@@ -140,18 +152,35 @@ export function startGamepad(cg = window.CG) {
     const k = p ? Math.max(.55, Math.min(2, (2 * p.r + 14) / 54)).toFixed(2) : '';
     const want = p ? Math.round(p.x) + ',' + Math.round(p.y) + ',' + k : '';
     if (want !== shown) { shown = want; box.hidden = !p; if (p) box.style.transform = 'translate(' + Math.round(p.x) + 'px,' + Math.round(p.y) + 'px) scale(' + k + ')'; }
+    // the A hint: "Open" under the box while nothing covers the town, "Press" under the button LB or RB lit, and none
+    // while a card is on top, where A presses the card's own button (the fresh-eyes read of the first build: "A Open"
+    // under the box beside the tip's lit Got it, and nothing near Menu once RB lit it). Measured only when it moves.
+    const hk = onButton ? 'lit' : p && !top ? want : '';
+    if (hk !== hintAt || (onButton && lit !== hintLit)) {
+      hintAt = hk; hintLit = onButton ? lit : null; hint.hidden = !hk;
+      if (onButton) { const r = lit.getBoundingClientRect(); putHint((r.left + r.right) / 2, r.top, r.bottom, 'Press'); }
+      else if (hk) { const half = 27 * +k; putHint(p.x, p.y - half, p.y + half, 'Open'); }
+    }
   }
+  let hintAt = '', hintLit = null;
+  /* The hint under a thing's foot, or over its head when the foot is near the screen's bottom, kept inside the screen. */
+  function putHint(x, top, bottom, verb) {
+    if (word.data !== ' ' + verb) word.data = ' ' + verb;
+    const y = bottom + 4 + HINT_H + 6 > innerHeight ? top - 4 - HINT_H : bottom + 4, cx = Math.max(36, Math.min(innerWidth - 36, x));
+    hint.style.transform = 'translate(' + Math.round(cx) + 'px,' + Math.round(y) + 'px)';
+  }
+  const hide = () => { box.hidden = true; hint.hidden = true; shown = ''; hintAt = ''; hintLit = null; };
   const on = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } };
-  const off = () => { if (!pads() && raf) { cancelAnimationFrame(raf); raf = 0; box.hidden = true; shown = ''; setPad(false); } };
+  const off = () => { if (!pads() && raf) { cancelAnimationFrame(raf); raf = 0; hide(); setPad(false); } };
   addEventListener('gamepadconnected', on);
   addEventListener('gamepaddisconnected', () => setTimeout(off, 0));
   // a finger or the mouse takes over: the box and the focus ring go until the pad is used again
-  addEventListener('pointerdown', () => { if (html.classList.contains('padon')) { setPad(false); box.hidden = true; shown = ''; } }, { capture: true, passive: true });
+  addEventListener('pointerdown', () => { if (html.classList.contains('padon')) { setPad(false); hide(); } }, { capture: true, passive: true });
   if (pads()) on();
   return {
     /* Smoke: where the box is ({ x, y, key }) or null, and a new town's box starts over. */
     box: () => (cur ? { ...(where(cur) || {}), key: cur.key } : null),
     reset: () => { cur = null; },
-    stop: () => { cancelAnimationFrame(raf); raf = 0; box.remove(); },
+    stop: () => { cancelAnimationFrame(raf); raf = 0; box.remove(); hint.remove(); },
   };
 }

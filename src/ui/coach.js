@@ -174,6 +174,7 @@ export function startCoach({ game, town, root, locate = () => null, pause = () =
     const h = (e.say || e.head) ? helper(town, game) : null;
     // the words as the input in use reads them (Tap or Pick), set again when it changes (cginput)
     cur = { e, title: (e.head && e.head(h)) || e.title, text: (e.say && e.say(h)) || e.text }; words2(); layer.hidden = false; layer.dataset.id = e.id;
+    text.classList.toggle('list', !!e.list); // a card of several controls: one a line (the controller's)
     go.hidden = !e.go; go.textContent = e.button || ''; ok.textContent = e.go ? 'Stay here' : 'Got it'; ok.classList.toggle('primary', !e.go);
     pause(true); place();
     hush(); paintSpeak();

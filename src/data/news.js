@@ -3,6 +3,14 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.12-3',
+    lines: [
+      'With a controller, a small A Open label sits under the white box.',
+      'The white box starts on the lot or pad your goal names.',
+      'The controller tip card lists one button a line.',
+    ],
+  },
+  {
     v: '2026.12.12-2',
     lines: [
       'The lot your goal names has a white dashed square on the ground, so you can find it with a card open.',

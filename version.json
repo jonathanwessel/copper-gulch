@@ -1,4 +1,4 @@
 {
-  "version": "2026.12.12-2",
-  "notes": "The goal lot has a dashed square and the map shows it with a card open"
+  "version": "2026.12.12-3",
+  "notes": "A controller shows A Open by its box and starts on the goal"
 }

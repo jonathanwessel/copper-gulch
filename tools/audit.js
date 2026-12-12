@@ -252,7 +252,8 @@ export function explainerRules() {
     // the speaker button reads every card aloud (src/audio/speech.js): no emoji or symbol the voice cannot say, no
     // name left as {boss}, and no "x3" (write "3 times")
     for (const x of [e.title, e.text]) {
-      const odd = [...(x || '')].filter(ch => !/[\x20-\x7e]/.test(ch) && SAY_SYMBOLS[ch] === undefined);
+      // a list card (list: true, one control a line) breaks its lines, which the voice reads as a pause (sayable)
+      const odd = [...(x || '')].filter(ch => !/[\x20-\x7e]/.test(ch) && SAY_SYMBOLS[ch] === undefined && !(e.list && x === e.text && ch === String.fromCharCode(10)));
       if (odd.length) p.push('explainer ' + e.id + ' has ' + odd.join('') + ', which cannot be read aloud');
       if (/[{}]/.test(x || '')) p.push('explainer ' + e.id + ' has a name left in braces');
       if (/\bx\d|\d+x\b/.test(x || '')) p.push('explainer ' + e.id + ' writes x3 or 3x (write "3 times", it is read aloud)');

@@ -331,3 +331,13 @@ test('the Deeds box says where a deed comes from while none is held (fix 3j part
   assert.deepEqual(DEED_HOW, ['Deeds come from', 'Signing a charter']);
   for (const w of DEED_HOW) assert.deepEqual(textIssues(w), [], w);
 });
+
+test('the controller card names one control a line, in plain words (Controller hints item 3)', () => {
+  const e = EXPLAINERS.find(x => x.id === 'gamepad'), lines = e.text.split(String.fromCharCode(10));
+  assert.equal(e.list, true);
+  assert.deepEqual(lines, ['Move the box with the D-pad or left stick.', 'A opens the building or stone pad in the box.', 'B closes a card.', 'LB and RB pick a button on screen. A presses it.', 'The right stick moves the map.', 'LT and RT zoom in and out.', 'Y presses Call now. Start pauses the game.']);
+  // the reads' vague words stay gone ("the pad" alone reads as the controller), and each line fits a phone card's width
+  for (const l of lines) { assert.ok(l.length <= 48, l); assert.doesNotMatch(l, /go through|what it is on|the triggers|the pad\b|light the next|Y is /, l); assert.deepEqual(textIssues(l), [], l); }
+  // read aloud as sentences, the line breaks a pause
+  assert.equal(sayable(e.title, e.text), 'Playing with a controller. ' + lines.join(' '));
+});

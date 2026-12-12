@@ -27,6 +27,26 @@ export async function padCheck(page) {
     const holds = () => { const b = boxEl(); if (!b || b.hidden) return null; const r = b.getBoundingClientRect(); return mids().filter(m => m.x > r.left && m.x < r.right && m.y > r.top && m.y < r.bottom).map(m => m.key); };
     await press(15); const k1 = CG.pad.box(), a1 = boxAt(), h1 = holds();
     res.first = { key: k1 && k1.key, box: a1, holds: h1 };
+    // 1b. the box's first place is the lot the goal names (its cream square, CG.town.goalLot) when that lot is on screen
+    // (Controller hints item 2: "Pick the Lumber Camp" with the box on a pad across the town)
+    const gl = CG.town.goalLot, lb = gl && CG.town.lotBox(gl), mx = lb && (lb.l + lb.r) / 2, my = lb && (lb.t + lb.b) / 2;
+    res.first.goal = gl || null; res.first.goalOn = !!(lb && mx > 8 && mx < innerWidth - 8 && my > 8 && my < innerHeight - 8);
+    const gm = document.getElementById('goalMark'), gt = document.querySelector('.gtext');
+    res.first.strip = gt ? gt.textContent : ''; res.first.mark = gm && !gm.hidden ? { on: gm.classList.contains('onel'), r: (b => [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)])(gm.getBoundingClientRect()) } : null;
+    // a goal on a pad: the thing whose middle lies inside the goal's ring on the ground (the spotlight's own mark, not on
+    // a button), the one nearest the ring's middle
+    const m = res.first.mark;
+    if (m && !m.on && m.r[2] > 0) {
+      const cx = m.r[0] + m.r[2] / 2, cy = m.r[1] + m.r[3] / 2, inside = mids().filter(q => q.x > m.r[0] && q.x < m.r[0] + m.r[2] && q.y > m.r[1] && q.y < m.r[1] + m.r[3]);
+      inside.sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy));
+      res.first.ring = inside.length ? inside[0].key : null;
+    }
+    // 1c. under (or over) the box, a hint that says what A does there, whole on screen (Controller hints item 1)
+    const hn = [...document.querySelectorAll('.padhint')].find(n => !n.hidden && n.getClientRects().length), bx = boxEl();
+    if (hn && bx) {
+      const h = hn.getBoundingClientRect(), b = bx.getBoundingClientRect();
+      res.hint = { text: (hn.textContent || '').replace(/\s+/g, ' ').trim(), dx: Math.round((h.left + h.right) / 2 - (b.left + b.right) / 2), gapBelow: Math.round(h.top - b.bottom), gapAbove: Math.round(b.top - h.bottom), whole: h.left >= 0 && h.top >= 0 && h.right <= innerWidth && h.bottom <= innerHeight };
+    } else res.hint = null;
     // 2. pushes move it the way pushed (right, else left, down or up: a thing at the screen's edge has nothing past it)
     res.moved = null;
     for (const [i, dx, dy] of [[15, 1, 0], [14, -1, 0], [13, 0, 1], [12, 0, -1]]) {
@@ -36,7 +56,7 @@ export async function padCheck(page) {
     // 3. A opens the card of the thing under the box
     const under = CG.pad.box(); await press(0); await wait(250);
     const card = document.getElementById('card'), want = under && (under.key[0] === 's' ? 'spot:' + under.key.slice(1) : under.key === 'air' ? 'air' : under.key.slice(1));
-    res.opened = { want, current: CG.play.current(), shown: !card.hidden || (want === 'air' && CG.play.sheets.current === 'airfield') };
+    res.opened = { want, current: CG.play.current(), shown: !card.hidden || (want === 'air' && CG.play.sheets.current === 'airfield'), hint: [...document.querySelectorAll('.padhint')].some(n => !n.hidden) };
     // 4. a push puts the focus on the card's buttons, with a ring that shows; B closes the card
     await press(13); await wait(100);
     const f = document.activeElement, cs = f && getComputedStyle(f);
@@ -64,7 +84,12 @@ export async function padCheck(page) {
       if (!f || f === document.body) continue;
       seen.add(f.id || (f.textContent || '').trim().slice(0, 16));
       if (f.closest('.coachcard, .newscard, #sheet, #mapCard, #card')) inLayer = true;
-      if (i === 0) { const cs = getComputedStyle(f); ring = cs.outlineStyle + ' ' + cs.outlineWidth; boxOff = !boxAt(); }
+      if (i === 0) {
+        const cs = getComputedStyle(f); ring = cs.outlineStyle + ' ' + cs.outlineWidth; boxOff = !boxAt();
+        // the hint moves under (or over) the lit button and says Press (the read of the first build: nothing near Menu said A)
+        await frames(2); const hn = [...document.querySelectorAll('.padhint')].find(n => !n.hidden && n.getClientRects().length);
+        if (hn) { const h = hn.getBoundingClientRect(), b = f.getBoundingClientRect(); res.rbHint = { text: (hn.textContent || '').replace(/\s+/g, ' ').trim(), over: h.right > b.left && h.left < b.right, gapBelow: Math.round(h.top - b.bottom), gapAbove: Math.round(b.top - h.bottom), whole: h.left >= 0 && h.top >= 0 && h.right <= innerWidth && h.bottom <= innerHeight, button: f.id || (f.textContent || '').trim().slice(0, 16) }; } else res.rbHint = null;
+      }
     }
     const mb = document.getElementById('mapBtn'), mapShows = !!mb && !mb.closest('[hidden]') && mb.getClientRects().length > 0;
     res.rb = { buttons: seen.size, map: seen.has('mapBtn') || !mapShows, menu: seen.has('menuBtn'), ring, boxOff, inLayer };
@@ -73,7 +98,7 @@ export async function padCheck(page) {
     await press(15); const shownBefore = !!boxAt();
     document.getElementById('view').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 5, clientY: innerHeight - 5, pointerId: 9 }));
     document.getElementById('view').dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: 5, clientY: innerHeight - 5, pointerId: 9 }));
-    await frames(3); res.finger = { before: shownBefore, after: !!boxAt() };
+    await frames(3); res.finger = { before: shownBefore, after: !!boxAt(), hint: [...document.querySelectorAll('.padhint')].some(n => !n.hidden) };
     res.stripFinger = strip();
     CG.play.close(); CG.play.sheets.close();
     navigator.getGamepads = real || (() => []); dispatchEvent(new Event('gamepaddisconnected')); await frames(3);
@@ -84,18 +109,25 @@ export async function padCheck(page) {
     return res;
   });
   if (!r.first.key || !r.first.box || !r.first.holds || (r.first.key !== 'air' && (!r.first.holds.includes(r.first.key) || r.first.holds.length !== 1))) out.push('the box did not show on one thing, its own, on screen ' + JSON.stringify(r.first));
+  if (r.first.goalOn && r.first.key !== 'p' + r.first.goal) out.push('the box did not start on the lot the goal names ' + JSON.stringify(r.first));
+  else if (!r.first.goalOn && r.first.ring && r.first.key !== r.first.ring) out.push('the box did not start on the pad the goal ring lies on ' + JSON.stringify(r.first));
+  const near = h => h && Math.abs(h.dx) <= 3 && ((h.gapBelow >= 0 && h.gapBelow <= 12) || (h.gapAbove >= 0 && h.gapAbove <= 12));
+  if (!r.hint || !/^A Open$/.test(r.hint.text) || !near(r.hint) || !r.hint.whole) out.push('no "A Open" hint right by the box, whole on screen ' + JSON.stringify(r.hint));
   if (!r.moved || r.moved.along <= 0) out.push('a push did not move the box the way pushed ' + JSON.stringify(r.moved));
   if (!r.opened.shown || (r.opened.want !== 'air' && r.opened.current !== r.opened.want)) out.push('A did not open the card of the thing under the box ' + JSON.stringify(r.opened));
+  if (r.opened.hint) out.push('the A Open hint stayed on screen with a card open, where A presses the card\'s button');
   if (!r.focus.inCard || !r.focus.notClose || !/solid/.test(r.focus.ring) || /^0/.test(r.focus.ring.split(' ')[1] || '0')) out.push('a push did not put a ring that shows on a button of the card ' + JSON.stringify(r.focus));
   if (!r.closed) out.push('B did not close the card');
   if (!(r.pan > .3)) out.push('the right stick did not pan the town (' + r.pan + ')');
   if (!(r.zoom > .3)) out.push('the right trigger did not zoom in (' + r.zoom + ')');
   if (!r.pause[0] || r.pause[1]) out.push('Start did not pause and start again ' + JSON.stringify(r.pause));
-  if (!r.finger.before || r.finger.after) out.push('a finger did not take the box away ' + JSON.stringify(r.finger));
+  if (!r.finger.before || r.finger.after || r.finger.hint) out.push('a finger did not take the box and its hint away ' + JSON.stringify(r.finger));
   if (/\btap/i.test(r.stripPad)) out.push('the goal strip says tap while the pad is in use: ' + r.stripPad);
   if (/\bPick\b/.test(r.stripPad) && !/\bTap\b/.test(r.stripFinger)) out.push('the goal strip did not say Tap again after a finger: ' + r.stripFinger);
   if (r.rb.buttons < 4 || !r.rb.map || !r.rb.menu || r.rb.inLayer) out.push('RB did not go through the buttons on screen ' + JSON.stringify(r.rb));
   if (!/solid/.test(r.rb.ring) || !r.rb.boxOff) out.push('a button RB put the focus on has no ring, or the box stayed beside it ' + JSON.stringify(r.rb));
+  const near2 = h => h && h.over && ((h.gapBelow >= 0 && h.gapBelow <= 12) || (h.gapAbove >= 0 && h.gapAbove <= 12));
+  if (!r.rbHint || !/^A Press$/.test(r.rbHint.text) || !near2(r.rbHint) || !r.rbHint.whole) out.push('no "A Press" hint right by the button RB lit, whole on screen ' + JSON.stringify(r.rbHint));
   if (!r.rb.boxBack) out.push('a push after RB did not take the box back ' + JSON.stringify(r.rb));
   if (r.boxes !== 1) out.push('the box is not one element on the page: ' + r.boxes);
   padCheck.last = r;

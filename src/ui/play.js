@@ -166,11 +166,20 @@ export function mountPlay(root, game, viewApi, shell = {}) {
   // a goal on the board opens the card of what it names, so an upgrade's price shows as have / need there (clarity fix
   // 3b part 2: "Tap the Rolling Mill and upgrade it to level 5" had no count, and a count beside the level was read as one
   // number in two reviews); a goal on a button only points at it again
+  // What the goal names on the board: its lot ({ plot }) or its pad ({ spot }), else null. A tap on the strip opens it,
+  // and a controller's box starts on it (Controller hints item 2: the goal said "Pick the Lumber Camp" while the box
+  // started on the pad nearest the middle, far from it).
+  const goalThing = () => {
+    const at = goalCur && typeof goalCur.at === 'function' && doneFor <= 0 ? goalCur.at(goalContext(game, town)) || {} : {}, s = at.spot ?? at.tower;
+    if (at.plot && BUILDINGS[at.plot] && town.def.buildings.includes(at.plot)) return { plot: at.plot };
+    if (s !== null && s !== undefined && !at.el) return { spot: s };
+    return null;
+  };
   goal.addEventListener('click', e => {
     if (e.target && e.target.closest && e.target.closest('#goalHold')) { if (!town.waves.hold) hold.click(); return; }
-    const at = goalCur && typeof goalCur.at === 'function' && doneFor <= 0 ? goalCur.at(goalContext(game, town)) || {} : {}, s = at.spot ?? at.tower;
-    if (at.plot && BUILDINGS[at.plot] && town.def.buildings.includes(at.plot)) { open(at.plot); return; }
-    if (s !== null && s !== undefined && !at.el) { openSpot(s); return; }
+    const g = goalThing();
+    if (g && g.plot) { open(g.plot); return; }
+    if (g) { openSpot(g.spot); return; }
     mark.classList.remove('ping'); void mark.offsetWidth; mark.classList.add('ping');
   });
   // the boss bar (src/ui/boss.js) at the foot of the column, so showing it moves nothing above it; a tap opens the boss's card
@@ -1267,7 +1276,7 @@ export function mountPlay(root, game, viewApi, shell = {}) {
   // Ridge's "New research" toast in Pine Hollow, over its Research sheet)
   const destroy = () => { dropToasts('here'); stopBursts(flights); if (ro) ro.disconnect(); for (const off of offs) off(); ui.remove(); const lc = document.getElementById('lostCard'); if (lc) lc.remove(); };
   // tap: what a tap on the board does, for a controller's A (src/ui/gamepad.js)
-  return { frame, open, openSpot, openFoe, openWorker, close, tap: hit => viewApi.onTap(hit), current: () => openId, selBox: selectedTowerBox, el: ui, sheets, openGoods, strip, openMenu, openResearch, openPerks, openAuto, openArms, openIncome, openVault, openWave, openPlaces, openCapital, openAirfield, destroy };
+  return { frame, open, openSpot, openFoe, openWorker, close, tap: hit => viewApi.onTap(hit), goalHit: goalThing, current: () => openId, selBox: selectedTowerBox, el: ui, sheets, openGoods, strip, openMenu, openResearch, openPerks, openAuto, openArms, openIncome, openVault, openWave, openPlaces, openCapital, openAirfield, destroy };
 }
 
 /* Toasts wait their turn: one at a time, at most three waiting (the oldest goes), and a line already showing or

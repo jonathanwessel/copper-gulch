@@ -88,6 +88,8 @@ const SCREENS = [
   ['pad', async () => {
     const wait = ms => new Promise(r => setTimeout(r, ms));
     CG.play.close(); CG.coach.dismiss();
+    // the view as found, put back by the strip scene (the box now starts on the goal, and the tip's spotlight slid the view there)
+    window.__padView = { t: { ...CG.town.rig.t }, c: { ...CG.town.rig.c } };
     // a player in the Gulch met Goods in Dry Creek, so its button is out (fix 3c item 4, rule 47: this run's test start
     // never held Dry Creek, and pad-tip's skipAll brought Goods out between two controller shots, so LB and RB stepped
     // through buttons that moved; the core keeps a fresh Gulch without it, test/reveal.test.js). Set in place: the coach
@@ -116,7 +118,7 @@ const SCREENS = [
     if (document.activeElement !== document.getElementById('menuBtn')) window.__tipMiss = 'RB on the Menu button';
     else if (b && !b.hidden) window.__tipMiss = 'the box stepping aside for a lit button';
   }],
-  ['strip', () => { if (window.__pad) { if (document.activeElement) document.activeElement.blur(); CG.coach.dismiss(); CG.coach.wake(false); navigator.getGamepads = window.__pad.real || (() => []); dispatchEvent(new Event('gamepaddisconnected')); window.__pad = null; } /* the pad scenes' stub and card go first */ const t = CG.game.town; CG.play.close(); t.goods.timber = 124; t.goods.planks = 18; t.goods.ore = 6; t.goods.clay = 40; }],
+  ['strip', () => { if (window.__pad) { if (document.activeElement) document.activeElement.blur(); CG.coach.dismiss(); CG.coach.wake(false); navigator.getGamepads = window.__pad.real || (() => []); dispatchEvent(new Event('gamepaddisconnected')); window.__pad = null; if (window.__padView) { const r = CG.town.rig; Object.assign(r.t, window.__padView.t); Object.assign(r.c, window.__padView.c); r.slid = null; r.keepKey = null; r.alsoKey = null; window.__padView = null; } } /* the pad scenes' stub and card go first, and the view goes back where the pad scene found it: since the box starts on the goal's Lumber Camp (Controller hints), the tip's spotlight slid the view there, and fork-crossbow-desk then judged its goal lot's slide on a stale card cover (the box below Controller hints) */ const t = CG.game.town; CG.play.close(); t.goods.timber = 124; t.goods.planks = 18; t.goods.ore = 6; t.goods.clay = 40; }],
   ['short', () => { const t = CG.game.town; t.goods.ore = 2; t.buildings.mine = Math.max(5, t.level('mine')); CG.play.close(); CG.play.openSpot(3); }],
   ['foreman', () => { const t = CG.game.town; t.buildings.camp = Math.max(10, t.level('camp')); t.coins = 600; CG.play.close(); CG.play.open('camp'); }],
   ['foreman-wait', () => { const t = CG.game.town; delete t.sell.timber; t.coins = 1e6; t.foremen.camp = true; CG.game.shared.market.rate.timber = 1e5; t.goods.timber = 1e6; CG.play.close(); CG.play.open('camp'); }],

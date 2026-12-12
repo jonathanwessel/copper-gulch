@@ -246,8 +246,13 @@ export let ALONE_SLOW = 4;
    player from Silver Falls on), set from tools/fork-runs.js in 2026.11.27-9 with Cold Snap's hits at .65: there
    SLOW_EXTRA and ALONE_SLOW gave Cold Snap no Falls pad on 4 of 6 seeds, where runs of the waves gave it 4-14, and
    10 and 3 agreed with the runs on 26 and 32 of 38 Falls pads on seeds 1 and 2. Each pair is the one its own guess was
-   set by: 10 and 3 for every player put seed 4's Ridge at Blizzard on no pad (the runs give it 4 of 36). */
-export const STAND_SLOW = { extra: 10, alone: 3 };
+   set by: 10 and 3 for every player put seed 4's Ridge at Blizzard on no pad (the runs give it 4 of 36).
+   2026-12-12 (the Frost guess box, PLAN.md M7): extra 14. tools/fork-runs.js had asked for the guess without the
+   standing count, so it read the Falls guess as Cold Snap on 0-2 pads where the bots' own gave 2-10; asked as the bots
+   ask, and judged only on the pads the runs decide (the sides' leaks 2 or more apart, fork-runs DECIDE), 10 agreed with
+   the runs of seeds 1-4 on 46 of 75 decided Falls pads (8, 15, 13, 10 a seed) and 14 on 66 (10, 23, 18, 15), 103 and 115
+   of 152 on every pad; 12 read 59, 16 read 65, and every try with alone 2 or extra 18 and up fewer. */
+export const STAND_SLOW = { extra: 14, alone: 3 };
 /* The share of the road in a lens's reach that none of the other lenses near it reaches (lane 0, every 0.4). */
 export function aloneShare(town, spot, hi, near) {
   const r = lanesOf(town)[0], b = town.def.board, p = b.spots[spot], others = near.map(o => [b.spots[o.spot], towerStats(town, o).range]);
@@ -285,7 +290,7 @@ export let BARRAGE_HITS = .8, PUSH_OWN = .5, PUSH_HELP = 1;
    on 24-26. */
 export let SKY_SEEN = 1, GROUND_SEEN = .75;
 /* For tools/fork-runs.js --sets: try a worth number without editing this file. */
-export const tune = (k, v) => { if (k === 'pushback') PUSH.back = v; if (k === 'pushagain') PUSH.again = v; if (k === 'pushboss') PUSH.boss = v; if (k === 'bargap') BARRAGE.gap = v; if (k === 'barhits') BARRAGE_HITS = v; if (k === 'pushown') PUSH_OWN = v; if (k === 'pushhelp') PUSH_HELP = v; if (k === 'skyseen') SKY_SEEN = v; if (k === 'groundseen') GROUND_SEEN = v; if (k === 'grounddmg') GROUND.dmg = v; if (k === 'skydmg') SKY.dmg = v; if (k === 'airneed') AIR_NEED = v; if (k === 'airleak') AIR_LEAK = v; if (k === 'archits') ARC_HITS = v; if (k === 'rod') ROD_SHARE = v; if (k === 'slowextra') SLOW_EXTRA = v; if (k === 'alone') ALONE_SLOW = v; if (k === 'pulsecap') PULSE_CAP = v; if (k === 'pline') PIERCE_LINE = v; if (k === 'sharpboss') SHARP_BOSS = v; if (k === 'sharpcover') SHARP_COVER = v; if (k === 'sharpfrom') SHARP_FROM = v; if (k === 'hits') ROCKET_HITS = v; if (k === 'hurtat') HURT_AT = v; if (k === 'rotlives') ROT_LIVES = v; if (k === 'hurtbase') HURT.base = v; if (k === 'hurtgain') HURT.gain = v; if (k === 'standfloor') STAND_FLOOR = v; if (k === 'standeff') STAND_EFF = v; if (k === 'stand') STAND_ON = !!v; };
+export const tune = (k, v) => { if (k === 'pushback') PUSH.back = v; if (k === 'pushagain') PUSH.again = v; if (k === 'pushboss') PUSH.boss = v; if (k === 'bargap') BARRAGE.gap = v; if (k === 'barhits') BARRAGE_HITS = v; if (k === 'pushown') PUSH_OWN = v; if (k === 'pushhelp') PUSH_HELP = v; if (k === 'skyseen') SKY_SEEN = v; if (k === 'groundseen') GROUND_SEEN = v; if (k === 'grounddmg') GROUND.dmg = v; if (k === 'skydmg') SKY.dmg = v; if (k === 'airneed') AIR_NEED = v; if (k === 'airleak') AIR_LEAK = v; if (k === 'archits') ARC_HITS = v; if (k === 'rod') ROD_SHARE = v; if (k === 'slowextra') SLOW_EXTRA = v; if (k === 'alone') ALONE_SLOW = v; if (k === 'standextra') STAND_SLOW.extra = v; if (k === 'standalone') STAND_SLOW.alone = v;if (k === 'pulsecap') PULSE_CAP = v; if (k === 'pline') PIERCE_LINE = v; if (k === 'sharpboss') SHARP_BOSS = v; if (k === 'sharpcover') SHARP_COVER = v; if (k === 'sharpfrom') SHARP_FROM = v; if (k === 'hits') ROCKET_HITS = v; if (k === 'hurtat') HURT_AT = v; if (k === 'rotlives') ROT_LIVES = v; if (k === 'hurtbase') HURT.base = v; if (k === 'hurtgain') HURT.gain = v; if (k === 'standfloor') STAND_FLOOR = v; if (k === 'standeff') STAND_EFF = v; if (k === 'stand') STAND_ON = !!v; };
 /* standShare in worth, off by default and on with --stand (or tune('stand', 1)). 2026.11.26-3: on, it took the
    active bot's late Falls Frost share from 35% to 25-32%, and every try tipped a gate of a weaker player, who leans on
    a slow by the vault to stop breaches (min-max's Silver Falls 29% behind against 25%, idle's later hours under 90%,

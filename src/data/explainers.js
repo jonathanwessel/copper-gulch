@@ -467,7 +467,12 @@ export const EXPLAINERS = [
     // the fresh-eyes read of the first build: "B to close the card" read as this tip, with no card open yet, and "the
     // arrows" as the keyboard or something on screen
     // LB and RB added with the goal's Pick (2026-12-10): a goal that names a button can be done with a pad
-    text: 'Move the white box with the D-pad or left stick. Press A to open what it is on. Press B to close a card, like this one. LB and RB go through the buttons on screen. The right stick moves the map and the triggers zoom. Press Y for Call now and Start to pause.',
+    // Controller hints item 3 (the fresh-eyes read of 2026.12.10-1): seven controls in one paragraph, with "go through
+    // the buttons", "what it is on" and "the triggers zoom" read as vague; one control a line now (list, coach.js)
+    list: true,
+    // its first read: "the pad" read as the controller in the player's hands, "light the next button" as vague, and
+    // "Y is Call now" as an order
+    text: 'Move the box with the D-pad or left stick.\nA opens the building or stone pad in the box.\nB closes a card.\nLB and RB pick a button on screen. A presses it.\nThe right stick moves the map.\nLT and RT zoom in and out.\nY presses Call now. Start pauses the game.',
     // the thing under the box, so the map slides it clear of the card (as the box, a fixed element, the coach would light
     // it where it stood: under the card in landscape, 2026.12.09-3's first shots)
     when: h => h.pad, at: h => h.padAt || { el: '.padcursor' },
