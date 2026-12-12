@@ -56,7 +56,7 @@ export function goalContext(game, town) {
     topOf: kind => by((a, b) => a.level > b.level, t => t.kind === kind && !t.path), // the highest tower of a kind with no path yet
     upTo: lvl => by((a, b) => a.level > b.level, t => t.level < lvl), // the highest tower still under that level
     // the tower whose next level costs the fewest coins: the quickest help in a fight
-    wallUps: () => (town.lost && town.lost.ups) || 0, // the upgrades made at the wall since it held (RESUME_WALL)
+    wallUps: () => (town.lost && town.lost.ups) || 0, // the upgrades made since the town held after a loss (RESUME_LOST, RESUME_WALL)
     cheapUp: () => by((a, b) => towerCost(town, a.kind, a.level).coins < towerCost(town, b.kind, b.level).coins),
   };
 }
@@ -79,7 +79,11 @@ export const RESUME = { id: 'resume', text: 'Tap Resume waves', resume: true, at
    tower and an upgrade count for Auto's try (towerPower) and for the newcomer bot here (LOST_BUYS), so both say both. */
 /* Evaluation 3 fix 3i item 1: Auto's "Build or upgrade a tower" counted one while this step had no count, so both now
    count in one form (upsCount): "0 / 1 tower upgrade" here, "0 / 8 tower upgrades" at the wall. */
-export const RESUME_LOST = { ...RESUME, text: 'Build or upgrade a tower, then tap Resume waves', meter: g2 => [lostUpsDone(g2.town, 1), 1], post: ' tower upgrade' };
+/* Where a held loss's step points, the same for a first loss and the wall (Polish judgment part 2b): the cheapest tower
+   upgrade while the count still asks for one, then Resume waves. Before, a first loss pointed at Resume waves from its
+   start, so the held button led in gold while the strip still counted 0 / 1 tower upgrade (retry-tip). */
+const upsAt = need => c => c.wallUps() < need && c.cheapUp() != null ? { tower: c.cheapUp() } : { el: '#holdWaves' };
+export const RESUME_LOST = { ...RESUME, text: 'Build or upgrade a tower, then tap Resume waves', at: upsAt(1), meter: g2 => [lostUpsDone(g2.town, 1), 1], post: ' tower upgrade' };
 /* A won outpost's button reads Resume raids (holdWords in src/ui/state.js, clarity fix 8an); the same step for the bots. */
 export const RESUME_RAIDS = { ...RESUME, text: 'Tap Resume raids' };
 /* A town at its wall (atWall in src/core/defense.js: it lost twice with no new best wave between) asks for upgrades:
@@ -96,7 +100,7 @@ export const wallUpsDone = t => Math.min(WALL_UPS, (t && t.lost && t.lost.ups) |
    "0 / 8 upgrades" named no towers, and its first loss counted in words where the strip had no count). */
 export const lostUpsDone = (t, need) => Math.min(need, (t && t.lost && t.lost.ups) || 0);
 export const upsCount = (done, need) => Math.min(done, need) + ' / ' + need + (need === 1 ? ' tower upgrade' : ' tower upgrades');
-export const RESUME_WALL = { ...RESUME, wall: true, text: 'Tap towers and upgrade them, then tap Resume waves', at: c => c.wallUps() < WALL_UPS && c.cheapUp() != null ? { tower: c.cheapUp() } : { el: '#holdWaves' }, meter: g2 => [wallUpsDone(g2.town), WALL_UPS], post: ' tower upgrades' };
+export const RESUME_WALL = { ...RESUME, wall: true, text: 'Tap towers and upgrade them, then tap Resume waves', at: upsAt(WALL_UPS), meter: g2 => [wallUpsDone(g2.town), WALL_UPS], post: ' tower upgrades' };
 const goResume = id => {
   const name = (TOWNS[id] && TOWNS[id].name) || id;
   return { id: 'resume-' + id, away: true, text: 'Tap Map, ' + name + ', then tap Resume waves', at: c => ({ el: c.back === id ? '#backBtn' : '#mapBtn', go: id }), done: () => false };

@@ -603,6 +603,8 @@ html.flat .tag { position: static; transform: none !important; }
 .perks .pairhead { color: var(--gold); font-size: .8rem; font-weight: 700; letter-spacing: .04em; }
 /* the Convention's Gone and You keep lists side by side (Evaluation 3 fix 3d) */
 .convlists { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+#convCallRow { scroll-snap-align: start; } /* the confirm's scroll stops on the button's row (Polish judgment part 2b) */
+@media (orientation: landscape) and (max-height: 500px) { .convlists { align-items: start; } } /* the Gone box keeps its own height, so it fits under the button in a short sheet */
 .convlists > div { min-width: 0; padding: 5px 8px; background: #1f150f; border: 2px solid var(--line); }
 .convlists b { display: block; color: var(--gold); font-size: .8rem; letter-spacing: .04em; }
 .convlists ul { margin: 2px 0 0; padding-left: 14px; font-size: .82rem; line-height: 1.3; }

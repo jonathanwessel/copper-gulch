@@ -716,12 +716,13 @@ export function armsSheet(game, town) {
 }
 const setText = (n, s) => { if (n.textContent !== s) n.textContent = s; };
 
-/* Two taps to do something that cannot be undone: the first changes the label, the second does it. */
-function confirmTap(b, ask, go) {
+/* Two taps to do something that cannot be undone: the first changes the label, the second does it. onArm runs after the
+   first tap (the Convention brings what it takes into view there). */
+function confirmTap(b, ask, go, onArm = null) {
   const label = b.textContent; let armed = 0;
   b.addEventListener('click', () => {
     if (armed && Date.now() - armed < 4000) { armed = 0; b.textContent = label; b.classList.remove('arm'); go(); return; }
-    armed = Date.now(); b.textContent = ask; b.classList.add('arm');
+    armed = Date.now(); b.textContent = ask; b.classList.add('arm'); if (onArm) onArm();
     setTimeout(() => { if (armed && Date.now() - armed >= 4000) { armed = 0; b.textContent = label; b.classList.remove('arm'); } }, 4100);
   });
 }
@@ -1012,10 +1013,18 @@ export function perksSheet(ctx) {
     // now and at the next 10 deeds, and Call with a second tap (the save is backed up before the call)
     if (conventionOffered(game)) {
       const cw = conventionWords(), call = btn('Call the Convention', 'btn small primary', 'callConvention');
-      confirmTap(call, 'Tap again to call', () => { backupSave(game); if (callConvention(game) > 0) leave('convention'); });
+      // Polish judgment part 2b: the confirm shows what the call takes. In a short sheet (landscape) the Gone list sat a
+      // scroll below "Tap again to call", so the first tap slides the button's row to the top with the list whole under it
+      const showGone = () => {
+        const body = call.closest('.sheetbody'), gone = document.getElementById('convGone');
+        if (!body || !gone) return;
+        const v = body.getBoundingClientRect(), g = gone.getBoundingClientRect();
+        if (g.bottom > v.bottom + 1) body.scrollTop += r.getBoundingClientRect().top - v.top;
+      };
+      confirmTap(call, 'Tap again to call', () => { backupSave(game); if (callConvention(game) > 0) leave('convention'); }, showGone);
       const pay = legacyFor(game);
       // "Calling gives you", never "Call now" (Words theme 7: beside the wave bar's Call now it read as one button)
-      const r = el('div', 'row signrow'); r.append(el('small', 'pairhead', payWords('Calling', pay, 'Legacy')), call);
+      const r = el('div', 'row signrow'); r.id = 'convCallRow'; r.append(el('small', 'pairhead', payWords('Calling', pay, 'Legacy')), call);
       const rows = el('div', 'explain why'); rows.id = 'legacyRows';
       const add = (l, v) => { const x = el('div'); x.append(el('span', null, l), el('b', null, v)); rows.append(x); return x; };
       add(...legacyNextRow(game)).id = 'legacyNext';
@@ -1029,7 +1038,7 @@ export function perksSheet(ctx) {
       // what comes back, at the foot of the You keep box: that column is the shorter one, so the line adds no height and
       // Sign the charter's reason stays whole on a phone (its shot check, read red with the line under the lists)
       if (ls.again) { const again = el('p', 'again', ls.again); again.id = 'convAgain'; lists.lastChild.append(again); }
-      const s = sec('Convention · All your towns', el('p', 'uses', cw.reset + ' ' + cw.source), r, rows, lists);
+      const s = sec('Convention · All your towns', el('p', 'uses', cw.reset + ' ' + cw.source), rows, r, lists);
       s.id = 'conventionSec';
     }
     // in a life after a Convention the sheet opens in every place from the first minute, with only the Legacy perks until

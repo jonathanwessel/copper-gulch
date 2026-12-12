@@ -740,7 +740,14 @@ const CONV = [
     const sh = document.getElementById('sheet').getBoundingClientRect(), q = b.getBoundingClientRect();
     if (q.top < sh.top || q.bottom > sh.bottom || q.left < sh.left || q.right > sh.right) window.__tipMiss = 'Call the Convention off the sheet'; }],
   ['conv-confirm', async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); const b = document.getElementById('callConvention'); b.click(); await wait(200);
-    if (b.textContent !== 'Tap again to call' || CG.game.shared.legacy.held) window.__tipMiss = 'the second tap'; }],
+    if (b.textContent !== 'Tap again to call' || CG.game.shared.legacy.held) { window.__tipMiss = 'the second tap'; return; }
+    // Polish judgment part 2b: the confirm of a reset that cannot be undone shows what it takes, the whole Gone list and
+    // the button on screen together (in landscape the list sat a scroll below the button, conv-confirm-land)
+    await wait(400);
+    const body = document.querySelector('#sheet .sheetbody'), gone = document.getElementById('convGone');
+    if (!body || !gone) { window.__tipMiss = 'the Gone list'; return; }
+    const v = body.getBoundingClientRect(), g = gone.getBoundingClientRect(), q = b.getBoundingClientRect(), inV = r => r.top >= v.top - 1 && r.bottom <= v.bottom + 1;
+    if (!inV(g) || !inV(q)) window.__tipMiss = 'the Gone list and the button in view (list ' + Math.round(g.top) + '-' + Math.round(g.bottom) + ', button ' + Math.round(q.top) + '-' + Math.round(q.bottom) + ', view ' + Math.round(v.top) + '-' + Math.round(v.bottom) + ')'; }],
   ['conv-capital', async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); CG.play.sheets.close(); CG.openMap(); for (let i = 0; i < 60 && !(CG.mapui && CG.map && CG.map.frames > 10); i++) await wait(100);
     CG.mapui.openSite('capital'); await wait(800); const p = document.getElementById('capConvention'); if (!p || !/The Convention is ready/.test(p.textContent)) window.__tipMiss = 'the Capital line'; }],
   // the call: two taps on a fresh sheet, after this scene returns (the page reloads into the new life)
@@ -1227,8 +1234,17 @@ async function shotNow(pg, f, size) {
   // ring on a tower, wall-strip). What the goal names is read from the core's goal (goalNow), not from the page's mark
   const loudOther = await pg.evaluate(async () => {
     const m = document.getElementById('goalMark'), g = document.getElementById('goal'), coach = document.getElementById('coach');
-    if (!g || g.hidden || g.classList.contains('done') || (coach && !coach.hidden) || !CG.game || !CG.play) return '';
     const rgb = c => (c.match(/[0-9.]+/g) || []).slice(0, 3).map(Number), gold = c => [[255, 211, 106], [240, 193, 74]].some(g => Math.hypot(...rgb(c).map((x, i) => x - g[i])) < 60);
+    // Polish judgment part 2b: a tip card's spotlight leads the same way, nothing in the top bar shines gold beside the
+    // thing it names but that thing and Pause (retry-tip: the held Resume waves in gold beside the spotlight on Auto)
+    if (coach && !coach.hidden) {
+      const tg = CG.coach && CG.coach.target && CG.coach.target();
+      if (!tg || !CG.play) return '';
+      const tb = [...document.querySelectorAll('.hud .btn')].filter(n => n.offsetParent !== null && !n.hidden), named = typeof tg.el === 'string' ? tb.find(n => n.matches(tg.el)) : null;
+      const loud = tb.filter(n => n !== named && n.id !== 'pauseBtn' && gold(getComputedStyle(n).backgroundColor));
+      return loud.length ? loud.map(n => '"' + n.textContent.trim().slice(0, 14) + '"').join(', ') + ' shine gold beside the tip card\'s spotlight (' + CG.coach.current + ')' : '';
+    }
+    if (!g || g.hidden || g.classList.contains('done') || !CG.game || !CG.play) return '';
     const ms = m && !m.hidden ? getComputedStyle(m) : null, mb = ms ? m.getBoundingClientRect() : null;
     if (ms && mb.width && ms.borderTopLeftRadius.startsWith('50') && gold(ms.borderTopColor)) return 'the goal ring on its pad is the selection gold';
     const btns = [...document.querySelectorAll('.hud .btn')].filter(n => n.offsetParent !== null && !n.hidden);

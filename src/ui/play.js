@@ -987,9 +987,13 @@ export function mountPlay(root, game, viewApi, shell = {}) {
     // beside "Tap Map" under an open card; Resume waves in gold above the goal's ring on a tower, wall-strip)
     {
       const at = goalAim && goalAim.el ? (typeof goalAim.el === 'string' ? document.querySelector(goalAim.el) : goalAim.el) : null;
-      const n = markBox && markTg && markTg.el ? (typeof markTg.el === 'string' ? document.querySelector(markTg.el) : markTg.el) : at && hud.contains(at) ? at : null;
+      // Polish judgment part 2b: a tip card's spotlight leads too (retry-tip: the held Resume waves in gold beside the
+      // spotlight on Auto). The button it names keeps its own look (lead only on a lit one, never the goal's white fill)
+      const tip = tipUp && shell.tipAt ? shell.tipAt() : null, te = tip && tip.el ? (typeof tip.el === 'string' ? document.querySelector(tip.el) : tip.el) : null;
+      const n = tipUp ? (te && hud.contains(te) && te.classList.contains('on') ? te : null)
+        : markBox && markTg && markTg.el ? (typeof markTg.el === 'string' ? document.querySelector(markTg.el) : markTg.el) : at && hud.contains(at) ? at : null;
       if (leadEl !== n) { if (leadEl) leadEl.classList.remove('lead'); leadEl = n; if (n) n.classList.add('lead'); }
-      const on = !!(n || goalAim);
+      const on = !!(n || goalAim || tipUp);
       if (hud.classList.contains('leadbtn') !== on) hud.classList.toggle('leadbtn', on);
     }
   }

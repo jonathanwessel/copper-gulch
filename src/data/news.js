@@ -3,6 +3,14 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.12-7',
+    lines: [
+      'After you lose a wave, the goal strip points at a tower to upgrade, then at Resume waves.',
+      'While a tip card shows a button, the other buttons stop glowing gold.',
+      'The first tap on Call the Convention now shows the whole list of what you lose.',
+    ],
+  },
+  {
     v: '2026.12.12-6',
     lines: [
       'With a tower card open near the edge of town, the view moves to show the lot your goal names, if there is room.',
