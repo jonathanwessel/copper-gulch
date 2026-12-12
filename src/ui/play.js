@@ -1119,7 +1119,11 @@ export function mountPlay(root, game, viewApi, shell = {}) {
       if (tl.textContent !== txt || q) { tl.textContent = txt; if (q) t.classList.toggle('quiet', !full); if (p && t.offsetWidth) tagSize.set(t, [t.offsetWidth, t.offsetHeight]); } // (a hidden tag keeps its last size)
       const half = Math.max(marked ? markW / 2 : 0, (tagSize.get(t) || [56])[0] / 2 + 2);
       if (p && !marked && !named && (p.x < -half || p.x > viewW + half)) { if (!t.hidden) t.hidden = true; continue; } // the goal's tag always shows, at the edge
-      const px = p && Math.min(Math.max(p.x, half), viewW - half);
+      let px = p && Math.min(Math.max(p.x, half), viewW - half);
+      // the goal's tag beside an open card or sheet slides clear of its edge, its stem still on its lot, rather than hide
+      // while the lot stands in the open (rule 50; path-land: the Sawmill lot 44 px left of the Mortar card, half its tag
+      // over the card's edge, so the goal named a lot with no tag)
+      if (p && (marked || named)) { const [tw, th] = tagSize.get(t) || [56, 26], ty = marked ? p.y - GOAL_LIFT : p.y; for (const c of coverBoxes) if (!c.bar && !c.n.hidden && ty - th < c.b && ty > c.t) { if (p.x <= c.l && px + tw / 2 > c.l) px = Math.max(half, c.l - 6 - tw / 2); else if (p.x >= c.r && px - tw / 2 < c.r) px = Math.min(viewW - half, c.r + 6 + tw / 2); } }
       // a tag that would slide under the top bar's left column (the place, the wave row, Pause and the goal strip) sits
       // just below it, still on its building (review of 2026.11.19-5: the goal strip covered the Ridge's top row of tags)
       let py = p && (marked ? p.y - GOAL_LIFT : p.y);

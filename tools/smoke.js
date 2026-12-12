@@ -413,6 +413,9 @@ async function run() {
         const lane = 0, s = Math.min(6, (ws.foes[0] && ws.foes[0].s) || 4), max = 1e9;
         const f = { id: ws.nextId++, kind, lane, hp: max, max, s, slow: 0, slowT: 0, frozenT: 0, poison: 0, poisonT: 0, rot: 0, eat: 0, brittle: 0 };
         ws.foes.push(f); await wait(400);
+        // its slide in (Juice part 2, a transform over 0.3 s) ends before the first box: a late first frame left the bar's
+        // last pixel of slide in that box, read as "9,183" against "10,183" on a phone (smoke of 2026.12.11-4 and -6)
+        await Promise.all(bar.getAnimations().map(a => a.finished.catch(() => null)));
         const shown = !bar.hidden, name = (bar.querySelector('.bname') || {}).textContent, w0 = box(bar), mid = others();
         const widths = new Set([w0]);
         for (const k of [.9, .7, .55]) { f.hp = max * k; await wait(250); widths.add(box(bar)); }

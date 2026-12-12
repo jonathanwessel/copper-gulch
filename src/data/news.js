@@ -3,6 +3,12 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.11-6',
+    lines: [
+      'When the lot your goal names sits beside an open card, its tag moves next to the card instead of hiding.',
+    ],
+  },
+  {
     v: '2026.12.11-5',
     lines: [
       'A building at level 100 now stands taller and wider than at level 50, with a taller gold flag.',

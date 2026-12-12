@@ -1269,8 +1269,10 @@ async function shotNow(pg, f, size) {
     const p = CG.town.project(id); if (!p) return '';
     // drawn over its point: the side buttons, the goods strip, an open card or sheet. Never the top left bar: the tag sits
     // below it, the card open or not (fix 3j part 2's read, foreman-land: the Sawmill lot under the goal strip)
+    // An open card or sheet excuses only a lot under it: beside its edge the tag slides clear (path-land, 2026.12.11-5:
+    // the Sawmill lot 44 px left of the Mortar card hid its tag, past the 30 px this excuse once gave every box, rule 50)
     const over = [...document.querySelectorAll('.hudright > *, .hudright .side > *, #goodsStrip, #card:not([hidden]), #sheet')]
-      .filter(n => !n.hidden && n.offsetParent !== null).some(n => { const b = n.getBoundingClientRect(); return p.x > b.left - 30 && p.x < b.right + 30 && p.y > b.top - 30 && p.y < b.bottom + 30; });
+      .filter(n => !n.hidden && n.offsetParent !== null).some(n => { const b = n.getBoundingClientRect(), m = n.id === 'card' || n.id === 'sheet' ? 0 : 30; return p.x > b.left - m && p.x < b.right + m && p.y > b.top - m && p.y < b.bottom + m; });
     if (over) return '';
     // beside the selected tower its tag would touch the selection, which stays clear while its card is open (Selection is
     // unmistakable); fix 3a's probe printed the Sawmill lot 7-11 px from the Cannon's box in fork-cannon, fork-big and
