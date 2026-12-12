@@ -1418,10 +1418,9 @@ async function shotNow(pg, f, size) {
   // between the Gulch and the Capital in landscape, and the trial leaves it on trouble on this placer and the last
   // release's alike (the captured map-land input replays the same on both); a locked name that reads as the Capital's
   // part is clarity fix 8bc item 1 (hiding it failed smoke's every-place-has-a-label check on the open map, 2026.12.03-3)
-  // Left with a cause, in the open (2026.12.10, fix 3g): mesa-lost-tap opens Thunder Mesa's card on a phone in the late Mesa
-  // run, and the map's frame for an open card takes in Tar Seep beside it, its label nearer the Mesa (89 against 48 px):
-  // the frame a card gets is Words theme 2 part 2c's open fault (mesa-raided-phone, radium-map-phone), this its third shot
-  const NEAR_LEFT = { 'map-land.png': ['mesa'], 'map-states-land.png': ['mesa'], 'map-states2-land.png': ['mesa'], 'mesa-lost-tap-phone.png': ['tarseep'] };
+  // mesa-lost-tap-phone left Tar Seep here from fix 3g until Words theme 2 part 2c framed a short strip above a phone's
+  // card with fewer places (focusOn in src/render/empire-view.js)
+  const NEAR_LEFT = { 'map-land.png': ['mesa'], 'map-states-land.png': ['mesa'], 'map-states2-land.png': ['mesa'] };
   if (near) {
     const known = NEAR_LEFT[path.basename(f)] || [], left = near.split(', ').filter(x => !known.some(k => x.startsWith(k + ' ')));
     if (left.length) errs.push(size + ': ' + path.basename(f) + ' map labels nearer another place (' + left.join(', ') + ')');

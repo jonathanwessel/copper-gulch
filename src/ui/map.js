@@ -73,6 +73,24 @@ const goodsLower = gs => list(gs.map(g => GOODS[g].name.toLowerCase()));
 export const feedLine = (f, id) => f.goods.length
   ? shortOf(f.from) + ' sends ' + goodsLower(f.goods) + ' when ' + shortOf(id) + ' runs low.'
   : shortOf(f.from) + ' sends ' + goodsLower([f.later[0].good]) + ' once you build its ' + BUILDINGS[f.later[0].plot].name + '.';
+/* A town card's trade in two lines at most: what it sends and where, then what it gets and from where, the outposts that
+   top it up among them (Words theme 2 part 2c: a line a route and a line an outpost, each saying "when Copper Gulch runs
+   low", read as a rule book). An outpost that makes none of its goods for this town yet keeps its own line, which names
+   the building to build there. Groups are joined with a comma before the last "and", since a group can hold an "and". */
+export function tradeLines(game, id) {
+  const join = xs => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ', and ' + xs[xs.length - 1];
+  const feeds = outpostFeeds(game, id), fed = new Set(feeds.map(f => f.from)), out = [], inn = [], later = [];
+  for (const l of mapRoutes(game)) {
+    if (l.from === id) out.push(goodsLower(l.goods) + ' to ' + shortOf(l.to));
+    if (l.to === id && !fed.has(l.from)) inn.push(goodsLower(l.goods) + ' from ' + shortOf(l.from));
+  }
+  // a good the town makes itself comes as "more" (the fresh-eyes read of part 2c: "Makes ... copper ore" above "Gets copper
+  // ore from Dry Creek" read as a mistake, once the outpost's "when Copper Gulch runs low" was gone)
+  const own = new Set(makesOf(id)), name = g => GOODS[g].name.toLowerCase();
+  const fedWords = gs => { const mine = gs.filter(g => own.has(g)); return list([...gs.filter(g => !own.has(g)).map(name), ...(mine.length ? ['more ' + list(mine.map(name))] : [])]); };
+  for (const f of feeds) if (f.goods.length) inn.push(fedWords(f.goods) + ' from ' + shortOf(f.from)); else later.push(feedLine(f, id));
+  return [out.length && 'Sends ' + join(out) + '.', inn.length && 'Gets ' + join(inn) + '.', ...later].filter(Boolean);
+}
 /* What a place makes, in the same words on its card before and after it opens: its top goods, or every good it makes. */
 export const makesWords = id => TOWNS[id].makesText || goodsLower(makesOf(id));
 
@@ -811,14 +829,9 @@ export function mountMap(root, game, view, shell) {
       // (review of 2026.11.19-9: 100% here beside a sheet of hits, "under 1 a second" beside "under 1/s")
       kids.push(grid);
       kids.push(el('p', 'uses', whatIs(id) + makesWords(id) + '.')); // the same words as its card before it opened (review 2026-11-18)
-      // an outpost that tops this town up is named here before any goods have moved, once, in place of its route line
-      // (outpostFeeds, clarity fix 8z)
-      const feeds = outpostFeeds(game, id), fed = new Set(feeds.map(f => f.from));
-      for (const l of mapRoutes(game)) {
-        if (l.from === id) kids.push(el('p', 'uses', 'Sends ' + goodsLower(l.goods) + ' to ' + shortOf(l.to) + '.'));
-        if (l.to === id && !fed.has(l.from)) kids.push(el('p', 'uses', 'Gets ' + goodsLower(l.goods) + ' from ' + shortOf(l.from) + '.'));
-      }
-      for (const f of feeds) kids.push(el('p', 'uses', feedLine(f, id)));
+      // its trade: one Sends line and one Gets line, an outpost that tops it up named among the Gets before any goods
+      // have moved (outpostFeeds, clarity fix 8z; tradeLines, Words theme 2 part 2c)
+      for (const line of tradeLines(game, id)) kids.push(el('p', 'uses', line));
       { const n = patrolHere(game, id); if (n) kids.push(el('p', 'uses airline', patrolLine(n))); }
       if (info.alert === 'lost' || info.alert === 'retry' || info.alert === 'retrying') { /* its line leads the card */ }
       else if (info.alert === 'raided') { /* its line leads the card */ }

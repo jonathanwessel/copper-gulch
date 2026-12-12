@@ -334,11 +334,26 @@ export function startEmpireView(canvas, game, { onTap = () => {}, onFrame = () =
   // a card at the side leaves a short strip: one place fewer, so the frame comes closer, and two fewer where the strip is
   // under 600 px (a phone turned sideways: with four places framed in 450 px, Sandy Bend's and Silver Falls' labels had
   // no spot off the next place in falls-map and mesa-sight)
-  let focusSide = '';
+  // A card at the bottom of a phone held upright whose top sits just under the screen's middle leaves a strip under
+  // 400 px above it: the open place and its nearest neighbor there, so the frame comes no farther out than a taller
+  // card's, which frames on the whole screen (coverSide) and slides the place up (Words theme 2 part 2c: two lines off the
+  // Gulch's card put its top under the middle, and five places fit into 375 px framed eight, with Silver Falls' label on
+  // Tar Seep's place). Tried in the open on the phone runs: three places under 480 px left Silver Falls' label by the
+  // Capital beside the Mesa's card (375 px) and Iron Ridge's by the Capital in falls-map (430 px), and four left the
+  // Mesa's label by the Gulch in radium-map (430 px); five, as before, read clean in both from 400 px up.
+  // The frame follows the count, not only the card's side: a card is first measured before its lines are filled in, so
+  // its side stays 'b' while its strip goes from long to short (the probe of part 2c: the Gulch kept five places).
+  const focusCount = () => {
+    const side = rig.coverKey ? rig.coverKey[0] : '', edge = rig.coverKey ? +rig.coverKey.slice(2) : Infinity;
+    if (side === 'r') return edge < 600 ? FOCUS_N - 2 : FOCUS_N - 1;
+    const strip = side === 'b' && canvas.clientWidth < 600 ? edge - rig.view.top : Infinity;
+    return strip < 400 ? FOCUS_N - 3 : FOCUS_N;
+  };
+  let focusSide = '', focusN = 0;
   const focusOn = id => {
     focusSide = rig.coverKey ? rig.coverKey[0] : '';
-    const strip = focusSide === 'r' ? +rig.coverKey.slice(2) : Infinity;
-    const ids = id && homeList.length > FOCUS_OVER ? focusSites(ownedSites(game, homeList, id), id, { over: 0, n: focusSide !== 'r' ? FOCUS_N : strip < 600 ? FOCUS_N - 2 : FOCUS_N - 1 }) : null;
+    const n = focusN = focusCount();
+    const ids = id && homeList.length > FOCUS_OVER ? focusSites(ownedSites(game, homeList, id), id, { over: 0, n }) : null;
     rig.focus = !!ids;
     if (!ids) { rig.frame(...HOME); return; }
     const ext = ids.flatMap(k => { const d = TOWNS[k], s = at[k]; if (!d) { const r = siteRadius(k); return [[s[0] - r, s[1] - r], [s[0] + r, s[1] + r]]; } const B = d.board; return [[0, 0], [B.cols, 0], [0, B.rows], [B.cols, B.rows]].map(p => toMap(k, p)).concat(footprint(k).gates.map(g => g.b)); });
@@ -451,7 +466,7 @@ export function startEmpireView(canvas, game, { onTap = () => {}, onFrame = () =
     setView(top, cover) {
       rig.setView(top, cover);
       // the card's side is known once it is measured: the frame follows it
-      if (selected && (rig.coverKey ? rig.coverKey[0] : '') !== focusSide) focusOn(selected);
+      if (selected && ((rig.coverKey ? rig.coverKey[0] : '') !== focusSide || focusCount() !== focusN)) focusOn(selected);
       // the whole place clear of the card, not only its middle (the ring, part 1c: Pine Hollow half under it on a phone)
       if (selected) rig.keep({ x: at[selected][0], y: 0, z: at[selected][1] }, selected, siteRadius(selected) * 1.3);
     },

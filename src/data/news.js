@@ -3,6 +3,13 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.11-4',
+    lines: [
+      'A town card on the map lists what it sends in one line and what it gets in one line.',
+      'With a town card open on a phone, the map zooms in on that town and its nearest places.',
+    ],
+  },
+  {
     v: '2026.12.11-3',
     lines: [
       'When a tower upgrade is short of two goods, the card says how to get both.',
