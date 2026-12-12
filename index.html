@@ -132,6 +132,11 @@ html.no3d body { background: var(--bg); }
   background: rgba(29, 19, 11, .88); border: 1px solid rgba(255, 248, 230, .55); }
 .padhint b { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: #fff8e6; color: #1d130b; font-size: .7rem; }
 .padhint[hidden] { display: none; }
+/* the way back to the box beside a lit button's word (Controller hints part 3 item 1): the D-pad drawn as a key, as the
+   tip card draws it, set apart from the word before it by a thin line */
+.padhint .padback { display: flex; align-items: center; gap: 4px; margin-left: 4px; padding-left: 6px; border-left: 1px solid rgba(255, 248, 230, .4); }
+.padhint .padback[hidden] { display: none; }
+.padhint .padback i { font-style: normal; font-weight: 700; padding: 0 4px; border-radius: 8px; background: #fff8e6; color: #1d130b; font-size: .7rem; line-height: 16px; }
 /* the button A presses on a tip card wears the A key, in the hint's look (src/ui/gamepad.js, Controller hints part 2) */
 .padon .coachcard .btn.akey { position: relative; padding-left: 34px; }
 .padon .coachcard .btn.akey::before { content: 'A'; position: absolute; left: 10px; top: 50%; margin-top: -8px; width: 16px; height: 16px; display: grid; place-items: center; border-radius: 50%; background: #fff8e6; color: #1d130b; font-size: .7rem; line-height: 1; font-weight: 700; }

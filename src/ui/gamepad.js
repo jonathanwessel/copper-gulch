@@ -3,7 +3,8 @@
    pad-plan.js; this file reads the pad, finds what is on screen and acts as a tap would.
      A opens what the box is on, or presses the button in focus. B closes the card, sheet or tip on top.
      LB and RB step the focus through the buttons on screen (Research, Perks, the goal's button), so a goal that names
-     a button can be done with a pad (the fresh-eyes read of 2026.12.09-3); a push of the stick takes the box back.
+     a button can be done with a pad (the fresh-eyes read of 2026.12.09-3); a push of the stick takes the box back, and
+     the hint by the lit button says so ("A Menu", then a D-pad key and Box).
      The arrows or the left stick move the box (or the focus on an open card). The right stick pans, the triggers
      zoom. Y is Call now, X is Map, Start is Pause and Back is Menu.
    It reads the page only on a press or a push (never every frame), apart from the camera's own ground read while the
@@ -48,7 +49,11 @@ export function startGamepad(cg = window.CG) {
   // said it). On the box A opens the card of the thing in it, never builds or upgrades by itself, so "Open" fits every
   // thing; on a button LB or RB lit it says "Press".
   const hint = document.createElement('div'); hint.className = 'padhint'; hint.hidden = true; hint.setAttribute('aria-hidden', 'true');
-  const key = document.createElement('b'), word = document.createTextNode(' Open'); key.textContent = 'A'; hint.append(key, word); document.body.append(hint);
+  const key = document.createElement('b'), word = document.createTextNode(' Open'); key.textContent = 'A'; hint.append(key, word);
+  // under a button LB or RB lit, the way back to the box too, a drawn D-pad key and Box (Controller hints part 3 item 1:
+  // once RB lit a button nothing on screen said how to get the box back; only the closed tip card said it)
+  const way = document.createElement('span'), dk = document.createElement('i'); way.className = 'padback'; dk.textContent = 'D-pad'; way.append(dk, ' Box'); way.hidden = true;
+  hint.append(way); document.body.append(hint);
   let raf = 0, last = performance.now(), cur = null, shown = '';
   const pads = () => { const list = (navigator.getGamepads && navigator.getGamepads()) || []; for (const p of list) if (p && p.connected !== false) return p; return null; };
   /* The things the box can stand on in the town in play: every pad, every plot and the Airfield, where they are on
@@ -190,16 +195,16 @@ export function startGamepad(cg = window.CG) {
     const hk = onButton ? 'lit' : p && !top ? want : '';
     if (hk !== hintAt || (onButton && lit !== hintLit)) {
       hintAt = hk; hintLit = onButton ? lit : null; hint.hidden = !hk;
-      if (onButton) { const r = lit.getBoundingClientRect(); putHint((r.left + r.right) / 2, r.top, r.bottom, keyWord(lit)); }
-      else if (hk) { const half = 27 * +k; putHint(p.x, p.y - half, p.y + half, 'Open'); }
+      if (onButton) { const r = lit.getBoundingClientRect(); putHint((r.left + r.right) / 2, r.top, r.bottom, keyWord(lit), true); }
+      else if (hk) { const half = 27 * +k; putHint(p.x, p.y - half, p.y + half, 'Open', false); }
     }
   }
   let hintAt = '', hintLit = null, keyed = null;
   /* The hint under a thing's foot, or over its head when the foot is near the screen's bottom, kept inside the screen.
-     Its width follows its word (at least 64 px), read once when the word changes. */
+     Its width follows its words (at least 64 px), read once when they change; back: the way back to the box shows too. */
   let hintW = 64;
-  function putHint(x, top, bottom, verb) {
-    if (word.data !== ' ' + verb) { word.data = ' ' + verb; hint.hidden = false; hintW = Math.max(64, hint.offsetWidth || 64); }
+  function putHint(x, top, bottom, verb, back) {
+    if (word.data !== ' ' + verb || way.hidden === back) { word.data = ' ' + verb; way.hidden = !back; hint.hidden = false; hintW = Math.max(64, hint.offsetWidth || 64); }
     const half = hintW / 2 + 4, y = bottom + 4 + HINT_H + 6 > innerHeight ? top - 4 - HINT_H : bottom + 4, cx = Math.max(half, Math.min(innerWidth - half, x));
     hint.style.transform = 'translate(' + Math.round(cx - hintW / 2) + 'px,' + Math.round(y) + 'px)';
   }

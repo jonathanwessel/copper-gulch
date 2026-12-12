@@ -335,13 +335,23 @@ test('the Deeds box says where a deed comes from while none is held (fix 3j part
 test('the controller card names one control a line, in plain words (Controller hints item 3)', () => {
   const e = EXPLAINERS.find(x => x.id === 'gamepad'), lines = e.text.split(String.fromCharCode(10));
   assert.equal(e.list, true);
-  assert.deepEqual(lines, ['Move the box with the D-pad or left stick.', 'A opens the building or stone pad in the box.', 'B closes a card.', 'LB and RB go to a button, like Menu.', 'Then A presses it.', 'Push the D-pad or stick to go back to the box.', 'Right stick moves the map. LT and RT zoom.', 'Y presses Call now. Start pauses the game.']);
+  assert.deepEqual(lines, ['Move the box with the D-pad or left stick.', 'A opens the building or stone pad in the box.', 'B closes a card.', 'LB and RB go to a button, like Menu.', 'A presses it. The D-pad brings back the box.', 'Right stick moves the view. LT and RT zoom.', 'Y presses Call now. X presses Map.', 'Start pauses the game.']);
+  // before the Map button shows, the card does not name it (the first read of part 3: "X presses Map" with no Map on
+  // screen), and it keeps the list form; with Map there, its own text
+  const before = e.say({ map: false }).split(String.fromCharCode(10));
+  assert.ok(!before.some(l => /\bX\b|\bMap\b/.test(l)), before.join(' | '));
+  assert.ok(before.length <= 8 && before.every(l => l.length <= 48 && !/^(Then|And|So|But|Or)\b/.test(l)));
+  assert.equal(e.say({ map: true }), null);
+  assert.ok(lines.every(l => !/\bthe map\b/.test(l)), 'the right stick names the view, since Map is a button on the card');
   // the reads' vague words stay gone ("the pad" alone reads as the controller, "pick a button on screen" read two ways),
   // and each line fits a phone card's width
   for (const l of lines) { assert.ok(l.length <= 48, l); assert.doesNotMatch(l, /go through|what it is on|the triggers|the pad\b|light the next|Y is |pick a button/, l); assert.deepEqual(textIssues(l), [], l); }
   // the card draws every key it names as a key (coach.js keys), and the way back to the box is on it (part 2 item 2)
-  for (const k of ['A', 'B', 'LB', 'RB', 'Y', 'Start', 'D-pad']) assert.ok(e.keys.includes(k), k);
-  assert.ok(lines.some(l => /go back to the box/.test(l)));
+  // X too (Controller hints part 3 item 2: it pressed Map and no line said so)
+  for (const k of ['A', 'B', 'LB', 'RB', 'X', 'Y', 'Start', 'D-pad']) assert.ok(e.keys.includes(k), k);
+  assert.ok(lines.some(l => /brings back the box/.test(l)));
+  // no line leans on the one before (part 3 item 3: "Then A presses it." read as a stiff line on its own)
+  for (const l of lines) assert.doesNotMatch(l, /^(Then|And|So|But|Or)\b/, l);
   // read aloud as sentences, the line breaks a pause
   assert.equal(sayable(e.title, e.text), 'Playing with a controller. ' + lines.join(' '));
 });

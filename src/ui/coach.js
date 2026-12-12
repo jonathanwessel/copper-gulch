@@ -22,6 +22,7 @@ import { isPitSpot, laneHides, laneIndex } from '../data/towns/index.js';
 import { bossName } from './lost.js';
 import { tabs, dots } from '../core/reveal.js';
 import { nextTowns } from '../core/empire.js';
+import { mapOpen } from '../core/map.js';
 import { capitalNext, capitalOpen } from '../core/capital.js';
 import { foundCost, founded, nodePrice } from '../core/tree.js';
 import { stocksSight, stocksOpen, newsNow } from '../core/stocks.js';
@@ -92,6 +93,8 @@ export function helper(town, game = null) {
     unlocked: id => unlocked(town, id), level: id => town.level(id),
     back: game ? game.back : null, // the place the back button goes to
     next: game ? nextTowns(game).map(n => n.id) : [], // towns in sight but not founded (src/core/empire.js)
+    // the Map button shows (the same test play.js shows it by), so a card names it only once it is there
+    map: game ? mapOpen(game) : false,
     capitalSight: !!game && !!capitalNext(game), capitalOpen: !!game && capitalOpen(game), // src/core/capital.js
     // the contract kinds the Capital has opened (rush, big; clarity fix 3b part 3a)
     contractKinds: (game && capitalOpen(game) && game.shared.capital.opened) || {},

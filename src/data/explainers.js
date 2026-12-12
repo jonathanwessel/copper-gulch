@@ -477,8 +477,16 @@ export const EXPLAINERS = [
     // that line, so the form changes (games/CLAUDE.md): a worked example (Menu, as the A hint by it says "A Menu"), and
     // every key drawn as a key in the hint's look (keys, src/ui/coach.js), a legend of the pad. Its lines may run past the
     // 260-character cap of a paragraph card: eight lines of at most 48 (tools/audit.js) take about the same room.
-    keys: ['D-pad', 'left stick', 'Right stick', 'LB', 'RB', 'LT', 'RT', 'A', 'B', 'Y', 'Start'],
-    text: 'Move the box with the D-pad or left stick.\nA opens the building or stone pad in the box.\nB closes a card.\nLB and RB go to a button, like Menu.\nThen A presses it.\nPush the D-pad or stick to go back to the box.\nRight stick moves the map. LT and RT zoom.\nY presses Call now. Start pauses the game.',
+    // Controller hints part 3 (the read of 2026.12.12-4): "Then A presses it." read as a stiff line on its own, and X
+    // (Map) was never named, so a player pressed it to find out. The way back to the box joins A's line, which frees the
+    // line X takes, named as Y is, by the button it presses.
+    keys: ['D-pad', 'left stick', 'Right stick', 'LB', 'RB', 'LT', 'RT', 'A', 'B', 'X', 'Y', 'Start'],
+    // The fresh-eyes read of its first build: "X presses Map" with no Map button on screen yet (a WRONG FACT, the
+    // Map button shows only once a second place is in sight, src/core/map.js mapOpen), and "the map" for the right
+    // stick beside the Map button read as one name with two meanings. X is named only once Map shows (say), and the
+    // right stick moves the view.
+    text: 'Move the box with the D-pad or left stick.\nA opens the building or stone pad in the box.\nB closes a card.\nLB and RB go to a button, like Menu.\nA presses it. The D-pad brings back the box.\nRight stick moves the view. LT and RT zoom.\nY presses Call now. X presses Map.\nStart pauses the game.',
+    say: h => (h.map ? null : 'Move the box with the D-pad or left stick.\nA opens the building or stone pad in the box.\nB closes a card.\nLB and RB go to a button, like Menu.\nA presses it. The D-pad brings back the box.\nRight stick moves the view. LT and RT zoom.\nY presses Call now. Start pauses the game.'),
     // the thing under the box, so the map slides it clear of the card (as the box, a fixed element, the coach would light
     // it where it stood: under the card in landscape, 2026.12.09-3's first shots); pad: the spotlight is the box's own
     // square (Controller hints part 2 item 4)

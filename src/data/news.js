@@ -3,6 +3,13 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.12-5',
+    lines: [
+      'With a controller, the label under a lit button also shows the D-pad and Box. Push the D-pad to get the white box back.',
+      'Once you have a Map button, the controller tip card says that X opens the Map.',
+    ],
+  },
+  {
     v: '2026.12.12-4',
     lines: [
       'With a controller, a button you light with LB or RB shows the A button and its own name under it.',

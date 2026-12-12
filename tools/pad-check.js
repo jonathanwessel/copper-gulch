@@ -45,7 +45,7 @@ export async function padCheck(page) {
     const hn = [...document.querySelectorAll('.padhint')].find(n => !n.hidden && n.getClientRects().length), bx = boxEl();
     if (hn && bx) {
       const h = hn.getBoundingClientRect(), b = bx.getBoundingClientRect();
-      res.hint = { text: (hn.textContent || '').replace(/\s+/g, ' ').trim(), dx: Math.round((h.left + h.right) / 2 - (b.left + b.right) / 2), gapBelow: Math.round(h.top - b.bottom), gapAbove: Math.round(b.top - h.bottom), whole: h.left >= 0 && h.top >= 0 && h.right <= innerWidth && h.bottom <= innerHeight };
+      res.hint = { text: (hn.innerText || '').replace(/\s+/g, ' ').trim(), dx: Math.round((h.left + h.right) / 2 - (b.left + b.right) / 2), gapBelow: Math.round(h.top - b.bottom), gapAbove: Math.round(b.top - h.bottom), whole: h.left >= 0 && h.top >= 0 && h.right <= innerWidth && h.bottom <= innerHeight };
     } else res.hint = null;
     // 1d. the controller's tip card (Controller hints part 2): its spotlight is the box's own square (item 4: it sat half
     // a box above the box), its keys are drawn as keys (item 2), the button A presses wears the A key and no hint stands
@@ -57,6 +57,12 @@ export async function padCheck(page) {
       await wait(600); await frames(3);
       const card = document.querySelector('.coachcard'), hole = document.querySelector('#coach .hole'), bx2 = boxEl(), ak = document.querySelector('.akey');
       const rr = n => { if (!n || n.hidden || !n.getClientRects().length) return null; const b = n.getBoundingClientRect(); return { x: Math.round((b.left + b.right) / 2), y: Math.round((b.top + b.bottom) / 2), w: Math.round(b.width), h: Math.round(b.height) }; };
+      // its lines as drawn, and the keys it draws by name (Controller hints part 3: X was never named, and "Then A presses
+      // it." stood as a line of its own)
+      const tp = card && card.querySelector('p');
+      res.tipLines = tp ? tp.innerText.split('\n').map(l => l.trim()).filter(Boolean) : [];
+      res.tipKeys = card ? [...card.querySelectorAll('p .key')].map(k => k.textContent) : [];
+      const mbt = document.getElementById('mapBtn'); res.tipMap = !!mbt && !mbt.closest('[hidden]') && mbt.getClientRects().length > 0;
       res.tip = { shown: CG.coach.current === 'gamepad', keys: card ? card.querySelectorAll('p .key').length : 0, akey: ak ? ak.id || ak.textContent.trim() : null, akeyIn: !!(ak && card && card.contains(ak)), hint: [...document.querySelectorAll('.padhint')].some(n => !n.hidden), hole: rr(hole), box: rr(bx2) };
       await press(0); await wait(200);
       res.tip.closedByA = CG.coach.current !== 'gamepad';
@@ -116,11 +122,16 @@ export async function padCheck(page) {
         const cs = getComputedStyle(f); ring = cs.outlineStyle + ' ' + cs.outlineWidth; boxOff = !boxAt();
         // the hint moves under (or over) the lit button and says Press (the read of the first build: nothing near Menu said A)
         await frames(2); const hn = [...document.querySelectorAll('.padhint')].find(n => !n.hidden && n.getClientRects().length);
-        if (hn) { const h = hn.getBoundingClientRect(), b = f.getBoundingClientRect(); res.rbHint = { text: (hn.textContent || '').replace(/\s+/g, ' ').trim(), over: h.right > b.left && h.left < b.right, gapBelow: Math.round(h.top - b.bottom), gapAbove: Math.round(b.top - h.bottom), whole: h.left >= 0 && h.top >= 0 && h.right <= innerWidth && h.bottom <= innerHeight, button: f.id || (f.textContent || '').trim().slice(0, 16), want: (w => (w && w.length <= 12 && !/\d/.test(w) ? w : 'Press'))((f.textContent || '').replace(/\s+/g, ' ').trim()) }; } else res.rbHint = null;
+        // the way back to the box, a D-pad key drawn inside the hint (Controller hints part 3 item 1), read off the hint's
+        // drawn keys and their boxes, not through the game's own parts
+        const backKey = hn && [...hn.querySelectorAll('*')].find(n => n.textContent.trim() === 'D-pad' && n.getClientRects().length && getComputedStyle(n).backgroundColor !== 'rgba(0, 0, 0, 0)');
+        const bk = backKey && backKey.getBoundingClientRect(), hb = hn && hn.getBoundingClientRect();
+        res.rbBack = hn ? { key: !!backKey, inside: !!(bk && bk.left >= hb.left && bk.right <= hb.right + .5 && bk.top >= hb.top - .5 && bk.bottom <= hb.bottom + .5), after: !!(bk && /\bBox\b/.test(hn.textContent.slice(hn.textContent.indexOf('D-pad')))) } : null;
+        if (hn) { const h = hn.getBoundingClientRect(), b = f.getBoundingClientRect(); res.rbHint = { text: (hn.innerText || '').replace(/\s+/g, ' ').trim(), over: h.right > b.left && h.left < b.right, gapBelow: Math.round(h.top - b.bottom), gapAbove: Math.round(b.top - h.bottom), whole: h.left >= 0 && h.top >= 0 && h.right <= innerWidth && h.bottom <= innerHeight, button: f.id || (f.textContent || '').trim().slice(0, 16), want: (w => (w && w.length <= 12 && !/\d/.test(w) ? w : 'Press'))((f.textContent || '').replace(/\s+/g, ' ').trim()) }; } else res.rbHint = null;
       }
       // on Menu, a button with a short word of its own, the hint says that word (Controller hints part 2 item 3: "A Press"
       // under Menu did not name what A does), measured here off the drawn hint
-      if (f.id === 'menuBtn' && !res.menuHint) { await frames(2); const hn = [...document.querySelectorAll('.padhint')].find(n => !n.hidden && n.getClientRects().length); res.menuHint = hn ? (hn.textContent || '').replace(/\s+/g, ' ').trim() : null; }
+      if (f.id === 'menuBtn' && !res.menuHint) { await frames(2); const hn = [...document.querySelectorAll('.padhint')].find(n => !n.hidden && n.getClientRects().length); res.menuHint = hn ? (hn.innerText || '').replace(/\s+/g, ' ').trim() : null; }
     }
     const mb = document.getElementById('mapBtn'), mapShows = !!mb && !mb.closest('[hidden]') && mb.getClientRects().length > 0;
     res.rb = { buttons: seen.size, map: seen.has('mapBtn') || !mapShows, menu: seen.has('menuBtn'), ring, boxOff, inLayer };
@@ -151,6 +162,18 @@ export async function padCheck(page) {
     if (t.keys < 8) out.push('the tip card does not draw its keys as keys ' + JSON.stringify(t));
     if (t.akey !== 'coachOk' || !t.akeyIn || t.hint) out.push('under the tip card, Got it does not wear the A key, or a hint stayed by the box ' + JSON.stringify(t));
     if (!t.closedByA) out.push('A did not press the tip card\'s Got it ' + JSON.stringify(t));
+    // every key the pad acts on in a town is named on the card, drawn as a key (Controller hints part 3 item 2: X, which
+    // presses Map, was never named); Back is left out on purpose, since LB and RB reach Menu too (decided in the box)
+    // X only while the Map button shows: before it, X presses nothing, and "X presses Map" was a WRONG FACT (the read of
+    // part 3's first build, where the Gulch run has one place and no Map)
+    const miss = ['D-pad', 'A', 'B', 'Y', 'LB', 'RB', 'LT', 'RT', 'Start'].concat(r.tipMap ? ['X'] : []).filter(k => !r.tipKeys.includes(k));
+    if (miss.length) out.push('the tip card does not name ' + miss.join(', ') + ' ' + JSON.stringify(r.tipKeys));
+    if (r.tipMap && !r.tipLines.some(l => /\bX\b/.test(l) && /\bMap\b/.test(l))) out.push('the tip card does not say what X does ' + JSON.stringify(r.tipLines));
+    if (!r.tipMap && r.tipLines.some(l => /\bX\b|\bMap\b/.test(l))) out.push('the tip card names Map with no Map button on screen ' + JSON.stringify(r.tipLines));
+    if (r.tipLines.some(l => /\bthe map\b/.test(l))) out.push('the tip card says the map beside the Map button ' + JSON.stringify(r.tipLines));
+    // no line leans on the one before (item 3: "Then A presses it." read as a stiff line on its own)
+    const lean = r.tipLines.filter(l => /^(Then|And|So|But)\b/.test(l));
+    if (lean.length) out.push('a tip card line leans on the line before it ' + JSON.stringify(lean));
   }
   if (!r.moved || r.moved.along <= 0) out.push('a push did not move the box the way pushed ' + JSON.stringify(r.moved));
   if (!r.opened.shown || (r.opened.want !== 'air' && r.opened.current !== r.opened.want)) out.push('A did not open the card of the thing under the box ' + JSON.stringify(r.opened));
@@ -170,8 +193,9 @@ export async function padCheck(page) {
   const near2 = h => h && h.over && ((h.gapBelow >= 0 && h.gapBelow <= 12) || (h.gapAbove >= 0 && h.gapAbove <= 12));
   // the hint names the lit button's own word when it has a short one ("A Menu"), Press only for a long or empty one
   // (Controller hints part 2 item 3), read here from the button's text, not through the game's keyWord
-  if (!r.rbHint || r.rbHint.text !== 'A ' + r.rbHint.want || !near2(r.rbHint) || !r.rbHint.whole) out.push('no hint with the lit button\'s word right by the button RB lit, whole on screen ' + JSON.stringify(r.rbHint));
-  if (r.rb.menu && r.menuHint !== 'A Menu') out.push('the hint by the lit Menu button does not say "A Menu": ' + JSON.stringify(r.menuHint));
+  if (!r.rbHint || r.rbHint.text !== 'A ' + r.rbHint.want + ' D-pad Box' || !near2(r.rbHint) || !r.rbHint.whole) out.push('no hint with the lit button\'s word right by the button RB lit, whole on screen ' + JSON.stringify(r.rbHint));
+  if (r.rb.menu && r.menuHint !== 'A Menu D-pad Box') out.push('the hint by the lit Menu button does not say "A Menu" then the way back: ' + JSON.stringify(r.menuHint));
+  if (!r.rbBack || !r.rbBack.key || !r.rbBack.inside || !r.rbBack.after) out.push('the hint by the lit button does not show the way back to the box (a D-pad key and Box) ' + JSON.stringify(r.rbBack));
   if (!r.rb.boxBack) out.push('a push after RB did not take the box back ' + JSON.stringify(r.rb));
   if (r.boxes !== 1) out.push('the box is not one element on the page: ' + r.boxes);
   padCheck.last = r;
