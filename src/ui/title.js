@@ -1,12 +1,16 @@
 /* The title screen: the pixel-lettered name over the 3D town, and a sign board with the way in. */
 import { drawText } from '../art/pixfont.js';
-import { GAME_VERSION } from '../version.js';
+import { GAME_VERSION, GAME_RELEASE } from '../version.js';
 import { APP, checkUpdates } from './update.js';
 import { installButton } from './install.js';
 import { fmt, ago } from './format.js';
 /* The title's footer: the version, the update check's state and Free, no ads. A dot holds to the word before it, so no
    line starts with one (clarity fix 8an), and "ads" never stands alone on a line (review of 2026.11.23-6). */
-export const footWords = (version, status) => 'Version ' + version + (status ? '\u00a0· ' + status.replace(/\.$/, '') : '') + '\u00a0· Free,\u00a0no\u00a0ads';
+// "Version" names the dated number on every screen (the What's new card heads each entry with it), and the release's
+// name stands beside it as the game's own (one name, one meaning: 1.0's first shots read "Version 1.0" over "Version 2026.12.12-8")
+export const versionWords = (version, release = GAME_RELEASE) => 'Copper\u00a0Gulch\u00a0' + release + '\u00a0· Version\u00a0' + version;
+// "Up to date" holds together (1.0's news shot broke it "Up to / date" on a phone)
+export const footWords = (version, status) => versionWords(version) + (status ? '\u00a0· ' + status.replace(/\.$/, '').replace(/^Up to date$/, 'Up\u00a0to\u00a0date') : '') + '\u00a0· Free,\u00a0no\u00a0ads';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 

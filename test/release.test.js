@@ -53,6 +53,9 @@ test('the text guard catches narrator lines, bare decimals and repeated facts', 
   assert.ok(textIssues('It can\'t hit raiders closer than this. Raiders closer than this are safe from it.').some(p => /same thing/.test(p)));
   assert.deepEqual(textIssues('Drag to move the map. Pinch to zoom. Twist two fingers to turn it.'), []);
   assert.deepEqual(textIssues('Slows raiders 45%'), []);
+  // a release's name is no internal number (1.0, 2026-12-12), but a bare number beside it still is
+  assert.deepEqual(textIssues('This is Copper Gulch 1.0. Settings now say Version 1.0.'), []);
+  assert.ok(textIssues('Version 1.0 reaches 1.4 farther.').some(p => /decimal/.test(p)));
   // a side named in its own line is no repeat, but the same fact around the name still is
   assert.deepEqual(textIssues('Its next upgrade is Piercing Bolts or Sharpshooter. Piercing Bolts pass through up to 3 raiders.'), []);
   assert.ok(textIssues('Piercing Bolts pass through raiders standing close. Raiders standing close are passed through.').some(p => /same thing/.test(p)));

@@ -3,6 +3,13 @@
    Every release adds its entry here in the same commit. */
 export const NEWS = [
   {
+    v: '2026.12.12-8',
+    lines: [
+      'This is Copper Gulch 1.0. Every town is ready, from Dry Creek to Radium Springs.',
+      'If you played the old Copper Gulch, its title screen now has a button that brings you here.',
+    ],
+  },
+  {
     v: '2026.12.12-7',
     lines: [
       'After you lose a wave, the goal strip points at a tower to upgrade, then at Resume waves.',

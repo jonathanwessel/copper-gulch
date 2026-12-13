@@ -20,6 +20,7 @@ import { BADGE } from '../data/badges.js';
 import { installButton } from './install.js';
 import { checkUpdates } from './update.js';
 import { GAME_VERSION } from '../version.js';
+import { versionWords } from './title.js';
 import { setStock, RESERVE } from '../core/defense.js';
 import { setSwitch } from './switch.js';
 import { motion, setMotion } from '../render/motion.js';
@@ -873,7 +874,7 @@ export function menuSheet(ctx) {
     const upd = btn('Check for updates', 'btn small'); upd.addEventListener('click', () => checkUpdates(true));
     const home = btn('Title screen', 'btn small', 'toTitle'); home.addEventListener('click', () => leave('title'));
     const r3 = el('div', 'row'); r3.append(installButton(), upd, help, home);
-    sec('More', r3, el('p', 'ver', 'Version ' + GAME_VERSION + ' · Free,\u00a0no\u00a0ads'));
+    sec('More', r3, el('p', 'ver', versionWords(GAME_VERSION) + '\u00a0· Free,\u00a0no\u00a0ads'));
     // repainted with the top bar (sync), so the two coin counts always match
     const tick = () => {}; tick.sync = () => { if (!liveLine) return; const t = liveText(); if (liveLine.textContent !== t) liveLine.textContent = t; };
     return tick;

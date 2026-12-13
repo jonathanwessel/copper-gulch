@@ -1632,7 +1632,9 @@ async function run() {
       page.on('pageerror', e => errs.push(e.message));
       page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
       await page.goto(srv9.url + '?coach=off&start=gulch'); await waitFor(page, () => window.CG && CG.ready);
-      await page.evaluate(() => { localStorage.clear(); document.getElementById('play').click(); });
+      // a missing Play button says what the page was (1.0's first smoke stopped here on a null, the second such stop after 2026.12.12-6's)
+      const noPlay = await page.evaluate(() => { localStorage.clear(); const p = document.getElementById('play'); if (p) { p.click(); return ''; } return location.href + ' title ' + !!document.getElementById('title') + ' game ' + !!CG.game + ' town ' + !!CG.town + ' body ' + document.body.className + ' sw ' + !!(navigator.serviceWorker && navigator.serviceWorker.controller) + ' state ' + document.readyState; });
+      if (noPlay) { bad.push(name + ': no Play button on the title (' + noPlay + ')'); console.log('map ' + name, 'FAIL ' + bad.join('; ')); failed += 1; await page.close(); continue; }
       await waitFor(page, () => window.CG && CG.town && CG.town.frames > 5, 10000);
       await sleep(400);
       if (await page.evaluate(() => !document.getElementById('mapBtn').hidden)) bad.push('Map shows with one town');

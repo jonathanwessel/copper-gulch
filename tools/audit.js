@@ -290,7 +290,8 @@ const UPGRADE_NAMES = [...Object.values(PATHS), ...Object.values(FORKS)].flatMap
 export function textIssues(text) {
   const p = [];
   for (const r of NARRATOR) if (r.test(text)) p.push('reads like a narrator (' + r.source + ')');
-  if (/(^|[^\w.])\d+\.\d+(?![\w%]|\.\d)/.test(text)) p.push('a bare decimal number');
+  // a release's name ("Version 1.0", "Copper Gulch 1.0") is a name a player reads on the title, not an internal number
+  if (/(^|[^\w.])\d+\.\d+(?![\w%]|\.\d)/.test(text.replace(/\b(Version|Copper Gulch) \d+\.\d+\b/g, '$1'))) p.push('a bare decimal number');
   const words = x => new Set((x.toLowerCase().match(/[a-z']{5,}/g) || []));
   // an upgrade's name is not a fact: naming a side in the line about it is not saying one thing twice (clarity fix 8bb:
   // "Its next upgrade is Piercing Bolts or Sharpshooter. Piercing Bolts pass through...")
